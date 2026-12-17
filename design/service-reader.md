@@ -91,7 +91,7 @@ projection's routes missing.
 
 - `referencedSchemas()`: itself, the layers (`http.tn` then `service.tn` for an HTTP description), and its dependencies
   transitively, minus the bundled standard library. A dependency is an import or the schema an extern names
-  (`TsonLinkedSchema.dependencies()`), which loads with the imports though none of its names enters the namespace.
+  (`TsonSchema.dependencies()`), which loads with the imports though none of its names enters the namespace.
   That is the catalog, so a referenced-but-unpublished schema is impossible, not merely tested for.
 - `boundClasses(bindings)`: what to `prepareToWrite`, from every request, response and error the endpoints name, each
   looked up in a name-only map by its `TsonPayloadType.name()`, the name a read asks for an extern's landing or a plainly

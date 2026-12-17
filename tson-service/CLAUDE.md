@@ -7,7 +7,7 @@ The root `io.ltr8.tson.service` holds `TsonBindings`, `TsonServiceSchema` (the h
 `TsonServiceProtocol` (the join) and `TsonExchangeName`. `io.ltr8.tson.service.schema` holds `Protocol`, `Exchange` and
 `Signature`. `io.ltr8.tson.service.internal` holds `Landed`, exported only to `io.ltr8.tson.http` and kept out of the
 generated Javadoc. The HTTP projection, its reader and `http.tn` are `tson-http`'s; this module depends on tson-java,
-`ltr8-bind`, `ltr8-annotation` and `tson-atom` directly and on nothing of this repo. Start with the note for the type you
+`ltr8-bind` and `tson-atom` directly and on nothing of this repo. Start with the note for the type you
 are touching:
 
 | Working in | Read (`design/…`) |
@@ -22,8 +22,8 @@ Rules that bite here:
 - Nothing here names a type of `tson-http`, and nothing HTTP: the HTTP half is `tson-http`'s `http.tn`, which imports
   `service.tn`. `TsonServiceSchemaTest.anHttpTagDoesNotResolveThroughTheProtocolSchema` holds `service.tn` to resolving
   with no HTTP name visible.
-- No external runtime dependency; tson-java's own modules (`io.ltr8:tson`, `io.ltr8:ltr8-bind`, `io.ltr8:ltr8-annotation`,
-  `io.ltr8:tson-atom`) are not external.
+- No external runtime dependency; tson-java's own modules (`io.ltr8:tson`, `io.ltr8:ltr8-bind`, `io.ltr8:tson-atom`) and the
+  ltr8 libraries they depend on are not external.
 - `schema` imports nothing from the module's other packages, and `internal` imports neither `schema` nor the root. A
   class in `schema` binds to a record only by being named in `TsonServiceSchema.bindings()`, an explicit map keyed by
   qualified name, as its `@Typename` is; a record added there binds nothing until a line is added to the map, and an

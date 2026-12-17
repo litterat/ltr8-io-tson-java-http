@@ -26,7 +26,7 @@ import io.ltr8.tson.compiler.config.SchemaModelNameBinder;
 import io.ltr8.tson.http.schema.problem.TsonProblemDiagnostic;
 import io.ltr8.tson.json.Json;
 import io.ltr8.tson.schema.ExternTarget;
-import io.ltr8.tson.schema.TsonLinkedSchema;
+import io.ltr8.tson.schema.TsonSchema;
 import io.ltr8.tson.schema.meta.Alias;
 import io.ltr8.tson.schema.meta.ChoiceBody;
 import io.ltr8.tson.schema.meta.FieldRole;
@@ -161,7 +161,7 @@ class UpstreamGapsTest {
         assertEquals(List.of(), problems, () -> "expected a clean resolution, got " + problems);
 
         var entries = tson.schemaRegistry().get("https://s.example.com/2026/40/p-1.tn").orElseThrow()
-                .schema().entries();
+                .entries();
         TypeInline response = assertInstanceOf(TypeInline.class,
                 ((RecordBody) entries.get("op")).fields().get("response").type());
         assertEquals(List.of("created", "bad"), assertInstanceOf(ChoiceBody.class, response.of()).variants().stream()
@@ -220,7 +220,7 @@ class UpstreamGapsTest {
                 "the pinned value constrains -- the whole point of `= 201`");
 
         RecordField status = ((RecordBody) tson.schemaRegistry().get("https://s.example.com/2026/40/p-1.tn")
-                .orElseThrow().schema().entries().get("created")).fields().get("status");
+                .orElseThrow().entries().get("created")).fields().get("status");
         assertEquals(FieldRole.FIXED, status.role());
         assertEquals("201", status.value().orElseThrow().text());
         assertTrue(status.optional(), "the restatement marks the name, so the key may be left out");
@@ -359,7 +359,7 @@ class UpstreamGapsTest {
         for (String path : List.of("/путь", "/pаth")) {
             String refused = assertThrows(RuntimeException.class,
                     () -> resolveAgainstServiceMeta(body.formatted(path))).getMessage();
-            assertTrue(refused.contains("'http.path_template': '" + path + "' does not match the required "
+            assertTrue(refused.contains("'http.path_template': \"" + path + "\" does not match the required "
                     + "pattern") && !refused.contains("script"), refused);
         }
     }
@@ -406,7 +406,7 @@ class UpstreamGapsTest {
                 }""";
         Tson tson = Tson.of(ProcessorConfig.defaults().withSchemaAccess(SchemaAccess.of(u -> schema)));
         tson.resolve(schema);
-        var resolved = tson.schemaRegistry().get("https://s.example.com/2026/40/p-1.tn").orElseThrow().schema();
+        var resolved = tson.schemaRegistry().get("https://s.example.com/2026/40/p-1.tn").orElseThrow();
         var entries = resolved.entries();
 
         assertEquals(java.util.Optional.of("on the entry"),
@@ -517,7 +517,7 @@ class UpstreamGapsTest {
 
         assertEquals(List.of(), tson.validateSchema(unsound), "neither name is judged");
 
-        var annotations = tson.schemaRegistry().get(API_ID).orElseThrow().schema().entries().getAnnotations("holder");
+        var annotations = tson.schemaRegistry().get(API_ID).orElseThrow().entries().getAnnotations("holder");
         List<?> bound = annotations.value("binds", List.class).orElseThrow();
         ValueRef<?> element = assertInstanceOf(ValueRef.class, bound.getFirst());
         assertEquals(List.of("no_such"), bound.stream().map(e -> assertInstanceOf(ValueRef.class, e).name())
@@ -691,7 +691,7 @@ class UpstreamGapsTest {
         Tson tson = tson(metaSource, sound, "io.ltr8.tson.http.probe.field");
         assertEquals(List.of(), tson.validateSchema(sound));
         var entry = assertInstanceOf(ValueEntry.class,
-                tson.schemaRegistry().get(API_ID).orElseThrow().schema().entries().get("b"));
+                tson.schemaRegistry().get(API_ID).orElseThrow().entries().get("b"));
         var bound = assertInstanceOf(io.ltr8.tson.http.probe.field.BindingName.class,
                 assertInstanceOf(Namespace.class, entry.value()).get("one"));
         assertEquals("orders.get", bound.method());
@@ -725,7 +725,7 @@ class UpstreamGapsTest {
         Tson tson = tson(metaSource, sound, "io.ltr8.tson.http.probe.field");
         assertEquals(List.of(), tson.validateSchema(sound));
         var entry = assertInstanceOf(ValueEntry.class,
-                tson.schemaRegistry().get(API_ID).orElseThrow().schema().entries().get("b"));
+                tson.schemaRegistry().get(API_ID).orElseThrow().entries().get("b"));
         var bound = assertInstanceOf(io.ltr8.tson.http.probe.field.Binding.class,
                 assertInstanceOf(Namespace.class, entry.value()).get("one"));
         assertEquals("orders.get", bound.method().name());
@@ -774,7 +774,7 @@ class UpstreamGapsTest {
         assertEquals(List.of(Diagnostic.Code.ATOM_CONSTRAINT_VIOLATION, Diagnostic.Code.VALIDATION_ERROR),
                 sugar.stream().map(Diagnostic::code).toList(), () -> "" + sugar);
         assertEquals(Optional.of("/m"), sugar.getFirst().path());
-        assertTrue(sugar.getFirst().message().startsWith("'meta.type_ref': 'page' is not a member of this kind -- "
+        assertTrue(sugar.getFirst().message().startsWith("'meta.type_ref': \"page\" is not a member of this kind -- "
                 + "expected the name of a type whose value IS-A 'meta.type', one of ["), sugar.getFirst().message());
         assertEquals("adjacent values must be separated by whitespace, a comma, or both", sugar.get(1).message());
 
@@ -1087,7 +1087,7 @@ class UpstreamGapsTest {
                 tson.validate(head + "!tally { counts: { 0x10 => 1  16 => 2 } }").stream()
                         .map(Diagnostic::code).toList());
 
-        Json json = Json.standard().withSchemas(tson.schemaRegistry());
+        Json json = Json.of(tson.schemaRegistry());
         assertEquals(List.of("/counts/0x10"),
                 pathsOf(json.validate("{\"counts\": {\"0x10\": \"oops\"}}", KEYS_ID, "tally")));
         assertEquals(List.of("/counts/16"),
@@ -1106,7 +1106,7 @@ class UpstreamGapsTest {
     void aCompoundKeyHasNoPointerTokenAndTheEncodingsDisagree() {
         Tson tson = keysTson();
         String head = "!!import:\"" + KEYS_ID + "\"\n";
-        Json json = Json.standard().withSchemas(tson.schemaRegistry());
+        Json json = Json.of(tson.schemaRegistry());
 
         assertEquals(List.of("/grid/TsonRecord[fields={x=1, y=2}, typeRef=Optional[point], annotations=[]]"),
                 pathsOf(tson.validate(head + "!tally { grid: { {x: 1 y: 2} => oops } }")));
@@ -1142,7 +1142,7 @@ class UpstreamGapsTest {
                 }""";
         Tson tson = Tson.of(ProcessorConfig.defaults().withSchemaAccess(SchemaAccess.of(u -> schema)));
         tson.resolve(schema);
-        Json json = Json.standard().withSchemas(tson.schemaRegistry());
+        Json json = Json.of(tson.schemaRegistry());
 
         // Out of band: the binding from outside, the body a bare value. Built.
         assertEquals(List.of(), json.validate("{\"title\": \"t\"}", schemaId, "note"));
@@ -1156,20 +1156,16 @@ class UpstreamGapsTest {
         assertTrue(inBand.getFirst().message().contains("'$import'"), () -> "" + inBand);
     }
 
-    // ── open: the JSON bind registry refuses the kernel under the bind context Tson composes ─────────
+    // ── fixed upstream: the JSON bind registry binds under the bind context Tson composes ────────────────────
 
     /**
-     * <b>{@code Json} given {@code Tson.dataBindContext()} binds no document at all.</b> That context answers the
-     * kernel's own vocabulary with the schema model's classes, and the JSON bind registry, compiling a closure,
-     * checks those records against their classes and refuses the first it meets -- {@code net.iri_type}'s fixed
-     * booleans -- and every closure holds the kernel. The same reader given the context the application configured
-     * binds. The TSON registry binds under the composed context, so the two encodings disagree on one value.
-     *
-     * <p>{@code TsonHttpCodec.acceptingJson} works round it, handing the JSON reader the composed context with the
-     * kernel's vocabulary left unbound. When this flips, that filter can go.
+     * <b>{@code Json} over a {@code Tson}'s schema registry binds under the context {@code Tson} composed</b>, the
+     * kernel's own vocabulary answered with the schema model's classes, as the TSON registry does: a closure holds the
+     * kernel, and its records are no longer checked against a document's classes and refused. {@code
+     * TsonHttpCodec.acceptingJson} builds its JSON reader this way, with no filter over the context.
      */
     @Test
-    void jsonBindingUnderTheComposedBindContextRefusesTheKernel() {
+    void jsonBindingUnderTheComposedBindContextBindsADocument() {
         String id = "https://s.example.com/2026/40/j-2.tn";
         String schema = """
                 !!id:"https://s.example.com/2026/40/j-2.tn"
@@ -1185,15 +1181,11 @@ class UpstreamGapsTest {
         assertEquals(new Note("t"), tson.objectReader().withSchema(id).readAs("{ title: t }", "note", Note.class),
                 "the TSON reader binds under the composed context");
 
-        Json composed = Json.of(ProcessorConfig.defaults().withDataBindContext(tson.dataBindContext()))
-                .withSchemas(tson.schemaRegistry());
-        String refused = assertThrows(RuntimeException.class, () -> composed.objectReader().withSchema(id)
-                .readAs("{\"title\": \"t\"}", "note", Note.class)).getMessage();
-        assertTrue(refused.contains("'net.iri_type' and io.ltr8.tson.schema.net.IriType do not agree"), refused);
-
-        Json asConfigured = Json.of(configured).withSchemas(tson.schemaRegistry());
-        assertEquals(new Note("t"), asConfigured.objectReader().withSchema(id)
-                .readAs("{\"title\": \"t\"}", "note", Note.class));
+        Json composed = Json.of(tson.schemaRegistry());
+        assertEquals(tson.dataBindContext(), composed.dataBindContext(), "the JSON reader binds under another context");
+        assertEquals(new Note("t"), composed.objectReader().withSchema(id)
+                .readAs("{\"title\": \"t\"}", "note", Note.class),
+                "the JSON registry refuses the kernel under the composed context again");
     }
 
     // ── open: the JSON readers state one schema ─────────────────────────────────────────────────────
@@ -1218,18 +1210,17 @@ class UpstreamGapsTest {
         }
     }
 
-    // ── open: the JSON bind registry refuses a namespace-typed component in the closure ───────────────
+    // ── fixed upstream: the JSON bind registry binds a namespace-typed component in the closure ────────────────
 
     /**
-     * <b>A closure holding a record whose field is a namespace binds in TSON and is refused in JSON.</b> A schema
-     * importing {@code service.tn}, read in bind mode with the layer's records bound, compiles {@code service.protocol}
-     * against {@link io.ltr8.tson.service.schema.Protocol}, whose {@code exchanges} component is a {@code Namespace}: the
-     * TSON registry binds it and the JSON registry refuses it as a map, so a JSON body read under a service
-     * description, here its own {@code note}, is a {@code BIND_MISMATCH} the same TSON body is not. {@code UPSTREAM.md},
-     * "The JSON bind registry refuses a namespace-typed component". Fails the day the JSON read binds.
+     * <b>A closure holding a record whose field is a namespace binds in both encodings.</b> A schema importing {@code
+     * service.tn}, read in bind mode with the layer's records bound, compiles {@code service.protocol} against {@link
+     * io.ltr8.tson.service.schema.Protocol}, whose {@code exchanges} component is a {@code Namespace}: the TSON and the
+     * JSON registry both bind it, so a JSON body read under a service description, here its own {@code note}, binds
+     * as the same TSON body does.
      */
     @Test
-    void jsonBindingRefusesANamespaceComponentInTheClosure() {
+    void jsonBindingBindsANamespaceComponentInTheClosure() {
         String id = "https://s.example.com/2026/40/described-1.tn";
         String schema = """
                 !!id:"https://s.example.com/2026/40/described-1.tn"
@@ -1248,14 +1239,9 @@ class UpstreamGapsTest {
 
         assertEquals(new Note("t"), codec.readObjectAs(new ByteArrayInputStream("{ title: t }"
                 .getBytes(StandardCharsets.UTF_8)), "application/tson", id, "note", Note.class));
-        TsonHttpException refused = assertThrows(TsonHttpException.class, () -> codec.readObjectAs(
-                new ByteArrayInputStream("{\"title\": \"t\"}".getBytes(StandardCharsets.UTF_8)), "application/json",
-                id, "note", Note.class));
-        assertEquals(List.of(Diagnostic.Code.BIND_MISMATCH), refused.diagnostics().stream().map(Diagnostic::code)
-                .toList(), () -> "" + refused.diagnostics());
-        assertTrue(refused.diagnostics().getFirst().message().contains("'service.protocol' and "
-                + io.ltr8.tson.service.schema.Protocol.class.getName() + " do not agree: field 'exchanges' is a map, and "
-                + "component 'exchanges' binds " + Namespace.class.getName()), refused::getMessage);
+        assertEquals(new Note("t"), codec.readObjectAs(new ByteArrayInputStream("{\"title\": \"t\"}"
+                        .getBytes(StandardCharsets.UTF_8)), "application/json", id, "note", Note.class),
+                "the JSON registry refuses a namespace-typed component in the closure again");
     }
 
     // ── open: an unresolved name a bundled library declares does not name the library ────────────
@@ -1644,27 +1630,25 @@ class UpstreamGapsTest {
     }
 
     /**
-     * <b>A mapped class the context cannot analyse is deferred as a missing binding</b>: a dependent field binds to
-     * {@code Object}, which a context binds only where it registers {@code Object} as an atom. Without it the bind
-     * registry prepares the schema clean and every read of the record throws {@code MissingBindingException}, a
-     * 500 per request, where the class the map names is a mismatch the startup step could refuse. The context binds
-     * names through {@link DataNameBinder#ofMap}, which throws for a name it does not map, as a binder's contract
-     * asks. {@link TsonBindings} registers the atom, so this project is not exposed; fails the day preparing the
-     * schema refuses the class.
+     * <b>A mapped class the context cannot analyse is refused when the schema is prepared</b>: a dependent field binds
+     * to {@code Object}, which a context binds only where it registers {@code Object} as an atom. Without it, preparing
+     * the schema in the bind registry throws a {@link BindMismatchException} naming the entry and the class, so the
+     * mismatch is a startup failure rather than a 500 per request. The context binds names through {@link
+     * DataNameBinder#ofMap}, which throws for a name it does not map, as a binder's contract asks. {@link
+     * TsonBindings} registers the atom, so this project is not exposed either way.
      */
     @Test
-    void aMappedClassThatCannotBeAnalysedPreparesCleanAndFailsEachRead() {
+    void aMappedClassThatCannotBeAnalysedIsRefusedWhenTheSchemaIsPrepared() {
         Map<String, Class<?>> map = Map.of("typed_note", TypedNote.class, "point", Point.class);
         Tson tson = notes(io.ltr8.bind.DataBindContext.builder().nameBinder(DataNameBinder.ofMap(map))
                 .registerAtoms(AtomContext.hostTypes()).build());
 
-        assertDoesNotThrow(() -> tson.bindRegistry().get(NOTES_ID),
-                "preparing the schema refuses the class now -- delete UPSTREAM.md's entry and flip this");
-        RuntimeException thrown = assertThrows(RuntimeException.class, () -> tson.objectReader().read(
-                "!!import:\"" + NOTES_ID + "\"\n!typed_note { note_id: n  kind: int32  payload: 5 }", TypedNote.class));
-        assertInstanceOf(io.ltr8.tson.base.MissingBindingException.class, thrown);
-        assertTrue(thrown.getMessage().contains("which cannot be analysed: Unable to find a valid"
-                + " data conversion for class: class java.lang.Object"), thrown.getMessage());
+        BindMismatchException refused = assertThrows(BindMismatchException.class,
+                () -> tson.bindRegistry().get(NOTES_ID),
+                "preparing the schema defers the class to each read again");
+        assertTrue(refused.getMessage().contains("'typed_note' of s.example.com/2026/40/notes-1.tn binds "
+                + TypedNote.class.getName() + ", which cannot be analysed: Unable to find a valid data conversion for "
+                + "class: class java.lang.Object"), refused.getMessage());
     }
 
     // ── open: what a dependent field's sender may name, and whether a name binds, through casts and catches ──
@@ -1675,7 +1659,7 @@ class UpstreamGapsTest {
      * of {@code SchemaModelNameBinder} tests a name against it or hands it out. The catch answers a nearby question
      * instead: a name the vocabulary holds and binds to no class ({@code text}) is refused with the same exception
      * class as a name it does not hold ({@code order}), told apart only by the message, so the catch reads it as no
-     * vocabulary. {@code ChosenTypes} and {@code TsonHttpCodec} each carry the catch as {@code isKernelVocabulary}.
+     * vocabulary. {@code ChosenTypes} carries the catch as {@code isKernelVocabulary}.
      * {@code UPSTREAM.md}'s entry "What a dependent field's sender may name, and whether a name binds, are reached
      * through casts and catches". Fails the day {@code SchemaModelNameBinder} answers membership by value.
      */
@@ -1683,8 +1667,7 @@ class UpstreamGapsTest {
     void whetherANameIsTheKernelsVocabularyIsAnsweredOnlyByACatch() {
         assertTrue(Arrays.stream(SchemaModelNameBinder.class.getMethods()).noneMatch(UpstreamGapsTest::testsMembership),
                 "SchemaModelNameBinder answers vocabulary membership now -- ask it in place of the catch, delete "
-                        + "ChosenTypes.isKernelVocabulary and TsonHttpCodec.isKernelVocabulary, update UPSTREAM.md's "
-                        + "entry and flip this");
+                        + "ChosenTypes.isKernelVocabulary, update UPSTREAM.md's entry and flip this");
 
         assertEquals(RecordBody.class, assertDoesNotThrow(() -> SchemaModelNameBinder.INSTANCE.resolve("meta.record")));
         DataBindException held = assertThrows(DataBindException.class,
@@ -1771,14 +1754,14 @@ class UpstreamGapsTest {
      * hops followed, the body cast to {@link RefBody} and {@code memberNames()} read, with a pin and a discriminator
      * worked out again from {@code FieldRole.FIXED} and {@code chain().subtypes()}. Here {@code aliased}'s sibling
      * {@code kind_alias} reaches {@code meta.type_ref} in one hop, whose members hold {@code point} and the kernel's
-     * {@code meta.record}, and nothing on {@code TsonCompiledSchema}, {@code TsonLinkedSchema}, {@code RecordBody} or
+     * {@code meta.record}, and nothing on {@code TsonCompiledSchema}, {@code TsonSchema}, {@code RecordBody} or
      * {@code RecordField} answers it. {@code UPSTREAM.md}'s entry "What a dependent field's sender may name, and
      * whether a name binds, are reached through casts and catches". Fails the day one does, or the walk stops reaching
      * a reference.
      */
     @Test
     void noAccessorAnswersTheTypesADependentFieldAdmits() {
-        for (Class<?> holder : List.of(TsonCompiledSchema.class, TsonLinkedSchema.class, RecordBody.class,
+        for (Class<?> holder : List.of(TsonCompiledSchema.class, TsonSchema.class, RecordBody.class,
                 RecordField.class)) {
             assertTrue(Arrays.stream(holder.getMethods()).noneMatch(UpstreamGapsTest::answersAdmittedTypes),
                     holder.getSimpleName() + " answers the types a dependent field admits now -- ask it in "
@@ -1789,14 +1772,14 @@ class UpstreamGapsTest {
         Tson tson = Tson.of(ProcessorConfig.defaults()
                 .withSchemaAccess(SchemaAccess.of(SchemaSource.ofMap(Map.of(CHOSEN_ID, CHOSEN)))));
         tson.resolve(CHOSEN);
-        TsonLinkedSchema linked = tson.loader().resolveLinked(CHOSEN_ID);
-        RecordField kind = ((RecordBody) linked.schema().entries().get("aliased")).fields().get("kind");
-        assertEquals(Optional.of("kind"), ((RecordBody) linked.schema().entries().get("aliased")).fields()
+        TsonSchema linked = tson.loader().resolveLinked(CHOSEN_ID);
+        RecordField kind = ((RecordBody) linked.entries().get("aliased")).fields().get("kind");
+        assertEquals(Optional.of("kind"), ((RecordBody) linked.entries().get("aliased")).fields()
                 .get("payload").sibling());
-        Top type = linked.schema().entries().get(assertInstanceOf(TypeRef.class, kind.type()).name());
+        Top type = linked.entries().get(assertInstanceOf(TypeRef.class, kind.type()).name());
         int hops = 0;
         while (type instanceof Alias(TypeRef target)) {
-            type = linked.schema().entries().get(target.name());
+            type = linked.entries().get(target.name());
             hops++;
         }
         assertEquals(1, hops);
@@ -1807,9 +1790,14 @@ class UpstreamGapsTest {
 
     /**
      * A public method answering a set of types for a dependent field: one whose name says so, or one taking a
-     * record's and a field's names (or the field itself) and answering a collection.
+     * record's and a field's names (or the field itself) and answering a collection. {@code
+     * TsonSchema.bindingCandidates} is not one: it answers the entries a binder is asked for one type name, which
+     * no field's sibling enters.
      */
     private static boolean answersAdmittedTypes(Method method) {
+        if (method.getDeclaringClass() == TsonSchema.class && method.getName().equals("bindingCandidates")) {
+            return false;
+        }
         String name = method.getName().toLowerCase(java.util.Locale.ROOT);
         if (name.contains("admit") || name.contains("chosen") || name.contains("candidate")
                 || name.contains("dependent")) {
@@ -1821,7 +1809,7 @@ class UpstreamGapsTest {
                         || type == RecordBody.class || type == io.ltr8.tson.schema.meta.TypeExpr.class);
     }
 
-    // ── open: the entry and class a bind-mode read uses for a type are not a public question ─────────────────
+    // ── open: the compiler's agreement verdict at a typed position is not a public question ─────────────────
 
     private static final String LANDING_ID = "https://schemas.example.com/2026/40/app/landing-1.tn";
     private static final String WARE_ID = "https://schemas.example.com/2026/40/app/ware-1.tn";
@@ -1888,11 +1876,11 @@ class UpstreamGapsTest {
      * reaches, by the canonical identity of the schema declaring it and its name there -- the terminal of the alias
      * hops, or the foreign entry the extern lands on -- and {@code Landed.of(scope, written).pastAliases()} names that
      * same entry, and {@code boundClass} gives the class bound there. With only that entry bound, each read delivers
-     * its class. The library computes the relationship while it compiles readers and answers it through no public
-     * call, so {@code Landed}, {@code TsonServiceProtocol} and {@code ChosenTypes} rebuild it from the alias walk, the
-     * extern landing, {@code declaringIdentity} and the name binder. {@code UPSTREAM.md}'s entry "The entry and class a
-     * bind-mode read uses for a type are not a public question". Fails the day a read asks another entry; then {@code
-     * Landed} follows it.
+     * its class. {@code Landed}, {@code TsonServiceProtocol} and {@code ChosenTypes} rebuild the relationship from the
+     * alias walk, the extern landing, {@code declaringIdentity} and the name binder, where the library answers it
+     * through {@code TsonCompiledSchema.binding} ({@link #aPublicCallAnswersTheEntryAndClassABindReadUsesForAType}).
+     * {@code UPSTREAM.md}'s entry "The compiler's agreement verdict at a typed position is not a public question".
+     * Fails the day a read asks another entry; then {@code Landed} follows it.
      */
     @Test
     void aBindReadAsksTheBinderForTheEntryAnAliasOrAnExternReaches() {
@@ -1912,8 +1900,8 @@ class UpstreamGapsTest {
     /**
      * And the converse the rule implies: a class bound by the name a document writes, an alias's or an extern's own,
      * binds nothing a read of it asks, so each read is a {@code MissingBindingException} naming the entry reached, and
-     * {@code Landed}'s entry finds no class either. {@code UPSTREAM.md}'s entry "The entry and class a bind-mode read
-     * uses for a type are not a public question". Fails the day a read asks the written name; then {@code Landed}
+     * {@code Landed}'s entry finds no class either. {@code UPSTREAM.md}'s entry "The compiler's agreement verdict at a
+     * typed position is not a public question". Fails the day a read asks the written name; then {@code Landed}
      * follows it.
      */
     @Test
@@ -1933,29 +1921,34 @@ class UpstreamGapsTest {
     }
 
     /**
-     * <b>No public call answers the entry or the class a bind-mode read uses for a type</b>: nothing on {@link
-     * TsonCompiledSchema}, its readers ({@link TsonTypeReader}), {@link TsonCompiledSchemaRegistry}, {@link
-     * TsonLinkedSchema} or an extern's {@link ExternTarget.Landing} takes a name and answers a class, or walks an alias
-     * to the entry it reaches. The compiled schema's linked schema is package-private, the alias walk sits in an
-     * unexported package, and a reader answers only {@code read}. {@code Landed} assembles the answer, which {@link
-     * #aBindReadAsksTheBinderForTheEntryAnAliasOrAnExternReaches} holds to the read. {@code UPSTREAM.md}'s entry "The
-     * entry and class a bind-mode read uses for a type are not a public question". Fails the day one answers; then
-     * ask it in place of {@code Landed.pastAliases} and {@code Landed.boundClass}.
+     * <b>{@link TsonCompiledSchema#binding(String)} answers the entry and the class a bind-mode read uses for a
+     * type</b>, from the bindings its readers were built from: for a plain alias, an alias of an alias, an extern and
+     * an alias of an extern, the entry the written name reaches, by the canonical identity of the schema declaring it,
+     * and the class bound there, the same entry and class {@code Landed.of(scope, written).pastAliases()} rebuilds from
+     * the alias walk, the extern landing and the name binder. {@code Landed} and {@code ChosenTypes} still rebuild the
+     * answer, which this call now gives.
      */
     @Test
-    void noPublicCallAnswersTheEntryOrClassABindReadUsesForAType() {
-        for (Class<?> holder : List.of(TsonCompiledSchema.class, TsonTypeReader.class, TsonCompiledSchemaRegistry.class,
-                TsonLinkedSchema.class, ExternTarget.Landing.class)) {
-            assertTrue(Arrays.stream(holder.getMethods()).noneMatch(UpstreamGapsTest::answersTheBoundEntryOrClass),
-                    holder.getSimpleName() + " answers the entry or class a bind-mode read uses now -- ask it in "
-                            + "place of Landed.pastAliases and Landed.boundClass, update UPSTREAM.md's entry and flip "
-                            + "this");
-        }
+    void aPublicCallAnswersTheEntryAndClassABindReadUsesForAType() {
+        assertTrue(Arrays.stream(TsonCompiledSchema.class.getMethods())
+                        .anyMatch(UpstreamGapsTest::answersTheBoundEntryOrClass),
+                "TsonCompiledSchema no longer answers the class a bind-mode read uses for a type");
 
-        WrittenName aliasOfExtern = WRITTEN_NAMES.getLast();
-        Tson tson = landing(aliasOfExtern.identity(), aliasOfExtern.entry(), aliasOfExtern.bound());
-        Landed landed = Landed.of(tson.loader().resolveLinked(LANDING_ID), aliasOfExtern.written()).pastAliases();
-        assertEquals(Optional.of(LandedWare.class), landed.boundClass(tson.dataBindContext()));
+        for (WrittenName shape : WRITTEN_NAMES) {
+            Tson tson = landing(shape.identity(), shape.entry(), shape.bound());
+            var binding = tson.bindRegistry().get(LANDING_ID).binding(shape.written())
+                    .orElseThrow(() -> new AssertionError("'" + shape.written() + "' answers no binding"));
+            assertEquals(CanonicalIdentity.canonicalize(shape.identity()), binding.key().declaringSchema(),
+                    shape.written());
+            assertEquals(shape.entry(), binding.key().name(), shape.written());
+            assertEquals(shape.bound(), binding.dataClass().typeClass(), shape.written());
+
+            Landed landed = Landed.of(tson.loader().resolveLinked(LANDING_ID), shape.written()).pastAliases();
+            assertEquals(landed.identity(), binding.key().declaringSchema(), shape.written());
+            assertEquals(landed.name(), binding.key().name(), shape.written());
+            assertEquals(landed.boundClass(tson.dataBindContext()), Optional.of(binding.dataClass().typeClass()),
+                    shape.written());
+        }
     }
 
     /**
@@ -1998,7 +1991,7 @@ class UpstreamGapsTest {
         Tson tson = Tson.of(ProcessorConfig.defaults()
                 .withSchemaAccess(SchemaAccess.of(SchemaSource.ofMap(Map.of(NOTES_ID, NOTES)))));
         tson.resolve(NOTES);
-        RecordField payload = ((RecordBody) tson.schemaRegistry().get(NOTES_ID).orElseThrow().schema().entries()
+        RecordField payload = ((RecordBody) tson.schemaRegistry().get(NOTES_ID).orElseThrow().entries()
                 .get("typed_note")).fields().get("payload");
 
         assertEquals(Optional.of("kind"), assertInstanceOf(TypeInline.class, payload.type()).dependentOn());
@@ -2066,7 +2059,7 @@ class UpstreamGapsTest {
         Diagnostic refused = problems.getFirst();
         assertEquals(java.util.Optional.of("/request"), refused.path());
         String message = refused.message();
-        String opening = "'meta.type_ref': 'orders.place_order' is not a member of this kind -- expected the name of"
+        String opening = "'meta.type_ref': \"orders.place_order\" is not a member of this kind -- expected the name of"
                 + " a type whose value IS-A 'meta.type', one of [";
         assertTrue(message.startsWith(opening), message);
         String listed = message.substring(opening.length() - 1);
@@ -2135,8 +2128,8 @@ class UpstreamGapsTest {
                 .withSchemaAccess(SchemaAccess.of(SchemaSource.ofMap(Map.of(id, schema))))
                 .withDataBindContext(TsonBindings.of(Map.of("flagged", Flagged.class))));
         tson.resolve(schema);
-        TsonLinkedSchema linked = tson.loader().resolveLinked(id);
-        Top body = linked.schema().entries().get("boolean");
+        TsonSchema linked = tson.loader().resolveLinked(id);
+        Top body = linked.entries().get("boolean");
         assertInstanceOf(io.ltr8.tson.schema.meta.EnumBody.class, body, "the kernel's boolean is an enum");
 
         Optional<io.ltr8.tson.atom.AtomType<?>> family = io.ltr8.tson.atom.AtomParsers.forRead(body,
@@ -2154,29 +2147,24 @@ class UpstreamGapsTest {
     public record Flagged(boolean on) {
     }
 
-    // ── constraint: a union read from a sealed hierarchy is not reported sealed ───────────────────────────────────
+    // ── fixed upstream: a union read from a sealed hierarchy with final leaves is reported sealed ────────────────
 
     /**
-     * <b>{@code DataClassUnion.isSealed()} says whether a union refuses {@code addMemberType}, not whether its Java
-     * class is sealed</b>: bind builds the union of every sealed hierarchy with it false, a hierarchy whose leaves are
-     * all final included, since a non-sealed member stands for implementations loaded later and the flag would refuse
-     * them. For an all-final hierarchy the flag changes no read, since {@code isMemberType} admits an implementation
-     * only under an open member, but it cannot tell such a union closed, and {@code addMemberType} admits any class
-     * into it. {@code TsonServiceProtocol} judges a union closed from its class for that reason: sealed, and every
-     * member final. Fails the day bind reports such a hierarchy sealed; then the join asks the flag alone. {@code
-     * UPSTREAM.md}'s entry "A union read from a sealed hierarchy is not reported closed" stages it.
+     * <b>Bind builds the union of a sealed hierarchy whose leaves are all final with {@code isSealed()} true</b>, so
+     * the flag tells such a union closed: {@code addMemberType} refuses a class outside the hierarchy, and {@code
+     * isMemberType} admits none. {@code TsonServiceProtocol}'s {@code closed()} still judges closure from the Java
+     * class, sealed with every member final, which this flag now answers alone.
      */
     @Test
-    void aUnionReadFromASealedHierarchyWithFinalLeavesIsNotReportedSealed() throws DataBindException {
+    void aUnionReadFromASealedHierarchyWithFinalLeavesIsReportedSealed() throws DataBindException {
         DataClassUnion union = assertInstanceOf(DataClassUnion.class,
                 TsonBindings.of(Map.of()).getDescriptor(SealedShape.class));
         assertEquals(Set.of(SealedSquare.class, SealedCircle.class), Set.of(union.memberTypes()));
-        assertFalse(union.isSealed(), "bind reports an all-final sealed hierarchy sealed now -- drop the class-side "
-                + "test in TsonServiceProtocol's closed() and flip this");
-        assertFalse(union.isMemberType(String.class), "no open member, so nothing outside the hierarchy is admitted");
-        assertDoesNotThrow(() -> union.addMemberType(String.class),
-                "addMemberType refuses a class outside an all-final sealed hierarchy now");
-        assertTrue(Set.of(union.memberTypes()).contains(String.class));
+        assertTrue(union.isSealed(), "bind no longer reports an all-final sealed hierarchy sealed");
+        assertFalse(union.isMemberType(String.class), "nothing outside the hierarchy is admitted");
+        assertThrows(DataBindException.class, () -> union.addMemberType(String.class),
+                "addMemberType admits a class outside an all-final sealed hierarchy again");
+        assertEquals(Set.of(SealedSquare.class, SealedCircle.class), Set.of(union.memberTypes()));
     }
 
     /** A sealed hierarchy whose members are all final, as records are. */
@@ -2233,7 +2221,7 @@ class UpstreamGapsTest {
         assertEquals(List.of(), tson.validateSchema(marked),
                 "the abstract base refuses the unbound subtype now -- delete UPSTREAM.md's entry and flip this");
         Object value = assertInstanceOf(ValueEntry.class,
-                tson.schemaRegistry().get(id).orElseThrow().schema().entries().get("h")).value();
+                tson.schemaRegistry().get(id).orElseThrow().entries().get("h")).value();
         assertInstanceOf(io.ltr8.tson.tree.TsonValue.class, value, "held as a tree, not a SlotHolder");
     }
 

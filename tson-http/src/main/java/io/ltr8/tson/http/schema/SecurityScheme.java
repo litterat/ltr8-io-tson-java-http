@@ -1,6 +1,6 @@
 package io.ltr8.tson.http.schema;
 
-import io.ltr8.annotation.Typename;
+import io.ltr8.bind.annotation.Typename;
 
 /**
  * How a client proves who it is to an endpoint: an {@link HttpAuth} or an {@link ApiKey}. The schema declares {@code

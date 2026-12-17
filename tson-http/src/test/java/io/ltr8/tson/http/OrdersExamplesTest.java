@@ -53,7 +53,7 @@ class OrdersExamplesTest {
     static HttpProjection httpOf(Tson tson, String file, String httpName) {
         List<Diagnostic> problems = tson.validateSchema(OrdersExamples.source(file));
         assertEquals(List.of(), problems, () -> file + ": " + problems);
-        var entries = tson.schemaRegistry().get(OrdersExamples.id(file)).orElseThrow().schema().entries();
+        var entries = tson.schemaRegistry().get(OrdersExamples.id(file)).orElseThrow().entries();
         return OrdersExamples.applying(entries, HttpProjection.class).get(httpName);
     }
 
@@ -85,7 +85,7 @@ class OrdersExamplesTest {
         List<Diagnostic> problems = tson.validateSchema(OrdersExamples.source("orders-1.tn"));
         assertEquals(List.of(), problems, () -> "" + problems);
 
-        var entries = tson.schemaRegistry().get(OrdersExamples.id("orders-1.tn")).orElseThrow().schema().entries();
+        var entries = tson.schemaRegistry().get(OrdersExamples.id("orders-1.tn")).orElseThrow().entries();
         var protocols = OrdersExamples.applying(entries, Protocol.class);
         var orders = protocols.get("orders").exchanges();
         assertEquals(List.of("place_order", "get_order", "list_orders", "cancel_order"), List.copyOf(orders.keySet()));

@@ -99,7 +99,7 @@ their own tests:
    record value's field, from `validate`, the tree reader and the object reader alike
    (`aDataDocumentImportingTheProtocolDescriptionAndTheHttpSchemaThrows`). It is the open `UPSTREAM.md` entry "A data
    document importing two schemas throws at a reference through a record value's field", pinned from the other side by
-   `AffordanceProbeTest.anInstanceImportingTwoSchemasThrowsAtAReferenceThroughAField`. It does not reach a schema
+   `AffordanceProbeTest.anInstanceImportingTwoSchemasReadsAReferenceThroughAField`. It does not reach a schema
    document, which is what a description is; it reaches a data document naming two schemas. The split makes that shape
    ordinary: a document wanting a protocol description and the http schema beside it imports two schemas, or a
    description importing both, which reads. Nothing planned is found to need the failing shape: the rpc wire form

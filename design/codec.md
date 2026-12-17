@@ -16,8 +16,8 @@ form only; history lives in git. The adapter side of the contract is `design/ada
 - `TSON-Schema` agrees with a body's imports as a set, compared whole. Membership is never agreement: it would let a
   sender widen the namespace a contract agreed to by adding an import.
 - `describing(…)` needs a root type name as well as a schema URI for an object; the tree form takes the URI alone.
-- The JSON reader is built over the composed bind context minus the kernel's vocabulary. Do not hand it
-  `Tson.dataBindContext()` whole until `UpstreamGapsTest.jsonBindingUnderTheComposedBindContextRefusesTheKernel` flips.
+- The JSON reader is `Json.of(tson.schemaRegistry())`: it reads under the registry's own configuration and holds the
+  schemas the `Tson` holds, and fetches none (`UpstreamGapsTest.jsonBindingUnderTheComposedBindContextBindsADocument`).
 - A directive stands in a document's header and nowhere else; one inside a value is a parse error, a 400, refused
   before anything is fetched.
 - An error body is only ever buffered. A problem names `problem.tn` in the `TSON-Schema` header in both encodings.
@@ -126,14 +126,12 @@ field on a response through `TsonSchemaHeader.format`, a List of one.
   rule is noticed the day upstream starts refusing on its own. `TsonSchemaVersions.Routed.readObjectAs` goes
   through the same path, stating the governing set, which is why a TSON body naming its schemas only in the header
   is still read under them rather than schemaless.
-- **The JSON reader's bind context leaves the kernel's vocabulary out.** `Tson.of` composes the kernel's vocabulary
-  over the configured binder and answers it first, so `Tson.dataBindContext()` binds every kernel record to the
-  schema model. Handed that context, `tson-json`'s bind registry checks those records against their classes when it
-  compiles a closure, refuses `net.iri_type`, and binds no body at all, since every closure holds the kernel.
-  `acceptingJson` therefore builds the `Json` with the composed context wrapped so that a kernel name is unbound
-  (`withoutKernelVocabulary`); a JSON body binds application names only, so nothing it needs is lost. Pinned by
-  `UpstreamGapsTest.jsonBindingUnderTheComposedBindContextRefusesTheKernel` and carried in `UPSTREAM.md`; when the
-  pin flips, the filter goes.
+- **The JSON reader reads under the registry's configuration.** `Tson.of` composes the kernel's vocabulary over the
+  configured binder and states that context as the registry's config, so `acceptingJson` builds the `Json` with
+  `Json.of(tson.schemaRegistry())` and the JSON bind registry binds a document under the same context, processor
+  policy and schemas as the TSON one, with no filter on the kernel's names. The reader never fetches: a schema the
+  registry lacks is `SCHEMA_NOT_PERMITTED`. Pinned by
+  `UpstreamGapsTest.jsonBindingUnderTheComposedBindContextBindsADocument`.
 - **A directive inside a value is a parse error.** A request body names its schemas in its header and nowhere
   else, so no value can make the server fetch one: `{ attachment: !!import:"…" !order {…} }` is a 400
   `VALIDATION_ERROR`, *"directive '!!import' is not permitted here"*, refused before any fetch

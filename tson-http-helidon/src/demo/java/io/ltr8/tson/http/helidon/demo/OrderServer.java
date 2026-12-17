@@ -2,7 +2,7 @@ package io.ltr8.tson.http.helidon.demo;
 
 import io.helidon.http.media.MediaContext;
 import io.helidon.webserver.WebServer;
-import io.ltr8.annotation.Typename;
+import io.ltr8.bind.annotation.Typename;
 import io.ltr8.tson.Tson;
 import io.ltr8.tson.base.ProcessorConfig;
 import io.ltr8.tson.base.source.SchemaAccess;

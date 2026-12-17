@@ -63,7 +63,7 @@ a character, or relax the level — so the code has to carry enough to say which
 
 **A refusal carries its code and nothing about the policy that judged it.** The level, the unit and the
 Unicode data version are properties of the processor, constant for its life, and tson-java states them once —
-`Tson.processorPolicy()` returns a `ProcessorPolicy` (both §8.2 policies, the limits, and `dataVersion()`), and a
+`Tson.processorPolicy()` returns a `ProcessorPolicy` (both §8.2 policies, the limits, and `unicodeDataVersion()`), and a
 derived reader answers for itself — rather than on each refusal; `Diagnostic` carries no per-refusal version.
 
 The problem body follows the same line. tson-cli's envelopes carry `policy` on every run because a report file has

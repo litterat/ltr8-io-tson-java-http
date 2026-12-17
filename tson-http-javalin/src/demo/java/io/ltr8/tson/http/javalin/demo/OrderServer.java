@@ -1,7 +1,7 @@
 package io.ltr8.tson.http.javalin.demo;
 
 import io.javalin.Javalin;
-import io.ltr8.annotation.Typename;
+import io.ltr8.bind.annotation.Typename;
 import io.ltr8.tson.Tson;
 import io.ltr8.tson.base.ProcessorConfig;
 import io.ltr8.tson.base.source.SchemaAccess;

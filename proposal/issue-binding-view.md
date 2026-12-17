@@ -118,5 +118,5 @@ public sealed interface Agreement {             // agrees | disagrees(reasons) |
 ---
 
 *This draft is the text of an issue for tson-java's tracker: its first line is the title and the rest is the body. The
-entry that registers the gap in this repository is `UPSTREAM.md`, "The entry and class a bind-mode read uses for a type
-are not a public question". Strip this note when filing.*
+entry that registers the gap in this repository is `UPSTREAM.md`, "The compiler's agreement verdict at a typed position
+is not a public question". Strip this note when filing.*

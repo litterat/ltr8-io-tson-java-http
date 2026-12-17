@@ -7,7 +7,8 @@ publishes at `/.well-known/tson-deployment`. Current form only.
 
 - `TsonDeploymentSchema.read` takes source text; there is no search path. No document may name a descriptor, nothing
   registers one with a schema source, and the catalog never serves one. `deployment.tn` itself is published.
-- A descriptor states its policy whole and it is applied exactly as written. There are no partial overrides.
+- A descriptor states its policy whole and it is applied as written, a limit past what this processor reads capped at
+  that ceiling and the profile publishing the cap. There are no partial overrides.
 - An absent policy is not a permissive one: `applyTo` leaves the config alone.
 - `limits` sits beside the two policies, not inside them. `TsonDeployment.Policy.Limits` carries every member of
   `policy.limits`; a descriptor writes the ones it means and `policy.tn`'s defaults fill the rest.
@@ -49,14 +50,14 @@ image change a security policy with no code diff. And no document may name a des
 with a schema source, and the catalog never serves one. `deployment.tn` itself *is* published, because a
 client needs it to read the profile.
 
-**A descriptor states its policy whole, and it is applied exactly as written.** `policy?: policy.processor` is
+**A descriptor states its policy whole, and it is applied as written.** `policy?: policy.processor` is
 `policy.tn`'s, every part required — identifier policy, token policy, limits — and `applyTo` hands the
 `ProcessorPolicy` it makes to `ProcessorConfig.withProcessorPolicy`. There are **no partial overrides** falling
 back to the library's defaults, deliberately: a default is the library's to move, and a security setting whose
 effect shifts under an upgrade with no diff to the descriptor is the silent relaxation §8.2 exists to prevent.
 So the validator's descriptor writes out the parts it leaves at the default — the identifier policy and every
 limit, each at `policy.tn`'s value — and the profile it publishes writes every limit in force. Pinned by
-`TsonDeploymentTest.aPolicyStatesEveryPart` and `aStatedPolicyIsAppliedExactlyAsWritten`.
+`TsonDeploymentTest.aPolicyStatesEveryPart` and `aStatedPolicyIsAppliedAsWritten`.
 `unicode_data_version` is the one optional member of `policy.processor`, and a descriptor leaves it out or writes
 the processor's own: the tables are the processor's, so `TsonDeployment` refuses a descriptor naming a version this
 processor does not carry, and the read stops.
@@ -80,8 +81,11 @@ processor will *admit as a name*; §9.1's and [TSON-SCHEMA] §11.5's say what it
 a deployment changing one has said nothing about the other. `TsonDeployment.Policy.Limits` carries every
 member of `policy.limits`, one component per member, and converts both ways: `Limits.of(LimitsPolicy)` from the
 library's type and `toLimitsPolicy()` to it. Every component is a `long`, since a valid descriptor may state any
-`policy.limit` up to 2^63-1; a size reaches `LimitsPolicy` unchanged, and a count or depth past `Integer.MAX_VALUE` is
-capped there, as the library holds it. Every member is optional, typed `policy.limit` (a positive `int64`) with the
+`policy.limit` up to 2^63-1; a document, token or text size reaches `LimitsPolicy` unchanged, and a limit past what
+the library reads is capped at that ceiling: a count or depth at `Integer.MAX_VALUE`, `max_numeric_literal_length` at
+`LimitsPolicy.MOST_NUMERIC_LITERAL_LENGTH` (1,024) and `max_binary_size` at `LimitsPolicy.MOST_BINARY_SIZE`. So
+`policy.tn`'s default numeric literal length of 4,096 applies as 1,024, and the profile, which states the policy in
+force, publishes the cap. Every member is optional, typed `policy.limit` (a positive `int64`) with the
 spec's default, so a descriptor writing `{ max_depth: 64 }` states one limit and reads the rest as `policy.tn` states
 them. A member left out of `policy.limits` takes `policy.tn`'s own default, so a descriptor stating one limit is
 complete, and the profile still publishes every limit in force. That is a default, but not the library's to move: it

@@ -20,11 +20,11 @@ are the server's own. Current form only.
   lenient mode. `prepareToWrite` is a warm-up, not a correctness measure.
 - A type nothing binds is a 500 (`MissingBindingException`), not a 501. A compact constructor stricter than its schema
   is a 500 (`BIND_MISMATCH`), not a 400: a constraint a client is held to goes in the schema.
-- A dependent field (`payload: kind!`) binds to an `Object` component, which `TsonBindings` registers as an atom; a
-  context without it prepares clean and fails every read. Which types a sender may name in the sibling is held at
-  startup (`ChosenTypes`, `design/http-projection.md`), so a sender's choice never reaches the 500 above.
+- A dependent field (`payload: kind!`) binds to an `Object` component, which `TsonBindings` registers as an atom; a context
+  without it is a `BindMismatchException` when the schema is prepared. Which types a sender may name in the sibling is held
+  at startup (`ChosenTypes`, `design/http-projection.md`), so a sender's choice never reaches the 500 above.
 - A bound class guards its own optional lists in its compact constructor and never guards a required one.
-- A URI atom reads to `io.ltr8.net.Iri`, not `java.net.URI`.
+- A URI atom reads to `io.ltr8.internet.Iri`, not `java.net.URI`.
 - A value's name (a `meta.ref<T>` slot, `T` no constructor) binds to `ValueRef<T>` or `String`; a `TypeRef` there is a
   `BIND_MISMATCH` at `prepareToRead`. A type's name (`meta.type_ref`, a kind) binds to `TypeRef`.
 - `@Unbound` means not on the wire in both directions.
@@ -94,8 +94,8 @@ are the server's own. Current form only.
   (`UpstreamGapsTest.aValueReferenceIsDeliveredToAValueRefAndRefusedAtATypeRef`). A slot naming a type
   (`meta.type_ref`, `meta.ref<meta.record>`) binds to `TypeRef`, which is a name and never an application: an
   application is `ApplyBody`, written in place only inside a parametric record.
-- **A URI atom reads to `io.ltr8.net.Iri`, not `java.net.URI`.** `uri`, `uri_reference`, `iri` and
-  `iri_reference` all do, recognised to RFC 3986/3987 by `tson-net`, so `TsonValue.as(URI.class)` finds nothing;
+- **A URI atom reads to `io.ltr8.internet.Iri`, not `java.net.URI`.** `uri`, `uri_reference`, `iri` and
+  `iri_reference` all do, recognised to RFC 3986/3987 by `ltr8-internet`, so `TsonValue.as(URI.class)` finds nothing;
   ask for `Iri` and read `text()`. A bound component may still declare `URI`.
 
 - **Binding is strict, and a mismatch is a startup failure if you let it be.** A schema field with no

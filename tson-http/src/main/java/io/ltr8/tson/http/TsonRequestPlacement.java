@@ -1,7 +1,7 @@
 package io.ltr8.tson.http;
 
 import io.ltr8.tson.http.schema.HttpVerb;
-import io.ltr8.tson.schema.TsonLinkedSchema;
+import io.ltr8.tson.schema.TsonSchema;
 import io.ltr8.tson.schema.meta.ArrayBody;
 import io.ltr8.tson.schema.meta.MapBody;
 import io.ltr8.tson.schema.meta.RecordBody;
@@ -75,7 +75,7 @@ public record TsonRequestPlacement(Map<String, Location> fields) {
      */
     static TsonRequestPlacement of(String name, HttpVerb verb, String path, List<String> query,
                                    Map<String, String> headers, Optional<String> body, Optional<TypeRef> request,
-                                   TsonLinkedSchema scope) {
+                                   TsonSchema scope) {
         Map<String, RecordField> declared = new LinkedHashMap<>();
         // No request: no field is declared to judge, so the landing is never asked a name.
         Landed landed = request.map(ref -> Landed.of(scope, ref.name()).pastAliases())

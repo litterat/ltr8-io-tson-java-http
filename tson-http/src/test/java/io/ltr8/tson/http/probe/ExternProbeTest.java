@@ -26,7 +26,7 @@ import io.ltr8.tson.http.probe.extern.Envelope;
 import io.ltr8.tson.http.probe.extern.OrderV1;
 import io.ltr8.tson.http.probe.extern.OrderV2;
 import io.ltr8.tson.schema.ExternTarget;
-import io.ltr8.tson.schema.TsonLinkedSchema;
+import io.ltr8.tson.schema.TsonSchema;
 import io.ltr8.tson.schema.meta.ChoiceBody;
 import io.ltr8.tson.schema.meta.Extern;
 import io.ltr8.tson.schema.meta.FieldRole;
@@ -74,7 +74,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * <p>The answers measured. A description declaring {@code order_v1} and {@code order_v2} as externs of two schemas
  * that both declare {@code order} loads, and an exchange may name either as its response; a choice of the two is no
  * value at a {@code meta.type_ref} slot, where a named choice of them stands. An extern entry's body is an {@link
- * Extern}, never a {@link RecordBody}, and {@code TsonLinkedSchema.landing} reaches the target record; {@code
+ * Extern}, never a {@link RecordBody}, and {@code TsonSchema.landing} reaches the target record; {@code
  * TsonServiceDescription} reads through it, so a business error through an extern fixes the status its target pins, a
  * response header's template expands over the target's fields, and {@code payloadTypes()} names each type by its
  * declaring schema and its own name. {@code referencedSchemas()} lists the externed schemas, walking {@code
@@ -145,8 +145,8 @@ class ExternProbeTest {
         Tson tson = OrdersExamples.tson(library(DESCRIPTION));
         assertEquals(List.of(), tson.validateSchema(DESCRIPTION));
 
-        TsonLinkedSchema linked = tson.loader().resolveLinked(API);
-        assertEquals(new Extern(ORDER_1, "order"), linked.schema().entries().get("order_v1"));
+        TsonSchema linked = tson.loader().resolveLinked(API);
+        assertEquals(new Extern(ORDER_1, "order"), linked.entries().get("order_v1"));
         assertEquals(List.of(CanonicalIdentity.canonicalize(TsonHttpSchema.ID), CanonicalIdentity.canonicalize(CORE),
                 CanonicalIdentity.canonicalize(ORDER_1), CanonicalIdentity.canonicalize(ORDER_2),
                 CanonicalIdentity.canonicalize(ERRORS), CanonicalIdentity.canonicalize(KEYS)), linked.dependencies());
@@ -185,7 +185,7 @@ class ExternProbeTest {
 
         Tson tson = described(named);
         ChoiceBody choice = assertInstanceOf(ChoiceBody.class,
-                tson.loader().resolveLinked(API).schema().entries().get("order_any"));
+                tson.loader().resolveLinked(API).entries().get("order_any"));
         assertEquals(List.of("order_v1", "order_v2"), choice.variants().stream()
                 .map(variant -> assertInstanceOf(TypeRef.class, variant).name()).toList());
         assertEquals("order_any",

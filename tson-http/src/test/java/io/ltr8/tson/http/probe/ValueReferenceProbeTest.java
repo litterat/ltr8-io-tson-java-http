@@ -173,7 +173,7 @@ class ValueReferenceProbeTest {
         Tson tson = tson(schema, Map.of("guard", Guard.class, "scheme", Scheme.class));
         assertEquals(List.of(), tson.validateSchema(schema));
         Guard guard = assertInstanceOf(Guard.class, assertInstanceOf(ValueEntry.class,
-                tson.schemaRegistry().get(ID).orElseThrow().schema().entries().get("g")).value());
+                tson.schemaRegistry().get(ID).orElseThrow().entries().get("g")).value());
         ValueRef<Scheme> bearer = guard.security().getFirst();
         assertEquals("bearer", bearer.name());
         assertTrue(bearer.isResolved());
@@ -199,7 +199,7 @@ class ValueReferenceProbeTest {
             String schema = schema(NONEMPTY, tags, written);
             Tson tson = tson(schema, Map.of());
             assertEquals(List.of(), tson.validateSchema(schema), tags);
-            var resolved = tson.schemaRegistry().get(ID).orElseThrow().schema();
+            var resolved = tson.schemaRegistry().get(ID).orElseThrow();
             IncompleteEntry nonempty = assertInstanceOf(IncompleteEntry.class, resolved.entries().get("nonempty"));
             assertEquals(List.of("element_type"), nonempty.absent());
             ArrayBody array = assertInstanceOf(ArrayBody.class, resolved.entries().get("tags"));

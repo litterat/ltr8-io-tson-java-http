@@ -1,6 +1,6 @@
 package io.ltr8.tson.http.probe;
 
-import io.ltr8.annotation.AnnotatedMap;
+import io.ltr8.bind.annotation.AnnotatedMap;
 import io.ltr8.bind.DataNameBinder;
 import io.ltr8.tson.Tson;
 import io.ltr8.tson.base.Diagnostic;
@@ -138,7 +138,7 @@ class NamespaceFieldProbeTest {
     /** The value the resolved schema's entry {@code name} holds, bound. */
     static Object entry(Tson tson, String name) {
         return assertInstanceOf(ValueEntry.class,
-                tson.schemaRegistry().get(ID).orElseThrow().schema().entries().get(name)).value();
+                tson.schemaRegistry().get(ID).orElseThrow().entries().get(name)).value();
     }
 
     // ── 1: resolution ───────────────────────────────────────────────────────────────────────────────────────────
@@ -254,7 +254,7 @@ class NamespaceFieldProbeTest {
                 .read("!!import:\"" + ID + "\"\n!pick { r: orders_http.resources.\"/orders\" }"));
         assertEquals(List.of(Diagnostic.Code.ATOM_FORM_INVALID, Diagnostic.Code.VALIDATION_ERROR),
                 problems.diagnostics().stream().map(Diagnostic::code).toList(), () -> "" + problems.diagnostics());
-        assertEquals("'meta.ref<resource>': 'orders_http.resources.' is no reference -- 'orders_http.resources.' has "
+        assertEquals("'meta.ref<resource>': \"orders_http.resources.\" is no reference -- \"orders_http.resources.\" has "
                 + "an empty segment -- each segment between the dots is a name", problems.diagnostics().getFirst()
                 .message());
     }
@@ -355,7 +355,7 @@ class NamespaceFieldProbeTest {
         assertNull(http.notBound());
         assertEquals("https://api.example.com/v1/", http.base().orElseThrow().toString());
 
-        var annotations = tson.schemaRegistry().get(ID).orElseThrow().schema().entries().getAnnotations("holder");
+        var annotations = tson.schemaRegistry().get(ID).orElseThrow().entries().getAnnotations("holder");
         ValueRef<?> annotated = assertInstanceOf(ValueRef.class,
                 annotations.value("claims", List.class).orElseThrow().getFirst());
         assertFalse(annotated.isResolved());

@@ -42,7 +42,7 @@ A schema the allow-list or the fixed map admits may declare constructors and nam
 existing), and nothing here refuses it: the boundary is which schemas are admitted and the limits they are read under
 (§11.5), not what kind of schema they are. A check would refuse this project's own `service.tn`, which declares
 namespace types; should a harm ever be identified, whether a linked schema declares a constructor is derivable from its
-entries (`TsonLinkedSchema.isConstructor`, `originOf`).
+entries (`TsonSchema.isConstructor`, `originOf`).
 
 ## Where a body can name a schema
 

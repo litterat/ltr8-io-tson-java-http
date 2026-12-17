@@ -165,7 +165,7 @@ class OperationRefinementProbeTest {
     /** The value the resolved description's entry {@code name} holds: bound, or a tree where nothing binds it. */
     static Object entry(Tson tson, String name) {
         return assertInstanceOf(ValueEntry.class,
-                tson.schemaRegistry().get(ID).orElseThrow().schema().entries().get(name)).value();
+                tson.schemaRegistry().get(ID).orElseThrow().entries().get(name)).value();
     }
 
     // ── 1: which forms load ─────────────────────────────────────────────────────────────────────────────────────
@@ -326,7 +326,7 @@ class OperationRefinementProbeTest {
                 + " do not agree: component 'response' is filled by no field"), mismatch::message);
 
         String untagged = prefix + "'endpoint' is abstract and has no direct instances, so a value here must name its "
-                + "type -- one of (operation | binding | document";
+                + "type -- one of (binding | document | operation";
         assertEquals(untagged + ")",
                 refusal(schema(PAGED, http("{ response: order_page }")), PAGED_BOUND, Diagnostic.Code.SCHEMA_ERROR),
                 "the description's subtype is named now -- update UPSTREAM.md's entry and flip this");
@@ -373,7 +373,7 @@ class OperationRefinementProbeTest {
                 () -> bound.objectReader().read(data("{ response: order_page }"), Http.class));
         assertEquals(Diagnostic.Code.TYPE_MISMATCH, untagged.diagnostic().code());
         assertEquals("'endpoint' is abstract and has no direct instances, so a value here must name its type -- one "
-                + "of (operation | binding | document | paged_get)", untagged.diagnostic().message());
+                + "of (binding | document | operation | paged_get)", untagged.diagnostic().message());
 
         String fixed = "'request' is fixed on 'paged_get' and cannot be given another value -- the schema declares it "
                 + "with '=' (fixed); for a default the data may override, use '~'";
@@ -497,7 +497,7 @@ class OperationRefinementProbeTest {
         Tson layerOnly = real(paged, TsonHttpSchema.bindings());
         assertEquals(List.of(), layerOnly.validateSchema(paged));
         assertInstanceOf(TsonValue.class, assertInstanceOf(ValueEntry.class, layerOnly.schemaRegistry().get(PAGED_ID)
-                .orElseThrow().schema().entries().get("orders_http")).value());
+                .orElseThrow().entries().get("orders_http")).value());
         assertEquals("'orders_http' applies http.projection, and its value did not bind to "
                 + io.ltr8.tson.http.schema.HttpProjection.class.getName() + " but is held as TsonRecord -- a type "
                 + "written in it binds to no class: bind http.tn's records and a description's own endpoint subtype "
@@ -509,7 +509,7 @@ class OperationRefinementProbeTest {
         Tson unbound = real(paged, null);
         assertEquals(List.of(), unbound.validateSchema(paged));
         TsonValue tree = assertInstanceOf(TsonValue.class, assertInstanceOf(ValueEntry.class,
-                unbound.schemaRegistry().get(PAGED_ID).orElseThrow().schema().entries().get("orders_http")).value())
+                unbound.schemaRegistry().get(PAGED_ID).orElseThrow().entries().get("orders_http")).value())
                 .at("/resources/~1orders~1{id}~1items/endpoints/GET");
         assertEquals(Optional.of("paged_get"), tree.typeRef());
         assertEquals(200, tree.get("status").asInt().orElseThrow());
@@ -518,7 +518,7 @@ class OperationRefinementProbeTest {
                 Map.of("paged_get", io.ltr8.tson.http.schema.Operation.class)));
         assertEquals(List.of(), withPaged.validateSchema(paged));
         io.ltr8.tson.http.schema.HttpProjection http = assertInstanceOf(io.ltr8.tson.http.schema.HttpProjection.class,
-                assertInstanceOf(ValueEntry.class, withPaged.schemaRegistry().get(PAGED_ID).orElseThrow().schema()
+                assertInstanceOf(ValueEntry.class, withPaged.schemaRegistry().get(PAGED_ID).orElseThrow()
                         .entries().get("orders_http")).value());
         io.ltr8.tson.http.schema.Operation op = assertInstanceOf(io.ltr8.tson.http.schema.Operation.class,
                 http.resources().get(path).endpoints().get("GET"));
@@ -530,7 +530,7 @@ class OperationRefinementProbeTest {
 
         String untagged = paged.replace("GET => !paged_get {", "GET => {");
         assertEquals(at + "'http.endpoint' is abstract and has no direct instances, so a value here must name its "
-                + "type -- one of (http.document | http.operation | http.binding | paged_get)",
+                + "type -- one of (http.binding | http.document | http.operation | paged_get)",
                 only(real(untagged, TsonHttpSchema.bindingsWith(Map.of("paged_get",
                         io.ltr8.tson.http.schema.Operation.class))).validateSchema(untagged)).message());
     }

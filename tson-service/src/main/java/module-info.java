@@ -16,11 +16,9 @@ module io.ltr8.tson.service {
 
     // transitive: Tson is in this module's own signatures (TsonServiceProtocol.join).
     requires transitive io.ltr8.tson;
-    // transitive: TsonBindings hands back a DataBindContext, and the join a DataProtocol and DataExchange.
+    // transitive: TsonBindings hands back a DataBindContext, the join a DataProtocol and DataExchange, and the bound
+    // records carry its @Typename.
     requires transitive io.ltr8.bind;
-    // transitive: the bound records carry @Typename. It resolves through io.ltr8.bind either way; naming it says a
-    // consumer needs it.
-    requires transitive io.ltr8.annotation;
     // transitive: the meta records (TypeRef, Namespace) are in this module's signatures. It resolves through
     // io.ltr8.tson either way; naming it says a consumer needs it.
     requires transitive io.ltr8.tson.schema;

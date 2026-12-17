@@ -74,7 +74,7 @@ class TsonServiceSchemaTest {
         String api = api("");
         Tson tson = tson(api);
         assertEquals(List.of(), tson.validateSchema(TsonServiceSchema.source()));
-        Set<String> names = tson.schemaRegistry().get(TsonServiceSchema.ID).orElseThrow().schema().entries().keySet();
+        Set<String> names = tson.schemaRegistry().get(TsonServiceSchema.ID).orElseThrow().entries().keySet();
         assertEquals(Set.of("service.signature", "service.exchange", "service.exchanges", "service.protocol",
                 "service.exchange_name", "service.summary", "service.safe", "service.idempotent", "service.destructive"),
                 names.stream().filter(name -> name.startsWith("service.")).collect(Collectors.toSet()));
@@ -83,7 +83,7 @@ class TsonServiceSchemaTest {
 
         assertEquals(List.of(), tson.validateSchema(api));
         Protocol orders = assertInstanceOf(Protocol.class, assertInstanceOf(ValueEntry.class,
-                tson.schemaRegistry().get(API_ID).orElseThrow().schema().entries().get("orders")).value());
+                tson.schemaRegistry().get(API_ID).orElseThrow().entries().get("orders")).value());
         assertTrue(orders.exchanges().getAnnotations("get_order").has("service.safe"));
     }
 

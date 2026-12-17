@@ -1,6 +1,6 @@
 package io.ltr8.tson.http.schema;
 
-import io.ltr8.annotation.Typename;
+import io.ltr8.bind.annotation.Typename;
 
 /**
  * An HTTP authentication scheme (RFC 9110 §11): the client sends {@code Authorization: <scheme> <credentials>}.

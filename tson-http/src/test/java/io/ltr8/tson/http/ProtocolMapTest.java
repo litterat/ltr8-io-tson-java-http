@@ -64,7 +64,7 @@ class ProtocolMapTest {
         Tson tson = tson(doc);
         List<Diagnostic> problems = tson.validateSchema(doc);
         assertEquals(List.of(), problems, () -> "" + problems);
-        Top entry = tson.schemaRegistry().get(DOC_ID).orElseThrow().schema().entries().get("orders");
+        Top entry = tson.schemaRegistry().get(DOC_ID).orElseThrow().entries().get("orders");
         ValueEntry value = assertInstanceOf(ValueEntry.class, entry);
         assertEquals("service.protocol", value.type());
         return assertInstanceOf(Protocol.class, value.value());

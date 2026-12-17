@@ -1,6 +1,6 @@
 package io.ltr8.tson.http.probe.schemasplit;
 
-import io.ltr8.annotation.Field;
+import io.ltr8.bind.annotation.Field;
 import io.ltr8.tson.schema.meta.TypeRef;
 import io.ltr8.tson.schema.meta.ValueRef;
 

@@ -1,13 +1,13 @@
 package io.ltr8.tson.http.schema.deployment;
 
-import io.ltr8.annotation.Field;
-import io.ltr8.annotation.Typename;
+import io.ltr8.bind.annotation.Field;
+import io.ltr8.bind.annotation.Typename;
 import io.ltr8.tson.base.ProcessorConfig;
 import io.ltr8.tson.base.policy.IdentifierPolicy;
 import io.ltr8.tson.base.policy.LimitsPolicy;
 import io.ltr8.tson.base.policy.ProcessorPolicy;
 import io.ltr8.tson.base.policy.TokenPolicy;
-import io.ltr8.unicode.RestrictionLevel;
+import io.ltr8.unicode.identifier.RestrictionLevel;
 
 import java.lang.Character.UnicodeScript;
 import java.util.List;
@@ -48,10 +48,11 @@ public record TsonDeployment(String name, Optional<Listener> listener, Optional<
      */
     public TsonDeployment {
         schemaHosts = schemaHosts == null ? List.of() : List.copyOf(schemaHosts);
-        policy.flatMap(Policy::unicodeDataVersion).filter(version -> !version.equals(ProcessorPolicy.dataVersion()))
+        String carried = ProcessorPolicy.defaults().unicodeDataVersion();
+        policy.flatMap(Policy::unicodeDataVersion).filter(version -> !version.equals(carried))
                 .ifPresent(version -> {
                     throw new IllegalArgumentException("a deployment descriptor's policy names Unicode data "
-                            + "version " + version + ", and this processor carries " + ProcessorPolicy.dataVersion()
+                            + "version " + version + ", and this processor carries " + carried
                             + ": the tables are the processor's, so leave unicode_data_version out");
                 });
     }
@@ -133,11 +134,12 @@ public record TsonDeployment(String name, Optional<Listener> listener, Optional<
          *
          * <p><b>Every component is a {@code long}</b>, because every member is a {@code policy.limit}, an {@code
          * int64} from 1 to 2<sup>63</sup>-1, and this record must hold whatever a valid descriptor states.
-         * {@link LimitsPolicy} holds a size as a {@code long} and a count or depth as an {@code int}, so the
-         * conversion is lossless both ways for a size, and {@link #toLimitsPolicy} caps a count or depth past
-         * {@link Integer#MAX_VALUE} at {@link Integer#MAX_VALUE}, as the library holds such a limit: the widest
-         * this processor counts it in. A profile states the limit in force, so a capped limit is published as
-         * the cap.
+         * {@link LimitsPolicy} holds a size as a {@code long} and a count or depth as an {@code int}, and refuses a
+         * numeric literal length or a binary size past what the library reading it can, so {@link #toLimitsPolicy}
+         * caps each limit at what this processor holds: a count or depth at {@link Integer#MAX_VALUE}, the widest it
+         * counts in, the numeric literal length at {@link LimitsPolicy#MOST_NUMERIC_LITERAL_LENGTH} and the binary
+         * size at {@link LimitsPolicy#MOST_BINARY_SIZE}. A policy raised past what this processor supports is capped,
+         * and reported as capped: a profile states the limit in force, so a capped limit is published as the cap.
          */
         @Typename(name = "policy.limits")
         public record Limits(@Field("max_depth") long maxDepth,
@@ -167,14 +169,18 @@ public record TsonDeployment(String name, Optional<Listener> listener, Optional<
             }
 
             /**
-             * This record as the library's own type, a count or depth past {@link Integer#MAX_VALUE} capped there.
+             * This record as the library's own type, each limit past what this processor holds capped there: a count
+             * or depth at {@link Integer#MAX_VALUE}, the numeric literal length at {@link
+             * LimitsPolicy#MOST_NUMERIC_LITERAL_LENGTH} and the binary size at {@link LimitsPolicy#MOST_BINARY_SIZE},
+             * the most the libraries reading them read.
              *
              * @throws IllegalArgumentException if a limit is below 1, which no descriptor read against {@code
              *                                  policy.limit} states
              */
             public LimitsPolicy toLimitsPolicy() {
                 return new LimitsPolicy(capped(maxDepth), maxTokenLength, maxTextLength,
-                        capped(maxNumericLiteralLength), maxBinarySize, maxDocumentSize, capped(maxElements),
+                        capped(Math.min(maxNumericLiteralLength, LimitsPolicy.MOST_NUMERIC_LITERAL_LENGTH)),
+                        Math.min(maxBinarySize, LimitsPolicy.MOST_BINARY_SIZE), maxDocumentSize, capped(maxElements),
                         capped(maxEntries), capped(maxFields), capped(maxAnnotations), capped(maxValues),
                         capped(maxImportClosure), capped(maxSchemaEntries), capped(maxAliasChain),
                         capped(maxSupertypeChain), capped(maxWaitDepth));

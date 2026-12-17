@@ -1,6 +1,6 @@
 package io.ltr8.tson.http;
 
-import io.ltr8.annotation.Annotations;
+import io.ltr8.bind.annotation.Annotations;
 import io.ltr8.bind.DataBindContext;
 import io.ltr8.bind.DataBindException;
 import io.ltr8.bind.DataNameBinder;
@@ -16,7 +16,7 @@ import io.ltr8.tson.http.schema.HttpVerb;
 import io.ltr8.tson.http.schema.Operation;
 import io.ltr8.tson.http.schema.SecurityScheme;
 import io.ltr8.tson.schema.ExternTarget;
-import io.ltr8.tson.schema.TsonLinkedSchema;
+import io.ltr8.tson.schema.TsonSchema;
 import io.ltr8.tson.schema.meta.Extern;
 import io.ltr8.tson.schema.meta.FieldRole;
 import io.ltr8.tson.schema.meta.Namespace;
@@ -135,11 +135,11 @@ public final class TsonServiceDescription {
 
     private final Tson tson;
     private final String schemaId;
-    private final TsonLinkedSchema linked;
+    private final TsonSchema linked;
     private final List<TsonRoute> routes;
     private final Set<TsonPayloadType> payloadTypes;
 
-    private TsonServiceDescription(Tson tson, String schemaId, TsonLinkedSchema linked, List<TsonRoute> routes) {
+    private TsonServiceDescription(Tson tson, String schemaId, TsonSchema linked, List<TsonRoute> routes) {
         this.tson = tson;
         this.schemaId = schemaId;
         this.linked = linked;
@@ -154,11 +154,11 @@ public final class TsonServiceDescription {
             throw new IllegalArgumentException("'" + schemaId + "' is not resolved -- resolve the description before "
                     + "reading it");
         }
-        TsonLinkedSchema linked = tson.loader().resolveLinked(schemaId);
+        TsonSchema linked = tson.loader().resolveLinked(schemaId);
         DataBindContext context = tson.dataBindContext();
         List<TsonRoute> routes = new ArrayList<>();
         Map<String, TsonRoute> byKey = new LinkedHashMap<>();
-        projections(linked.schema().entries()).forEach((name, http) -> {
+        projections(linked.entries()).forEach((name, http) -> {
             for (TsonRoute route : read(name, http, linked)) {
                 TsonRoute earlier = byKey.putIfAbsent(route.key(), route);
                 if (earlier != null) {
@@ -183,13 +183,13 @@ public final class TsonServiceDescription {
      * declares itself and a route names as its request, response or error, unless a schema of the closure declares an
      * entry of that name as its own, which such a binding may be for.
      */
-    private static void requireNoBindingByExternName(String schemaId, TsonLinkedSchema linked,
-                                                     Collection<TsonLinkedSchema> closure, List<TsonRoute> routes,
+    private static void requireNoBindingByExternName(String schemaId, TsonSchema linked,
+                                                     Collection<TsonSchema> closure, List<TsonRoute> routes,
                                                      DataBindContext context) {
         Map<String, TsonRoute> namedAt = new LinkedHashMap<>();
         routes.forEach(route -> route.payloadTypes().forEach(type -> namedAt.putIfAbsent(type.name(), route)));
         namedAt.forEach((name, route) -> {
-            if (!(linked.schema().entries().get(name) instanceof Extern)
+            if (!(linked.entries().get(name) instanceof Extern)
                     || !linked.declaringIdentity(name).equals(linked.identity())) {
                 return;
             }
@@ -204,7 +204,7 @@ public final class TsonServiceDescription {
                 return;
             }
             String target = landing.get().name();
-            String declaring = landing.get().in().schema().id();
+            String declaring = landing.get().in().id();
             throw new IllegalArgumentException("'" + route.key() + "' names '" + name + "', which '" + schemaId
                     + "' declares as an extern of '" + target + "' in '" + declaring + "', and the bind context binds '"
                     + name + "' to " + bound.getName() + ", which no read asks for: no schema of the closure declares "
@@ -216,9 +216,9 @@ public final class TsonServiceDescription {
     }
 
     /** Whether a schema of {@code closure} declares an entry {@code name} of its own, other than an extern. */
-    private static boolean declaresItsOwn(Collection<TsonLinkedSchema> closure, String name) {
-        return closure.stream().anyMatch(schema -> schema.schema().entries().get(name) != null
-                && !(schema.schema().entries().get(name) instanceof Extern)
+    private static boolean declaresItsOwn(Collection<TsonSchema> closure, String name) {
+        return closure.stream().anyMatch(schema -> schema.entries().get(name) != null
+                && !(schema.entries().get(name) instanceof Extern)
                 && schema.declaringIdentity(name).equals(schema.identity()));
     }
 
@@ -251,7 +251,7 @@ public final class TsonServiceDescription {
         return value == null ? "null" : value.getClass().getSimpleName();
     }
 
-    private static List<TsonRoute> read(String httpName, HttpProjection http, TsonLinkedSchema scope) {
+    private static List<TsonRoute> read(String httpName, HttpProjection http, TsonSchema scope) {
         Map<String, Protocol> protocols = bound(httpName, http);
         // Every exchange the projection claims, bound or exempted, states facts that must agree with each other.
         protocols.forEach((name, protocol) -> protocol.exchanges().keySet().forEach(key -> requireFactsExclusive(
@@ -358,7 +358,7 @@ public final class TsonServiceDescription {
      * lands on from that record's landing, past any further extern or plain alias ({@code Landed}).
      */
     private static void requireTemplatesExpand(String label, Map<String, String> headers, Optional<TypeRef> response,
-                                               TsonLinkedSchema scope) {
+                                               TsonSchema scope) {
         headers.forEach((header, template) -> {
             for (String variable : HeaderTemplate.variables(label, header, template)) {
                 String declared = "'" + label + "' declares the response header '" + header + ": " + template + "'";
@@ -516,7 +516,7 @@ public final class TsonServiceDescription {
      * fixing one, would leave a client unable to say which type a failure is. An error named through an extern or a
      * plain alias fixes the status the record it lands on fixes.
      */
-    private static Map<Integer, TypeRef> errorStatuses(String label, List<TypeRef> errors, TsonLinkedSchema scope) {
+    private static Map<Integer, TypeRef> errorStatuses(String label, List<TypeRef> errors, TsonSchema scope) {
         Map<Integer, TypeRef> byStatus = new LinkedHashMap<>();
         for (TypeRef error : errors) {
             int status = fixedStatus(Landed.of(scope, error.name()).pastAliases().definition()).orElseThrow(() ->
@@ -561,7 +561,7 @@ public final class TsonServiceDescription {
     /**
      * Every schema identity a client needs in order to resolve this description — itself and its dependencies
      * transitively, {@code service.tn} among them, minus the bundled standard library. A dependency is an import
-     * or the schema an extern names ([TSON-SCHEMA] §5.13, {@code TsonLinkedSchema.dependencies()}): an extern's
+     * or the schema an extern names ([TSON-SCHEMA] §5.13, {@code TsonSchema.dependencies()}): an extern's
      * schema loads with the imports though none of its names enters the namespace, so a client resolving the
      * description fetches it too.
      *
@@ -582,20 +582,20 @@ public final class TsonServiceDescription {
      * Every dependency resolved when the description did, so each is in the registry by its canonical identity,
      * which is what {@code dependencies()} lists.
      */
-    private static Map<String, TsonLinkedSchema> closure(Tson tson, TsonLinkedSchema linked) {
-        Map<String, TsonLinkedSchema> found = new LinkedHashMap<>();
+    private static Map<String, TsonSchema> closure(Tson tson, TsonSchema linked) {
+        Map<String, TsonSchema> found = new LinkedHashMap<>();
         collect(tson, linked, found);
         return found;
     }
 
-    private static void collect(Tson tson, TsonLinkedSchema linked, Map<String, TsonLinkedSchema> found) {
-        if (found.putIfAbsent(linked.schema().id(), linked) != null) {
+    private static void collect(Tson tson, TsonSchema linked, Map<String, TsonSchema> found) {
+        if (found.putIfAbsent(linked.id(), linked) != null) {
             return;
         }
         for (String dependency : linked.dependencies()) {
             if (!dependency.startsWith(BUNDLED)) {
                 collect(tson, tson.schemaRegistry().getByCanonicalIdentity(dependency).orElseThrow(() ->
-                        new IllegalStateException("'" + dependency + "' is a dependency of '" + linked.schema().id()
+                        new IllegalStateException("'" + dependency + "' is a dependency of '" + linked.id()
                                 + "' and is not resolved")), found);
             }
         }
@@ -626,8 +626,8 @@ public final class TsonServiceDescription {
     public TsonPayloadType payloadType(TypeRef type) {
         Landed landed = Landed.of(linked, type.name());
         String identity = landed.identity();
-        String declaring = landed.in().identity().equals(identity) ? landed.in().schema().id()
-                : tson.schemaRegistry().getByCanonicalIdentity(identity).map(found -> found.schema().id())
+        String declaring = landed.in().identity().equals(identity) ? landed.in().id()
+                : tson.schemaRegistry().getByCanonicalIdentity(identity).map(found -> found.id())
                         .orElseThrow(() -> new IllegalStateException("'" + identity + "' declares '" + landed.name()
                                 + "', a payload type of '" + schemaId + "', and is not resolved"));
         return new TsonPayloadType(declaring, landed.name());

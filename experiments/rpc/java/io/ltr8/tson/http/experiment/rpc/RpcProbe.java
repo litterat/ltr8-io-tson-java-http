@@ -82,7 +82,7 @@ class RpcProbe {
         assertEquals(List.of(), tson.validate(call));
 
         TsonValue value = tson.treeReader().read(call);
-        assertEquals(ORDERS_ID, value.get("interface").as(io.ltr8.net.Iri.class).orElseThrow().text());
+        assertEquals(ORDERS_ID, value.get("interface").as(io.ltr8.internet.Iri.class).orElseThrow().text());
         assertEquals("c1", value.get("id").asString().orElseThrow());
         assertTrue(value.get("deadline").as(Object.class).isPresent());
         assertEquals(2, value.at("/request/order/quantity").asInt().orElseThrow());
@@ -140,9 +140,9 @@ class RpcProbe {
         // The wire schema does not import the protocol -- it is derived from it -- so both are resolved here.
         assertEquals(List.of(), tson.validateSchema(OrdersExamples.source("orders-1.tn")));
         assertEquals(List.of(), tson.validateSchema(read("orders-wire-1.tn")));
-        var protocol = OrdersExamples.applying(tson.schemaRegistry().get(ORDERS_ID).orElseThrow().schema().entries(),
+        var protocol = OrdersExamples.applying(tson.schemaRegistry().get(ORDERS_ID).orElseThrow().entries(),
                 Protocol.class).get("orders").exchanges();
-        var wire = tson.schemaRegistry().get(WIRE_ID).orElseThrow().schema();
+        var wire = tson.schemaRegistry().get(WIRE_ID).orElseThrow();
 
         protocol.forEach((name, exchange) -> {
             Map<String, String> call = closedOver(wire, name + "_call", "call");

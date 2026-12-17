@@ -1,8 +1,8 @@
 package io.ltr8.tson.http.probe;
 
-import io.ltr8.annotation.Field;
+import io.ltr8.bind.annotation.Field;
 import io.ltr8.bind.DataNameBinder;
-import io.ltr8.net.MediaType;
+import io.ltr8.http.MediaType;
 import io.ltr8.tson.Tson;
 import io.ltr8.tson.base.bind.AtomContext;
 import io.ltr8.tson.base.Diagnostic;
@@ -112,7 +112,7 @@ class MediaTypeKindProbeTest {
 
     /** The one {@code ep} the governed schema's {@code x} entry holds, read back from its resolved entries. */
     static Object heldEp(Tson tson) {
-        var entries = tson.schemaRegistry().get(ID).orElseThrow().schema().entries();
+        var entries = tson.schemaRegistry().get(ID).orElseThrow().entries();
         return ((Namespace<?>) ((ValueEntry) entries.get("x")).value()).get("one");
     }
 
@@ -169,11 +169,11 @@ class MediaTypeKindProbeTest {
 
         String noSlash = governed("\"not a media type\"", CORE);
         assertTrue(only(tson(importing, noSlash, Ep.class).validateSchema(noSlash)).message()
-                .endsWith("'media_type': 'not a media type' is not a media type: it has no '/', and a media type is a "
+                .endsWith("'media_type': \"not a media type\" is not a media type: it has no '/', and a media type is a "
                         + "type and a subtype"));
         String parameters = governed("\"text/html; charset=utf-8\"", CORE);
         assertTrue(only(tson(importing, parameters, Ep.class).validateSchema(parameters)).message()
-                .endsWith("'media_type': 'text/html; charset=utf-8' carries parameters, and this type admits a media "
+                .endsWith("'media_type': \"text/html; charset=utf-8\" carries parameters, and this type admits a media "
                         + "type without them (allow_parameters: false)"));
     }
 
@@ -204,8 +204,8 @@ class MediaTypeKindProbeTest {
         String literal = governed("\"application/json\"", CORE);
         String refused = only(tson(KIND_LAYER, literal, KindEp.class).validateSchema(literal)).message();
         assertEquals("'x': the body is no value of the type 'eps' -- at /one/media_types/0: "
-                + "'meta.ref<net.media_type_type>': 'application/json' is no reference -- 'application/json' is no name: "
-                + "'application/json': U+002F at index 11 cannot appear in an identifier", refused);
+                + "'meta.ref<net.media_type_type>': \"application/json\" is no reference -- \"application/json\" is no "
+                + "name: 'application/json': U+002F at index 11 cannot appear in an identifier", refused);
         assertFalse(refused.contains("TokenEvent"), refused);
     }
 
@@ -260,7 +260,7 @@ class MediaTypeKindProbeTest {
         Diagnostic problem = only(tson(ATOM_KIND_LAYER, literal, KindEp.class).validateSchema(literal));
         assertEquals(Diagnostic.Code.SCHEMA_ERROR, problem.code());
         assertEquals("'x': the body is no value of the type 'eps' -- at /one/media_types/0: 'meta.ref<meta.atom>': "
-                + "'application/json' is no reference -- 'application/json' is no name: 'application/json': U+002F at "
+                + "\"application/json\" is no reference -- \"application/json\" is no name: 'application/json': U+002F at "
                 + "index 11 cannot appear in an identifier", problem.message());
     }
 
@@ -294,7 +294,7 @@ class MediaTypeKindProbeTest {
             assertNull(treeRead(tson, pick("pick", other), refused));
             Diagnostic problem = only(refused.diagnostics());
             assertEquals(Diagnostic.Code.ATOM_CONSTRAINT_VIOLATION, problem.code());
-            assertEquals("'meta.ref<net.media_type_type>': '" + other + "' is not a member of this kind -- expected "
+            assertEquals("'meta.ref<net.media_type_type>': \"" + other + "\" is not a member of this kind -- expected "
                     + "the name of a type whose value IS-A 'net.media_type_type', one of [media_type]", problem.message());
         }
 
@@ -302,7 +302,7 @@ class MediaTypeKindProbeTest {
         assertNull(treeRead(tson, pick("pick", "\"application/json\""), literal));
         Diagnostic problem = only(literal.diagnostics());
         assertEquals(Diagnostic.Code.ATOM_FORM_INVALID, problem.code());
-        assertEquals("'meta.ref<net.media_type_type>': 'application/json' is no reference -- 'application/json' is "
+        assertEquals("'meta.ref<net.media_type_type>': \"application/json\" is no reference -- \"application/json\" is "
                 + "no name: 'application/json': U+002F at index 11 cannot appear in an identifier", problem.message());
 
         var valued = DiagnosticsReceiver.collecting();
@@ -348,7 +348,7 @@ class MediaTypeKindProbeTest {
         Tson directly = tson(TEXT_LAYER, direct, Ep.class);
         assertEquals(List.of(), directly.validateSchema(direct));
         ValueEntry entry = assertInstanceOf(ValueEntry.class,
-                directly.schemaRegistry().get(ID).orElseThrow().schema().entries().get("x"));
+                directly.schemaRegistry().get(ID).orElseThrow().entries().get("x"));
         assertEquals("ep", entry.type());
         assertEquals(new Ep(List.of("application/json")), entry.value());
     }
