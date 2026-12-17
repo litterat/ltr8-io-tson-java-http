@@ -11,11 +11,9 @@ dependencies {
     // build substitutes each coordinate with the sibling's own project and ignores it.
     api("io.ltr8:tson:${property("tson.version")}")
     // The bind layer, named directly rather than reached through io.ltr8:tson: TsonBindings hands back a
-    // DataBindContext, and the join a DataExchange. tson-java's own module, so the no-external-dependency rule holds.
+    // DataBindContext, the join a DataExchange, and the bound records carry its @Typename. tson-java's own module, so
+    // the no-external-dependency rule holds.
     api("io.ltr8:ltr8-bind:${property("tson.version")}")
-    // The binding annotations, named directly: the bound records carry @Typename. ltr8-bind declares it
-    // `implementation`, so naming bind does not bring it.
-    api("io.ltr8:ltr8-annotation:${property("tson.version")}")
     // The atom families, named directly: the join asks AtomParsers for an atom's family and AtomType.boundTo whether
     // it produces a method's class. In no signature here, so implementation; tson-java's own module.
     implementation("io.ltr8:tson-atom:${property("tson.version")}")

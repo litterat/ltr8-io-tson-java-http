@@ -42,26 +42,7 @@ which is §3.4's "expected production route". Pinned by `UpstreamGapsTest.aJsonD
 
 ---
 
-## 2. The JSON reader binds nothing under the bind context `Tson` composes
-
-**Hit:** `Json` built with `Tson.dataBindContext()`, which is what reading both encodings under one configuration
-means. That context answers the kernel's own vocabulary with the schema model's classes, and the JSON bind registry,
-compiling a closure, checks those records against their classes and refuses the first it meets: *"'net.iri_type' and
-io.ltr8.tson.schema.net.IriType do not agree: field 'allow_relative' states 'true', which boolean cannot hold: No
-value present; field 'allow_fragment' states 'true', which boolean cannot hold: No value present"*. Every closure
-holds the kernel, so no JSON body binds at all, while the TSON registry binds the same value
-under the same context. Given the context the application configured, the JSON reader binds.
-
-**The change:** the JSON bind registry agreeing with the TSON one about the kernel's records, or leaving the kernel's
-vocabulary to the schema model rather than checking it against a document's closure.
-
-**Workaround in place:** `TsonHttpCodec.acceptingJson` hands the JSON reader the composed context with the kernel's
-vocabulary left unbound (`withoutKernelVocabulary`), which works because a JSON body binds application names only.
-Pinned by `UpstreamGapsTest.jsonBindingUnderTheComposedBindContextRefusesTheKernel`; when it flips, the filter goes.
-
----
-
-## 3. An unresolved name a bundled document declares does not say which document
+## 2. An unresolved name a bundled document declares does not say which document
 
 **Hit:** a schema naming `ipv4` while importing `temporal.tn` and not `net.tn` gets *"'server' field 'addr' has an
 unresolved reference 'ipv4'"*. It reads like a typo, and the fix is an import. The bundled libraries each import the
@@ -81,7 +62,7 @@ names the library, and the import-nothing case by `UpstreamGapsTest.aSchemaImpor
 
 ---
 
-## 4. A reference inside an annotation's value is not judged in a schema document
+## 3. A reference inside an annotation's value is not judged in a schema document
 
 **Hit:** a vocabulary stating a relation in an annotation's value. A layer declaring `binds => @meta.annotation
 [meta.ref<protocol>]`, or an annotation holding a record with `exchange: meta.ref<exchange>`, and a schema document
@@ -105,7 +86,7 @@ referent (`TsonServiceDescriptionTest.aBindsNamingNoProtocolIsRefusedAtLoad`).
 
 ---
 
-## 5. `Tson.validate` on a schema document blames Class 1
+## 4. `Tson.validate` on a schema document blames Class 1
 
 **Hit:** `Tson.validate` handed a document whose root is tagged `!schema` reports one `VALIDATION_ERROR`, *"this is a
 TSON schema document (its root is tagged !schema); a Class 1 (data-format-only) processor does not support schema
@@ -119,7 +100,7 @@ schema into the data box.
 
 ---
 
-## 6. The JSON reader states one schema, where a `TSON-Schema` List states several
+## 5. The JSON reader states one schema, where a `TSON-Schema` List states several
 
 **Hit:** a JSON body sent with a `TSON-Schema` List of two members, its version and a schema it also uses. [TSON-JSON]
 §3.5 makes the field a List because a binding is a set, read as one namespace (§3.4). tson-java's TSON readers read
@@ -134,7 +115,7 @@ name. Pinned by `UpstreamGapsTest.theJsonReadersStateOneSchema`.
 
 ---
 
-## 7. A component narrower than its field's value space binds, and fails at the read
+## 6. A component narrower than its field's value space binds, and fails at the read
 
 **Hit:** found migrating `TsonDeployment.Policy.Limits` to `policy.tn`'s `policy.limit`, an `int64`. Strict binding
 accepts an `int` record component against an `int64` field: the bind registry prepares the schema, so `prepareToRead`
@@ -152,26 +133,7 @@ schema is prepared, naming the field, its type and the component, as an undeclar
 
 ---
 
-## 8. A mapped class that cannot be analysed is deferred as a missing binding
-
-**Hit:** found binding a request record that holds a dependent field (`payload: kind!`), whose component is `Object`.
-Under a bind context that does not register `Object` as an atom, the class the map names cannot be analysed, and the
-bind registry treats that as a missing binding: `prepareToRead` passes, and every read of the record throws
-`MissingBindingException: 'typed_note' binds …TypedNote, which cannot be analysed: Unable to find a valid data
-conversion for class: class java.lang.Object`, a 500 per request. Deferral is right for a type no class is
-mapped to, since a schema declares types a consumer never binds; a class the map does name and the binder cannot
-build is a mismatch, and the startup step is where it belongs.
-
-**The change:** a mapped class that cannot be analysed is a `BindMismatchException` when the schema is prepared,
-naming the type, the class and the component, as a disagreeing class already is.
-
-**Workaround in place:** `TsonBindings` registers `Object` as an atom, so a dependent field binds, and
-`TsonServiceDescription` analyses a bound request record holding one at startup. Pinned by
-`UpstreamGapsTest.aMappedClassThatCannotBeAnalysedPreparesCleanAndFailsEachRead`.
-
----
-
-## 9. `RecordField` states one fact through several accessors, and one of them throws
+## 7. `RecordField` states one fact through several accessors, and one of them throws
 
 **Hit:** reading a schema this project did not write, at startup, to place a request's fields over HTTP
 (`TsonRequestPlacement`) and to check what a dependent field's sender may name (`ChosenTypes`). A record field's type is
@@ -192,7 +154,7 @@ rather than a message, and on any path that walks a schema per request, a 500.
 
 ---
 
-## 10. What a dependent field's sender may name, and whether a name binds, are reached through casts and catches
+## 8. What a dependent field's sender may name, and whether a name binds, are reached through casts and catches
 
 **Hit:** checking at startup that every type a sender may name at a dependent field binds (`ChosenTypes`). Nothing
 answers "the types a value at this field may be read against". The answer is assembled: take the sibling's type, the
@@ -213,17 +175,18 @@ exception type.
 `SchemaModelNameBinder` that is true for every name the vocabulary holds, and a `DataBindContext` query answering with
 the descriptor or the reason as a value), and an accessor on the compiled schema for the types a
 dependent field admits, with a pin and a discriminator already applied: the set the reader judges a sibling against.
-The change in "The entry and class a bind-mode read uses for a type are not a public question" would answer this too.
+The change in "The compiler's agreement verdict at a typed position is not a public question" would answer the second
+of those questions too, which a binding view reports by value.
 
 **Workaround in place:** `ChosenTypes` does the alias walk, the cast and both catches, and
-`TsonHttpCodec.isKernelVocabulary` repeats the vocabulary catch to keep the kernel's names out of the JSON reader's bind
-context (item 2). Pinned by `UpstreamGapsTest.whetherANameIsTheKernelsVocabularyIsAnsweredOnlyByACatch`,
+`ChosenTypes.isKernelVocabulary` repeats the vocabulary catch to tell a name of the kernel from one the sender's type
+set may hold. Pinned by `UpstreamGapsTest.whetherANameIsTheKernelsVocabularyIsAnsweredOnlyByACatch`,
 `UpstreamGapsTest.whetherATypeBindsIsAnsweredOnlyByAnException` and
 `UpstreamGapsTest.noAccessorAnswersTheTypesADependentFieldAdmits`.
 
 ---
 
-## 11. A name at a type-naming slot that resolves to a value is refused with the closure, not the fault
+## 9. A name at a type-naming slot that resolves to a value is refused with the closure, not the fault
 
 **Hit:** met writing an rpc envelope with a dependent payload, and measured by `DependentEnvelopeProbe`. The envelope
 `by_type => { request: meta.type_ref  body: request! }`, read with `request: orders.exchanges.place_order` (an
@@ -243,7 +206,7 @@ orders protocol.
 
 ---
 
-## 12. `TypeRef` names three types, and the reference types each name two
+## 10. `TypeRef` names three types, and the reference types each name two
 
 **Hit:** importing the reference types. `tson-compiler` exports `io.ltr8.tson.compiler.ast.schema` and
 `io.ltr8.tson.compiler.stream`, so three public `TypeRef`s are in reach: `io.ltr8.tson.schema.meta.TypeRef`, the
@@ -263,7 +226,7 @@ two compiler packages kept from consumers that have no use for them.
 
 ---
 
-## 13. A tagged application at a kind slot in a value body is refused through an event's `toString`
+## 11. A tagged application at a kind slot in a value body is refused through an event's `toString`
 
 **Hit:** an http projection whose endpoint lists, at a kind slot (`[meta.ref<net.media_type_type>]`), an application
 written as a tagged value, `!meta.apply { head: order  arguments: [order] }`, where a type's name belongs. The refusal
@@ -281,7 +244,7 @@ the token as written, so only the tag's rendering is open.
 
 ---
 
-## 14. An application in a data value is refused as its head, then as a missing separator
+## 12. An application in a data value is refused as its head, then as a missing separator
 
 **Hit:** an application at a reference slot of a data document, `!pick { m: page<order> }` with `m: meta.type_ref`.
 It is refused with two diagnostics, neither naming the form: an `ATOM_CONSTRAINT_VIOLATION` at `/m` on the head alone,
@@ -305,41 +268,7 @@ diagnostics in order and the tag's message and flips when the two become one;
 
 ---
 
-## 15. A data document importing two schemas throws at a reference through a record value's field
-
-**Hit:** an instance document for `proposal/affordances.md`, a data document whose `!!import`s name two schemas: a
-description declaring the value entry `orders => !protocol { exchanges: { get_order => … } }`, a record whose field
-`exchanges` holds a namespace, and a separate vocabulary importing the same layer and declaring the instance's types.
-The first reference walking that field, `exchange: orders.exchanges.get_order` at a `meta.ref<exchange>` slot, throws
-`IllegalStateException` rather than reporting: *"this reference names 'orders.exchanges.get_order', and
-'orders.exchanges' is a field of a record value, and this schema was linked with no bind context to read it through --
-link it with the context its values were bound under (TsonCompiledVocabularyRegistry.link)"*. `validate`, the tree
-reader and the object reader throw alike, whether or not the description was resolved first. The same document
-importing the description alone, with the instance's types declared in the layer, reads clean and delivers every
-reference. `TsonCompiledSchemaRegistry.get(List, …)` links a closure of several imports with no bind context, where
-the one-import path compiles the schema the registry linked with one.
-
-**The change:** link a several-import closure with the bind context the registry holds, as the one-import path does,
-so the walk reads the field. And in any case report a diagnostic rather than throw an unchecked exception: a data
-document naming two schemas is ordinary, a description and the domain schema it describes being two already.
-
-**Workaround in place:** none needed; nothing here depends on it. The affordances proposal's instance namespace would,
-and would otherwise have to declare its vocabulary inside one of the layer's schemas. Pinned by
-`AffordanceProbeTest.anInstanceImportingTwoSchemasThrowsAtAReferenceThroughAField`, which asserts the exception type
-and message from all three entry points and flips when the read reports or succeeds.
-
-That the layer is a protocol schema, `service.tn`, and an http schema, `http.tn` (`proposal/schema-split.md`), makes the
-shape ordinary: `SchemaSplitProbeTest.aDataDocumentImportingTheProtocolDescriptionAndTheHttpSchemaThrows` pins the same throw
-for a protocol description beside the http schema. A schema document is not affected, so a description importing both reads,
-and a data document importing that description alone reads.
-
-**Priority:** medium. The split does not raise it: every shape the project plans has a route that reads, a description
-importing both schemas or a data document importing one description, so the gap costs a workaround and blocks nothing.
-It is the entry to raise if a plan needs a data document importing a protocol description and the http schema as two.
-
----
-
-## 16. An importer's subtype is left out of an untagged refusal at an imported record's slot
+## 13. An importer's subtype is left out of an untagged refusal at an imported record's slot
 
 **Hit:** a service description declaring its own endpoint shape, `paged_get => http.operation & { status?: = 200
 }`, beside an endpoint written untagged, `GET => { response: order_page }`, at an `http.resource` endpoint slot in
@@ -364,7 +293,7 @@ the declared-first message through `http.tn`.
 
 ---
 
-## 17. A subtype nothing binds, at an abstract base's slot in a value entry, leaves the value a tree
+## 14. A subtype nothing binds, at an abstract base's slot in a value entry, leaves the value a tree
 
 **Hit:** `http.endpoint` declared `abstract`, and a description writing an endpoint as its own subtype, `!paged_get { … }`,
 with `paged_get` bound to no class (`TsonHttpSchema.bindings()` as a server passes it). Under an open base the
@@ -386,48 +315,7 @@ flips when the abstract case is refused, and by `OperationRefinementProbeTest`.
 
 ---
 
-## 18. The JSON bind registry refuses a namespace-typed component
-
-**Hit:** a JSON body read in bind mode under a service description, or under any schema importing `service.tn` with
-the layer's records bound. The JSON bind registry compiles the closure and checks `service.protocol` against
-`Protocol`, whose `exchanges` component is a `Namespace`, and refuses it: *"'service.protocol' and
-io.ltr8.tson.service.schema.Protocol do not agree: field 'exchanges' is a map, and component 'exchanges' binds
-io.ltr8.tson.schema.meta.Namespace"*, a `BIND_MISMATCH` for the whole read. The TSON registry binds the same field to
-the same class, so the same body reads in TSON and is a 500 in JSON. It surfaces where a payload type is named by
-extern: a route's `order_v1` reads under the description in TSON and not in JSON.
-
-**The change:** the JSON bind registry binding a field typed by a namespace type to a `Namespace` component, as the
-TSON registry does, or not judging a closure's records that the read never reaches.
-
-**Workaround in place:** a caller reads a payload type under the schema declaring it, `TsonPayloadType.schemaId()` and
-`TsonPayloadType.name()` from `TsonServiceDescription.payloadType`, whose closure holds no `service.tn`. Pinned by
-`UpstreamGapsTest.jsonBindingRefusesANamespaceComponentInTheClosure`, which flips when the JSON read binds.
-
-**Priority:** medium.
-
----
-
-## 19. A union read from a sealed hierarchy is not reported closed
-
-**Hit:** `TsonServiceProtocol.join` must know that a choice's members are all known at startup before it agrees the
-choice with a union descriptor. `DataClassUnion.isSealed()` cannot say so: it means "refuses `addMemberType`", and bind
-builds the union of every sealed hierarchy with it false, an all-final one included, since a non-sealed member stands
-for implementations loaded later. For an all-final hierarchy the flag changes no read, but it cannot tell such a union
-closed, and `addMemberType` admits any class into it, `String` included.
-
-**The change:** closure as a fact of its own on a union, true for a sealed hierarchy whose members are all final, and
-`addMemberType` refusing a class outside such a hierarchy. The change in "The entry and class a bind-mode read uses for
-a type are not a public question" would answer this too.
-
-**Workaround in place:** `TsonServiceProtocol` judges closure from the Java class, sealed with every member final.
-Pinned by `UpstreamGapsTest.aUnionReadFromASealedHierarchyWithFinalLeavesIsNotReportedSealed`, worded as a constraint
-because the flag's meaning is deliberate; it flips when bind reports such a hierarchy sealed.
-
-**Priority:** low.
-
----
-
-## 20. The atom family a bind-mode read uses for an entry is not one public call
+## 15. The atom family a bind-mode read uses for an entry is not one public call
 
 **Hit:** to ask at an exchange position the question the library asks at a record's field, whether the entry's atom
 family produces the Java class, `TsonServiceProtocol` calls `AtomParsers.forRead`. For the kernel's `boolean`, an enum
@@ -437,7 +325,7 @@ reader keys on the name `boolean` and reads it with `BuiltinTypeVocabulary.looku
 package-private part of the compiler.
 
 **The change:** one public method giving the atom type a bind-mode read uses for an entry, so a consumer asks the
-library's own question and copies no rule. The change in "The entry and class a bind-mode read uses for a type are not a
+library's own question and copies no rule. The change in "The compiler's agreement verdict at a typed position is not a
 public question" would answer this too.
 
 **Workaround in place:** `TsonServiceProtocol` copies the one name-keyed rule for `boolean`. Pinned by
@@ -448,7 +336,7 @@ answers as the read does; then the copy goes.
 
 ---
 
-## 21. A local declaration colliding with an imported one names neither schema
+## 16. A local declaration colliding with an imported one names neither schema
 
 **Hit:** found measuring the split of the layer into `service.tn` and `http.tn` (`proposal/schema-split.md`). A schema
 declaring `service.exchange` inside the open `service` map it imports, or a record `service`, is refused with
@@ -468,39 +356,34 @@ names the schemas.
 
 ---
 
-## 22. The entry and class a bind-mode read uses for a type are not a public question
+## 17. The compiler's agreement verdict at a typed position is not a public question
 
-**Hit:** at startup this project needs three answers the library computes while it compiles readers: which entry the
-binder is asked for a written type name (past plain alias hops, and past an extern to the foreign entry), which class
-binds it, and whether a schema type and a `DataClass` agree. They sit in a private nested class and unexported packages
-of `tson-compiler`, and no public call asks them. This project rebuilds all three, so each copy can drift from the read
-silently: a rule the library changes is a startup check here that passes while the read fails. Two of this project's own
-call sites answer the first question differently for a plain alias, the join asking past every alias hop as a read does
-and the HTTP reader naming a plain alias as written (`BACKLOG.md`, "A plain-alias payload type is named as what a read
-asks"), which could only happen with no authority to defer to. The library itself asks the binder differently at several
-sites (the compile path, the root pre-check, the host of an array or map element, the JSON candidates), read from its
-code and not measured here.
+**Hit:** `TsonCompiledSchema.binding` answers two of the three questions this project asks at startup: which entry the
+binder is asked for a written type name (past plain alias hops, and past an extern to the foreign entry), and which class
+binds it. The third is open: whether a schema type and a `DataClass` agree. The compiler's verdict at a typed position
+sits in package-private code, and no public call asks it, so `TsonServiceProtocol` rebuilds it position by position, and
+the copy can drift from the read silently: a rule the library changes is a startup check here that passes while the read
+fails. `Landed` and `ChosenTypes` also still derive the entry and class from the alias walk and the name binder rather
+than from `binding`, and the library asks the binder differently at several sites (the compile path, the root
+pre-check, the host of an array or map element, the JSON candidates), read from its code and not measured here.
 
-**The change:** a public binding view of a resolved schema, in the compiler module, with the reader factories built on
-it so its answers are the read's by construction: the entry a read asks for a written name; the descriptor the context
-binds it to, as a value; the compiler's agreement verdict at a typed position, as a value. The sketch is
-`proposal/issue-binding-view.md`, written as the issue text. It would close "What a dependent field's sender may name,
-and whether a name binds, are reached through casts and catches", "A union read from a sealed hierarchy is not reported
-closed" and "The atom family a bind-mode read uses for an entry is not one public call", each of which stays its own
+**The change:** the compiler's agreement verdict at a typed position, as a value, built on the code the reader factories
+use so its answers are the read's by construction. The sketch is `proposal/issue-binding-view.md`, written as the issue
+text. It would close "What a dependent field's sender may name, and whether a name binds, are reached through casts and
+catches" and "The atom family a bind-mode read uses for an entry is not one public call", each of which stays its own
 entry because each could land alone.
 
-**Workaround in place:** `Landed` (the alias walk, the extern landing, `declaringIdentity`, and `nameBinder().resolve`
-with a catch), the join's agreement check in `TsonServiceProtocol`, which follows the compiler's rules position by
-position, and `ChosenTypes`. Pinned by `UpstreamGapsTest.aBindReadAsksTheBinderForTheEntryAnAliasOrAnExternReaches`: for
-a plain alias, an alias of an alias, an extern and an alias of an extern, a bind-mode read and
-`Landed.of(...).pastAliases()` name the same entry and class. Its converse is
-`UpstreamGapsTest.aBindReadDoesNotAskTheBinderForTheNameAnAliasOrAnExternWrites`: with only the written name bound the
-read is a `MissingBindingException`. The absence is
-`UpstreamGapsTest.noPublicCallAnswersTheEntryOrClassABindReadUsesForAType`. The pins do not cover an extern whose
-foreign entry is itself an alias, or a constructor composed over its parent.
+**Workaround in place:** the join's agreement check in `TsonServiceProtocol`, which follows the compiler's rules position
+by position, with `Landed` and `ChosenTypes` beneath it. Pinned by
+`UpstreamGapsTest.aBindReadAsksTheBinderForTheEntryAnAliasOrAnExternReaches`: for a plain alias, an alias of an alias, an
+extern and an alias of an extern, a bind-mode read and `Landed.of(...).pastAliases()` name the same entry and class.
+Its converse is `UpstreamGapsTest.aBindReadDoesNotAskTheBinderForTheNameAnAliasOrAnExternWrites`: with only the written
+name bound the read is a `MissingBindingException`. The answer `TsonCompiledSchema.binding` gives is
+`UpstreamGapsTest.aPublicCallAnswersTheEntryAndClassABindReadUsesForAType`. The pins do not cover an extern whose foreign
+entry is itself an alias, or a constructor composed over its parent.
 
-**Priority:** medium. It blocks nothing, but it is the one change that would retire the three entries above and this
-project's copies.
+**Priority:** medium. It blocks nothing, but it is the one change that would retire the two entries above and the
+agreement copy.
 
 ---
 

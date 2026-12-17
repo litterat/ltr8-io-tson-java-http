@@ -4,10 +4,11 @@ import io.ltr8.tson.base.Diagnostic;
 import io.ltr8.tson.base.ProcessorConfig;
 import io.ltr8.tson.base.ReadException;
 import io.ltr8.tson.base.policy.IdentifierPolicy;
+import io.ltr8.tson.base.policy.LimitsPolicy;
 import io.ltr8.tson.base.policy.ProcessorPolicy;
 import io.ltr8.tson.base.policy.TokenPolicy;
 import io.ltr8.tson.http.schema.deployment.TsonDeployment;
-import io.ltr8.unicode.RestrictionLevel;
+import io.ltr8.unicode.identifier.RestrictionLevel;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -84,16 +85,26 @@ class TsonDeploymentTest {
     /**
      * <b>A stated policy is what runs, and what is published.</b> A descriptor's policy applied to a config and
      * read back from the processor is the same policy, stamped with the processor's data version -- nothing the
-     * library defaults to was filled in or moved.
+     * library defaults to was filled in or moved. The one change is the cap: {@code FULL} leaves its numeric literal
+     * length at {@code policy.tn}'s default, 4,096, past what this processor reads, so it runs and is published at
+     * {@link LimitsPolicy#MOST_NUMERIC_LITERAL_LENGTH}.
      */
     @Test
-    void aStatedPolicyIsAppliedExactlyAsWritten() {
+    void aStatedPolicyIsAppliedAsWritten() {
         TsonDeployment deployment = TsonDeploymentSchema.read(FULL);
         TsonDeployment.Policy stated = deployment.policy().orElseThrow();
         ProcessorPolicy inForce = deployment.applyTo(ProcessorConfig.defaults()).processorPolicy();
 
+        TsonDeployment.Policy.Limits limits = stated.limits();
+        assertEquals(4096, limits.maxNumericLiteralLength(), "policy.tn's default, past the library's ceiling");
+        TsonDeployment.Policy.Limits capped = new TsonDeployment.Policy.Limits(limits.maxDepth(),
+                limits.maxTokenLength(), limits.maxTextLength(), LimitsPolicy.MOST_NUMERIC_LITERAL_LENGTH,
+                limits.maxBinarySize(), limits.maxDocumentSize(), limits.maxElements(), limits.maxEntries(),
+                limits.maxFields(), limits.maxAnnotations(), limits.maxValues(), limits.maxImportClosure(),
+                limits.maxSchemaEntries(), limits.maxAliasChain(), limits.maxSupertypeChain(), limits.maxWaitDepth());
         assertEquals(new TsonDeployment.Policy(stated.identifierPolicy(), stated.tokenPolicy(),
-                Optional.of(ProcessorPolicy.dataVersion()), stated.limits()), TsonDeployment.Policy.of(inForce));
+                Optional.of(ProcessorPolicy.defaults().unicodeDataVersion()), capped),
+                TsonDeployment.Policy.of(inForce));
     }
 
     /** A descriptor whose policy states these {@code limits} beside the default policies. */
@@ -127,6 +138,42 @@ class TsonDeploymentTest {
 
         assertEquals(Long.MAX_VALUE, deployment.policy().orElseThrow().limits().maxElements());
         assertEquals(Integer.MAX_VALUE, deployment.processorPolicy().orElseThrow().limits().maxElements());
+    }
+
+    /**
+     * <b>A limit past what the library reads is capped at its ceiling, and published as the cap.</b> {@code
+     * LimitsPolicy} refuses a numeric literal length past {@link LimitsPolicy#MOST_NUMERIC_LITERAL_LENGTH} and a
+     * binary size past {@link LimitsPolicy#MOST_BINARY_SIZE}; a valid descriptor stating more reads as written, runs at
+     * the ceiling, and its profile states the ceiling, the limit in force.
+     */
+    @Test
+    void aLimitPastTheLibrarysCeilingIsCappedThereAndPublishedAsTheCap() {
+        TsonDeployment deployment = TsonDeploymentSchema.read(
+                withLimits("{ max_numeric_literal_length: 5000  max_binary_size: 9223372036854775807 }"));
+
+        assertEquals(5000, deployment.policy().orElseThrow().limits().maxNumericLiteralLength());
+        assertEquals(Long.MAX_VALUE, deployment.policy().orElseThrow().limits().maxBinarySize());
+        LimitsPolicy inForce = deployment.processorPolicy().orElseThrow().limits();
+        assertEquals(LimitsPolicy.MOST_NUMERIC_LITERAL_LENGTH, inForce.maxNumericLiteralLength());
+        assertEquals(LimitsPolicy.MOST_BINARY_SIZE, inForce.maxBinarySize());
+        TsonDeployment.Policy.Limits published = profileOf(deployment).policy().limits();
+        assertEquals(LimitsPolicy.MOST_NUMERIC_LITERAL_LENGTH, published.maxNumericLiteralLength());
+        assertEquals(LimitsPolicy.MOST_BINARY_SIZE, published.maxBinarySize());
+    }
+
+    /**
+     * <b>{@code policy.tn}'s own default is past the ceiling too</b>: a descriptor leaving its numeric literal length
+     * out states 4,096, which runs at {@link LimitsPolicy#MOST_NUMERIC_LITERAL_LENGTH} and is published so.
+     */
+    @Test
+    void anOmittedNumericLiteralLengthTakesPolicyTnsDefaultAndIsCapped() {
+        TsonDeployment deployment = TsonDeploymentSchema.read(withLimits("{ max_depth: 32 }"));
+
+        assertEquals(4096, deployment.policy().orElseThrow().limits().maxNumericLiteralLength());
+        assertEquals(LimitsPolicy.MOST_NUMERIC_LITERAL_LENGTH,
+                deployment.processorPolicy().orElseThrow().limits().maxNumericLiteralLength());
+        assertEquals(LimitsPolicy.MOST_NUMERIC_LITERAL_LENGTH,
+                profileOf(deployment).policy().limits().maxNumericLiteralLength());
     }
 
     /** <b>A limit below 1 admits nothing</b>, and {@code policy.limit} refuses it where it is written. */
@@ -203,8 +250,9 @@ class TsonDeploymentTest {
             assertEquals(List.of(Diagnostic.Code.ATOM_FORM_INVALID), problems.stream().map(Diagnostic::code).toList(),
                     () -> notAHost + ": " + problems);
         }
-        assertTrue(TsonDeploymentSchema.tson().validate(withHosts("\"BÜCHER.example\"", null)).getFirst().message()
-                .contains("write 'bücher.example'"));
+        String uppercase = TsonDeploymentSchema.tson().validate(withHosts("\"BÜCHER.example\"", null)).getFirst()
+                .message();
+        assertTrue(uppercase.contains("write \"bücher.example\""), uppercase);
     }
 
     /**
@@ -287,7 +335,7 @@ class TsonDeploymentTest {
         assertTrue(message.contains("1.1"), message);
 
         assertTrue(TsonDeploymentSchema.read(withPolicy(policy.formatted(DEFAULT_IDENTIFIERS,
-                ProcessorPolicy.dataVersion()))).policy().isPresent());
+                ProcessorPolicy.defaults().unicodeDataVersion()))).policy().isPresent());
     }
 
     /**
@@ -356,9 +404,9 @@ class TsonDeploymentTest {
      */
     @Test
     void theProfileStatesTheUnicodeDataVersion() {
-        assertEquals(Optional.of(ProcessorPolicy.dataVersion()),
+        assertEquals(Optional.of(ProcessorPolicy.defaults().unicodeDataVersion()),
                 profileOf(TsonDeploymentSchema.read(FULL)).policy().unicodeDataVersion());
-        assertFalse(ProcessorPolicy.dataVersion().isBlank());
+        assertFalse(ProcessorPolicy.defaults().unicodeDataVersion().isBlank());
     }
 
     /**

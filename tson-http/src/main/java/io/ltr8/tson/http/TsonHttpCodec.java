@@ -1,18 +1,13 @@
 package io.ltr8.tson.http;
 
-import io.ltr8.bind.DataBindContext;
-import io.ltr8.bind.DataBindException;
-import io.ltr8.bind.DataNameBinder;
 import io.ltr8.tson.Tson;
 import io.ltr8.tson.base.CanonicalIdentity;
 import io.ltr8.tson.base.Diagnostic;
 import io.ltr8.tson.base.DiagnosticsCollector;
 import io.ltr8.tson.base.DiagnosticsReceiver;
-import io.ltr8.tson.base.ProcessorConfig;
 import io.ltr8.tson.compiler.TsonDocumentPeek;
 import io.ltr8.tson.compiler.TsonObjectWriter;
 import io.ltr8.tson.compiler.TsonTreeWriter;
-import io.ltr8.tson.compiler.config.SchemaModelNameBinder;
 import io.ltr8.tson.http.schema.problem.TsonProblem;
 import io.ltr8.tson.http.schema.problem.TsonProblemDiagnostic;
 import io.ltr8.tson.json.Json;
@@ -585,12 +580,13 @@ public final class TsonHttpCodec {
      * prefers it. Opt-in, because "speaks TSON" and "speaks JSON" are different promises: an endpoint that wants
      * only TSON goes on answering a JSON body 415 and a JSON-only {@code Accept} 406, and does by default.
      *
-     * <p><b>One configuration, both encodings.</b> The JSON reader is built from this codec's own {@code Tson}:
-     * the same processor policy (§9.1's limits and §8.2's name hygiene), the same {@code DataBindContext}, and the
-     * same registered schemas, so a class binds identically under both and a document is judged by one policy
-     * whichever encoding carried it. Nothing is fetched: a schema is named from what the {@code Tson} already
-     * holds, so the startup rule stands. Call this at startup and keep the codec -- it holds the JSON reader's
-     * compiled schemas, and a codec derived per request would compile them per request.
+     * <p><b>One configuration, both encodings.</b> The JSON reader is built over this codec's own {@code Tson}'s
+     * schema registry, under the configuration its schemas are linked under: the same processor policy (§9.1's
+     * limits and §8.2's name hygiene), the same {@code DataBindContext}, and the same registered schemas, so a class
+     * binds identically under both and a document is judged by one policy whichever encoding carried it. Nothing is
+     * fetched: a schema is named from what the {@code Tson} already holds, so the startup rule stands. Call this at
+     * startup and keep the codec -- it holds the JSON reader's compiled schemas, and a codec derived per request would
+     * compile them per request.
      *
      * <p><b>A JSON body names neither its schema nor its root type</b> -- not in a way this reader can use yet.
      * [TSON-JSON] §3.4 has two routes, and tson-java builds only the out-of-band one: the schema comes from the
@@ -608,54 +604,7 @@ public final class TsonHttpCodec {
      * header, and a JSON document has none; a JSON body reaching a peek-taking read is refused the same way.
      */
     public TsonHttpCodec acceptingJson() {
-        return new TsonHttpCodec(tson, Json.of(ProcessorConfig.defaults()
-                        .withProcessorPolicy(tson.processorPolicy())
-                        .withDataBindContext(withoutKernelVocabulary(tson.dataBindContext())))
-                .withSchemas(tson.schemaRegistry()));
-    }
-
-    /**
-     * {@code composed} with the kernel's own vocabulary left unbound, for the JSON encoding. {@code
-     * Tson.dataBindContext()} binds every kernel record to the schema model, and the JSON bind registry, given such
-     * a context, checks those records against their classes when it compiles a closure and refuses each one --
-     * every closure holds the kernel, so no JSON body would bind at all. {@code UpstreamGapsTest} pins that gap.
-     * The JSON reader needs the application's names only, which are the ones the vocabulary does not answer.
-     *
-     * <p>Both forms of the binder's question pass through: the reader asks a name within the canonical identity of
-     * the schema declaring it, so a binder routing by schema ({@code DataNameBinder.byNamespace}, two versions that
-     * both declare {@code order}) is asked as it would be by the TSON reader.
-     */
-    private static DataBindContext withoutKernelVocabulary(DataBindContext composed) {
-        DataNameBinder names = composed.nameBinder();
-        return composed.toBuilder().nameBinder(new DataNameBinder() {
-            @Override
-            public Class<?> resolve(String name) throws DataBindException {
-                requireNotKernel(name);
-                return names.resolve(name);
-            }
-
-            @Override
-            public Class<?> resolve(String namespace, String name) throws DataBindException {
-                requireNotKernel(name);
-                return names.resolve(namespace, name);
-            }
-        }).build();
-    }
-
-    private static void requireNotKernel(String name) throws DataBindException {
-        if (isKernelVocabulary(name)) {
-            throw new DataBindException("'" + name + "' is the kernel's own vocabulary, which a JSON body does not "
-                    + "bind");
-        }
-    }
-
-    private static boolean isKernelVocabulary(String name) {
-        try {
-            SchemaModelNameBinder.INSTANCE.resolve(name);
-            return true;
-        } catch (DataBindException notVocabulary) {
-            return false;
-        }
+        return new TsonHttpCodec(tson, Json.of(tson.schemaRegistry()));
     }
 
     /** The {@code Content-Type} every response body from this codec carries. */

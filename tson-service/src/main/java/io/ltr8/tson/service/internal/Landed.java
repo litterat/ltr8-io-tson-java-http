@@ -2,7 +2,7 @@ package io.ltr8.tson.service.internal;
 
 import io.ltr8.bind.DataBindContext;
 import io.ltr8.bind.DataBindException;
-import io.ltr8.tson.schema.TsonLinkedSchema;
+import io.ltr8.tson.schema.TsonSchema;
 import io.ltr8.tson.schema.meta.Alias;
 import io.ltr8.tson.schema.meta.Top;
 import io.ltr8.tson.schema.meta.TypeRef;
@@ -45,13 +45,13 @@ import java.util.Set;
  * @param in   the linked schema whose namespace holds the entry
  * @param name the entry's name there
  */
-public record Landed(TsonLinkedSchema in, String name) {
+public record Landed(TsonSchema in, String name) {
 
     /**
      * {@code name}, written in {@code scope}'s namespace: where it reaches an extern, the foreign entry past the alias
      * hops on both sides of each boundary; otherwise {@code name} itself, a plain alias kept as written.
      */
-    public static Landed of(TsonLinkedSchema scope, String name) {
+    public static Landed of(TsonSchema scope, String name) {
         return scope.landing(name).map(landing -> new Landed(landing.in(), landing.name()))
                 .orElseGet(() -> new Landed(scope, name));
     }
@@ -72,7 +72,7 @@ public record Landed(TsonLinkedSchema in, String name) {
 
     /** The entry's definition; {@code null} for a name its namespace does not hold. */
     public Top definition() {
-        return in.schema().entries().get(name);
+        return in.entries().get(name);
     }
 
     /**

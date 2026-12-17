@@ -178,8 +178,7 @@ class TsonServiceConformanceTest {
     @Test
     void everyEndpointSpeaksTheMediaTypesItLists() throws Exception {
         Tson published = serverResolved();
-        Json json = Json.of(ProcessorConfig.defaults().withDataBindContext(published.dataBindContext()))
-                .withSchemas(published.schemaRegistry());
+        Json json = Json.of(published.schemaRegistry());
         for (TsonRoute route : api.routes()) {
             if (route.document() || route.verb() != HttpVerb.POST) {
                 continue;   // no body to send in either encoding

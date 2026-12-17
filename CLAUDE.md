@@ -69,8 +69,9 @@ what it can do (`design/service-description.md`).
 **Hard constraints:**
 - Java 25 only (matches tson-java).
 - `tson-service`, `tson-http` and `tson-http-jdk` take **no external runtime dependencies**. tson-java's own modules
-  (`io.ltr8:tson`, `io.ltr8:tson-json`, `io.ltr8:ltr8-bind`, `io.ltr8:ltr8-annotation`, `io.ltr8:tson-atom`) are not
-  external. An adapter's framework dependency stops at that adapter and never leaks back into `tson-http`.
+  (`io.ltr8:tson`, `io.ltr8:tson-json`, `io.ltr8:ltr8-bind`, `io.ltr8:tson-atom`) and the ltr8 libraries tson-java depends on
+  and re-exports (`ltr8-internet`, `ltr8-http`, `ltr8-number` and the like) are not external. An adapter's framework
+  dependency stops at that adapter and never leaks back into `tson-http`.
 - Every module has a real `module-info.java`; module names mirror each module's root exported package. Only the main
   source sets are named modules; the `demo` and `test` source sets have no `module-info.java` and run on the class path.
 
@@ -106,9 +107,12 @@ tson-java publishes to **mavenLocal only**, so a checkout of the sibling is requ
   `git pull` there is picked up by a plain `./gradlew build`. A broken sibling breaks this build, and compile output
   naming files under `../ltr8-io-tson-java/…` is expected. Path is `tson.path`, overridable with `-Ptson.path=…`.
 - **Published artifacts, `-Ptson.published=true`.** Resolves `io.ltr8:tson:${tson.version}`, and `io.ltr8:ltr8-bind` and
-  `io.ltr8:ltr8-annotation` and `io.ltr8:tson-atom`, which `tson-service` names directly (`tson-http` names the
-  annotations too), from mavenLocal after `./gradlew publishToMavenLocal` in the sibling. The only path that
-  exercises the published POM and jars; CI runs it too.
+  `io.ltr8:tson-atom`, which `tson-service` names directly (`tson-http` names `ltr8-bind` too), from mavenLocal after
+  `./gradlew publishToMavenLocal` in the sibling. The only path that exercises the published POM and jars; CI runs it
+  too.
+- **The ltr8 libraries tson-java depends on** (`ltr8-internet`, `ltr8-http` and the rest) resolve from Maven Central in
+  both modes. `~/.m2` holds stale `io.ltr8` snapshots of modules that no longer exist (`ltr8-annotation`, `ltr8-net`,
+  and others), which `mavenLocal()` listed first can resolve silently if such a coordinate is ever named again.
 
 **Do not modify `../ltr8-io-tson-java`.** Changes wanted there go in `UPSTREAM.md` and land in that repo only on the
 user's say-so. Pulling it is fine when asked. Read its `CLAUDE.md` and `design/` before working on the codec.
@@ -191,7 +195,7 @@ One line each; the note carries the why. Read the note before touching the code 
 - A bound class is public, bound through `TsonBindings.of`, strict with no lenient mode, and `prepareToRead` at startup
   is what makes a mismatch a startup failure rather than a 500. (`binding.md`)
 - A type nothing binds is a 500, not a 501; a compact constructor stricter than its schema is a 500, not a 400. (same)
-- A URI atom reads to `io.ltr8.net.Iri`, not `java.net.URI`. (`binding.md`)
+- A URI atom reads to `io.ltr8.internet.Iri`, not `java.net.URI`. (`binding.md`)
 - A payload type named through an extern is read as the entry it lands on, so the binder is asked the declaring schema
   and that name; a class bound by the extern's local name serves nothing and is refused at startup. (`binding.md`)
 - A JSON body is never peeked and never read into a `TsonValue`; its schema comes from `TSON-Schema` and its root type

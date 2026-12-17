@@ -1,8 +1,8 @@
 package io.ltr8.tson.http.schema;
 
-import io.ltr8.annotation.AnnotatedMap;
-import io.ltr8.annotation.Field;
-import io.ltr8.annotation.Typename;
+import io.ltr8.bind.annotation.AnnotatedMap;
+import io.ltr8.bind.annotation.Field;
+import io.ltr8.bind.annotation.Typename;
 import io.ltr8.tson.schema.meta.ValueRef;
 import io.ltr8.tson.service.schema.Protocol;
 

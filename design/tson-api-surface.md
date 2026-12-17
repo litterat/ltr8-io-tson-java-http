@@ -33,17 +33,27 @@ unless registered or reachable through the configured source. From a `Tson`:
 - `treeWriter()` / `objectWriter()`.
 - `dataBindContext()` — the configured context with the kernel's vocabulary composed over its binder and asked first,
   so every kernel name binds to the schema model. It binds a schema's value entries and a data document's values
-  alike (`design/binding.md`). `tson-json` given it whole binds nothing; `design/json-encoding.md` has the workaround.
+  alike (`design/binding.md`). It is the context the registry states as its config, so `tson-json` reads under it
+  through `Json.of(schemaRegistry())` (`design/json-encoding.md`).
   The vocabulary is `SchemaModelNameBinder` (`compiler.config`), the bind context for the schema model's classes: it
   answers only for the names the bundled schemas declare and bind to a class, and refuses the rest (a vocabulary name
-  bound to no class, as `text` or `schema`, is refused like a name outside it); that refusal is how the codec asks
+  bound to no class, as `text` or `schema`, is refused like a name outside it); that refusal is how `ChosenTypes` asks
   whether a name is the kernel's own.
 - `resolve(schemaText)` / `validateSchema(schemaText)` — register a schema by its own `!!id`; the second collects
   rather than throws, and registers only a sound schema.
 - `validate(data)` — a data document, schemaless where it imports nothing. A document rooted `!schema` is refused as
   a diagnostic whose message blames Class 1 (`UPSTREAM.md`); use `validateSchema` for one.
-- `schemaRegistry()` — what is registered, by identity; the JSON reader is built `withSchemas(schemaRegistry())`.
-  `loader()` — the resolution core as an on-demand `TsonCompiledSchemaLoader`. The core is
+- `schemaRegistry()` — what is registered, by identity, and the configuration those schemas are linked under; the JSON
+  reader is `Json.of(schemaRegistry())`, reading under that configuration.
+- `lock()` — compiles every schema the registry holds in both read modes, so a schema that does not compile or a class
+  that cannot be described fails there rather than on the first read naming it, and closes the library: a document
+  naming a schema the instance does not hold is refused `SCHEMA_NOT_PERMITTED`, and `resolve` and `validateSchema`
+  throw. Reads of held schemas are unchanged; the registry stays locked when a compile fails.
+- `fork()` — a new `Tson` over a copy of this one's registry, with this one's configuration and `dataBindContext()`.
+  What it registers afterwards is its own, it starts unlocked, and it compiles each schema again. It is the
+  per-request environment for a schema that must not reach the shared instance, a document under validation whose
+  `!!id` another request may send differently.
+- `loader()` — the resolution core as an on-demand `TsonCompiledSchemaLoader`. The core is
   `TsonCompiledVocabularyRegistry`, which compiles each schema it loads to a `TsonCompiledVocabulary`: that schema's
   compiled vocabulary, the readers a schema importing it reads a `!C { … }` body or an annotation value through, cached
   per identity.
@@ -80,13 +90,10 @@ so the HTTP-backed source must be policy-gated (allow-list of origins, timeouts,
 fetching whatever it is handed. Never wire a naive fetcher in. The header is the only place such a URL can stand: a
 directive inside a value is a parse error, refused before anything is fetched (`design/schema-sources.md`).
 
-**Concurrency — the load-bearing constraint for a server.** tson-java is not documented as thread-safe as
-a whole, and parts of it explicitly are not (`TsonCompiledVocabularyRegistry`: "`register`/`get` are
-`synchronized`, but `loadVocabulary`/`resolveLinked` deliberately are not"; `Lexer` and `TsonDataEmitter` are
-single-use, not thread-safe).
-What *is* built for cross-thread use is the post-compile read path — `CompiledReaders` holds its binding
-`volatile` precisely because the compile happens on one thread and reads happen on many. So the required
-shape is:
+**Concurrency — the load-bearing constraint for a server.** A `Tson` is immutable and safe to read through from any
+number of threads; on a race work may be duplicated, state never is. Registering is not part of that guarantee:
+`resolve` and `validateSchema` mutate the registry, and registering one identity twice is an error however many
+threads are involved. A `Lexer` and `TsonDataEmitter` are single-use. So the required shape is:
 
 > **Build the `Tson` instance and resolve/compile every schema during startup, on one thread. Only then
 > share it across request threads, and only for reads.** Never resolve a schema lazily from a request

@@ -38,12 +38,12 @@ diverge with them.
 This is `ltr8-bind`'s own philosophy, applied one level up. A `DataClass` describes a class in the data model's terms: a
 `DataClassRecord` is fields present or absent with a constructor and accessors as `MethodHandle`s, a `DataClassUnion`
 is a tagged union whether Java spells it as a sealed interface, an abstract class or an embedded union, and a
-`DataClassBridge` (built from an `io.ltr8.annotation.DataBridge`) carries a `toData` and `toObject` pair between a
+`DataClassBridge` (built from an `io.ltr8.bind.annotation.DataBridge`) carries a `toData` and `toObject` pair between a
 class and the data class that stands in for it. The language's representation is adapted to the data model, never the
 reverse. The description is bind's own because every piece of it is already a `DataClass` of the same context: a request
 is a `DataClassRecord`, a response is whatever the context describes, and a declared error is a bridged descriptor whose
 `typeClass()` is the throwable and whose `dataClass()` is its record. And bind has the constraints the description has:
-it knows no schema and depends on `ltr8-annotation` alone.
+it knows no schema and depends on `ltr8-bind`'s annotations alone.
 
 ## Where the two views differ, and how each resolves
 
@@ -109,14 +109,14 @@ and an interface bind refuses, naming the protocol.
 **How types agree.** A type the schema writes is landed as a reader lands it (`internal.Landed`): past an extern to the
 foreign entry, past every plain alias hop, each name looked up in the namespace of the entry that writes it. Then a record
 agrees by the class its landed entry binds to, asked of the `Tson`'s bind context by the declaring schema and the entry's
-name, compared with the descriptor's `dataClass()`, and a record nothing binds is refused. The landing, the class lookup and
-the agreement rules are copies of what the library computes privately while it compiles readers, held by pins in
-`UpstreamGapsTest`; `UPSTREAM.md`'s "The entry and class a bind-mode read uses for a type are not a public question" asks for
-the library's own. An array agrees by kind and element, a map by kind, key and value. An atom or an enum agrees when the atom
-family a read uses produces the descriptor's class, the question the library asks at a record's atom field, so `int32` agrees
-with `int` and not with `String`. A choice agrees with a closed union, one whose members are all known at startup, when each
-variant is a record bound to a member and each member is the class of a variant. A request and an error are records on both
-sides.
+name, compared with the descriptor's `dataClass()`, and a record nothing binds is refused. The landing and the class lookup
+rebuild what `TsonCompiledSchema.binding` answers, held to it by pins in `UpstreamGapsTest`; the agreement rules are copies
+of what the library computes privately while it compiles readers, held by the same pins, and `UPSTREAM.md`'s "The
+compiler's agreement verdict at a typed position is not a public question" asks for the library's own verdict. An array
+agrees by kind and element, a map by kind, key and value. An atom or an enum agrees when the atom family a read uses
+produces the descriptor's class, the question the library asks at a record's atom field, so `int32` agrees with `int` and
+not with `String`. A choice agrees with a closed union, one whose members are all known at startup, when each variant is a
+record bound to a member and each member is the class of a variant. A request and an error are records on both sides.
 
 **What it does not judge.** A tuple, a namespace type, a record written in place, a reference, `void`, a dependent type and
 an application are refused as shapes the join does not judge, with what to write instead; so a protocol answering a namespace

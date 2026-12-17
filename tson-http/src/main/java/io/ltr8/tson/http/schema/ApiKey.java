@@ -1,6 +1,6 @@
 package io.ltr8.tson.http.schema;
 
-import io.ltr8.annotation.Typename;
+import io.ltr8.bind.annotation.Typename;
 
 /**
  * A key the client carries in a request header or a query parameter.

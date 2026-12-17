@@ -1,7 +1,7 @@
 package io.ltr8.tson.http.jdk;
 
 import com.sun.net.httpserver.HttpServer;
-import io.ltr8.annotation.Typename;
+import io.ltr8.bind.annotation.Typename;
 import io.ltr8.tson.Tson;
 import io.ltr8.tson.base.source.SchemaSource;
 import io.ltr8.tson.http.TsonHttpCodec;

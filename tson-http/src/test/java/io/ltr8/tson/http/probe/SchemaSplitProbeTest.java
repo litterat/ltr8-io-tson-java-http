@@ -1,6 +1,6 @@
 package io.ltr8.tson.http.probe;
 
-import io.ltr8.annotation.Annotations;
+import io.ltr8.bind.annotation.Annotations;
 import io.ltr8.bind.DataNameBinder;
 import io.ltr8.tson.Tson;
 import io.ltr8.tson.base.Diagnostic;
@@ -55,8 +55,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * the description. A description importing the http schema alone sees the protocol schema through the closure. Split
  * over two description documents, the projection's binding walks {@code orders.exchanges.get_order} across the import
  * of the first and is judged and delivered there too, and a second projection beside it resolves, as does a schema
- * importing both. A data document importing the protocol description and the http schema separately throws, the gap
- * {@code AffordanceProbeTest} pins. The exchange facts read through, the positional form holds, and one bind context
+ * importing both. A data document importing the protocol description and the http schema separately reads, its
+ * reference delivered. The exchange facts read through, the positional form holds, and one bind context
  * binds both layers. The http schema may add its entries to {@code service}, so the split need rename nothing; a
  * member both declare collides, and so may any importer's member, since the map is open to every schema. A root of
  * the http schema's own is open in the same way, being a nested schema map too.
@@ -314,7 +314,7 @@ class SchemaSplitProbeTest {
     /** The value the resolved schema {@code id}'s entry {@code name} holds, bound. */
     static Object entry(Tson tson, String id, String name) {
         return assertInstanceOf(ValueEntry.class,
-                tson.schemaRegistry().get(id).orElseThrow().schema().entries().get(name)).value();
+                tson.schemaRegistry().get(id).orElseThrow().entries().get(name)).value();
     }
 
     static String data(String id, String body) {
@@ -369,7 +369,7 @@ class SchemaSplitProbeTest {
 
         assertEquals("'orders_http': the body is no value of the type 'tbd_http.http' -- at /resources/~1orders~1{id}/"
                         + "endpoints/GET: 'tbd_http.endpoint' is abstract and has no direct instances, so a value here "
-                        + "must name its type -- one of (tbd_http.operation | tbd_http.binding | tbd_http.document | "
+                        + "must name its type -- one of (tbd_http.binding | tbd_http.document | tbd_http.operation | "
                         + "tbd_http.wrapped)",
                 refusal("GET => " + GET_ORDER, "GET => { exchange: orders.exchanges.get_order }"));
     }
@@ -485,8 +485,8 @@ class SchemaSplitProbeTest {
      * one and the http schema. Both resolve, warm or cold; the binding's {@code orders.exchanges.get_order}, a
      * reference through a record value's field in an imported schema's value entry, is delivered its {@link Exchange},
      * as are {@code binds} and the exemption; and a key the protocol does not hold is refused at load as in one
-     * document. The open {@code UPSTREAM.md} entry "A data document importing two schemas throws at a reference through
-     * a record value's field" does not reach a schema document.
+     * document. A data document importing the two schemas separately reads too, its reference delivered ({@link
+     * #aDataDocumentImportingTheProtocolDescriptionAndTheHttpSchemaReads}).
      */
     @Test
     void theTwoDocumentDescriptionWalksAnExchangeAcrossTheImport() {
@@ -527,27 +527,27 @@ class SchemaSplitProbeTest {
     }
 
     /**
-     * <b>Open: a data document importing the protocol's description and the http schema separately throws at the
-     * binding's reference</b>, from {@code validate}, the tree reader and the object reader alike. The same gap {@code
-     * AffordanceProbeTest.anInstanceImportingTwoSchemasThrowsAtAReferenceThroughAField} pins, staged in {@code
-     * UPSTREAM.md} as "A data document importing two schemas throws at a reference through a record value's field". The
-     * split is what makes the shape ordinary: under one {@code service.tn} a protocol-only description already carries
-     * the http types, and here a document wanting them beside the protocol imports two schemas, or a description that
-     * imports both. The assertions flip when the read reports or succeeds.
+     * <b>A data document importing the protocol's description and the http schema separately reads</b>, and the
+     * binding's reference is delivered, from {@code validate}, the tree reader and the object reader alike, as {@code
+     * AffordanceProbeTest.anInstanceImportingTwoSchemasReadsAReferenceThroughAField} reads an instance. The split is
+     * what makes the shape ordinary: under one {@code service.tn} a protocol-only description already carries the http
+     * types, and here a document wanting them beside the protocol imports two schemas, or a description that imports
+     * both.
      */
     @Test
-    void aDataDocumentImportingTheProtocolDescriptionAndTheHttpSchemaThrows() {
+    void aDataDocumentImportingTheProtocolDescriptionAndTheHttpSchemaReads() {
         String twoImports = "!!import:\"" + PROTOCOL_DESCRIPTION_ID + "\"\n!!import:\"" + HTTP_ID + "\"\n" + GET_ORDER;
-        String expected = "this reference names 'orders.exchanges.get_order', and 'orders.exchanges' is a field of a "
-                + "record value, and this schema was linked with no bind context to read it through -- link it with the "
-                + "context its values were bound under (TsonCompiledVocabularyRegistry.link)";
         Tson tson = tson();
         assertEquals(List.of(), tson.validateSchema(PROTOCOL_DESCRIPTION));
-        assertEquals(expected, assertThrows(IllegalStateException.class, () -> tson.validate(twoImports)).getMessage());
-        assertEquals(expected, assertThrows(IllegalStateException.class, () -> tson.treeReader().read(twoImports))
-                .getMessage());
-        assertEquals(expected, assertThrows(IllegalStateException.class,
-                () -> tson.objectReader().read(twoImports, Binding.class)).getMessage());
+        assertEquals(List.of(), tson.validate(twoImports));
+
+        var problems = DiagnosticsReceiver.collecting();
+        TsonAtom atom = assertInstanceOf(TsonAtom.class,
+                tson.treeReader().withDiagnostics(problems).read(twoImports).at("/exchange"));
+        assertEquals(List.of(), problems.diagnostics());
+        assertInstanceOf(Exchange.class, assertInstanceOf(ValueRef.class, atom.value()).get());
+        assertEquals("order",
+                tson.objectReader().read(twoImports, Binding.class).exchange().get().response().orElseThrow().name());
     }
 
     /**

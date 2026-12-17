@@ -1,7 +1,7 @@
 package io.ltr8.tson.http.schema;
 
-import io.ltr8.annotation.AnnotatedMap;
-import io.ltr8.annotation.Typename;
+import io.ltr8.bind.annotation.AnnotatedMap;
+import io.ltr8.bind.annotation.Typename;
 
 /**
  * One path's endpoints, keyed by verb.

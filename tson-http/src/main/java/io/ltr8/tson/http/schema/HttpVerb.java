@@ -1,6 +1,6 @@
 package io.ltr8.tson.http.schema;
 
-import io.ltr8.annotation.Typename;
+import io.ltr8.bind.annotation.Typename;
 
 /**
  * A request method (RFC 9110 §9), the ones a service description has a use for, called a verb so that {@code method}

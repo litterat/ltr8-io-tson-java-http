@@ -9,9 +9,10 @@ JSON body cannot name, how a response is negotiated, and the shape of a problem 
   schema-side form (the rule below).
 - JSON is admitted only where the endpoint opted in, read by tson-java's `tson-json` built from the codec's own `Tson`,
   so one policy, one set of registered schemas and one application binding judge both encodings.
-- The JSON reader's bind context is the composed one with the kernel's vocabulary left unbound. Handed
-  `Tson.dataBindContext()` whole it binds nothing
-  (`UpstreamGapsTest.jsonBindingUnderTheComposedBindContextRefusesTheKernel`).
+- The JSON reader is `Json.of(tson.schemaRegistry())`, reading under the registry's configuration: its processor
+  policy and its composed bind context, the kernel's vocabulary included
+  (`UpstreamGapsTest.jsonBindingUnderTheComposedBindContextBindsADocument`). It reads only schemas the registry holds;
+  a schema it lacks is `SCHEMA_NOT_PERMITTED`, never a fetch.
 - A JSON body's schema comes from `TSON-Schema` and its root type from the route. A root led by `$import` is declined
   `NOT_IMPLEMENTED` by the reader. A JSON body is never peeked and never read into a `TsonValue`.
 - JSON `null` is `_`: refused at `a?: T`, which is how every optional field here is spelled.
@@ -50,12 +51,10 @@ with it:
   top of a document only; anywhere else it is a resolver error, as `!!import` inside a value is a parse error in
   text. `UPSTREAM.md` carries the gap and `UpstreamGapsTest.aJsonDocumentsInBandBindingIsRefused` fails the day it
   lands, which is when the codec should start checking §3.5's agreement itself, as sets of canonical identities.
-- **The kernel's vocabulary is left out of the JSON reader's binding.** `Tson.dataBindContext()` answers every
-  kernel name with the schema model's classes, and `tson-json`'s bind registry, given that context, checks those
-  records against their classes while compiling a closure and refuses `net.iri_type`; every closure holds the
-  kernel, so no JSON body would bind. `acceptingJson` wraps the composed context so a kernel name is unbound
-  (`withoutKernelVocabulary`), which loses nothing, since a JSON body binds application names only. When the pin
-  flips, the wrapper goes.
+- **The JSON reader binds under the registry's own configuration.** `Tson.dataBindContext()` answers every kernel
+  name with the schema model's classes, and that is the context the registry's schemas are linked under, so
+  `acceptingJson` hands the reader the registry and nothing else: the JSON and TSON readers bind one class one way,
+  and no name is filtered out of either.
 - **A tree is the encoding's own model.** Bind mode reads either encoding through the same methods; tree mode
   does not, because a `TsonValue` is the TSON reader's tree. A JSON body is read into a `JsonValue` with
   `readJsonTree`/`readJsonTreeAs`, and a JSON body handed to a `TsonValue` read is an `IllegalStateException`

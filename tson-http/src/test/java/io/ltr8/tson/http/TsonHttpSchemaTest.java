@@ -189,7 +189,7 @@ class TsonHttpSchemaTest {
     @Test
     void anEndpointsBaseConstraintsReachEveryKind() {
         String refused = only(API.replace("status: 201", "status: 999"));
-        assertTrue(refused.contains("'999' is greater than the maximum 599"), refused);
+        assertTrue(refused.contains("\"999\" is greater than the maximum 599"), refused);
     }
 
     /**
@@ -218,7 +218,7 @@ class TsonHttpSchemaTest {
                 .withSchemaAccess(SchemaAccess.of(SchemaSource.ofMap(TsonHttpSchema.publishedById())))
                 .withDataBindContext(TsonBindings.of(TsonHttpSchema.bindings())));
         assertEquals(List.of(), tson.validateSchema(TsonHttpSchema.source()));
-        Set<String> names = tson.schemaRegistry().get(TsonHttpSchema.ID).orElseThrow().schema().entries()
+        Set<String> names = tson.schemaRegistry().get(TsonHttpSchema.ID).orElseThrow().entries()
                 .keySet();
         assertTrue(names.containsAll(Set.of("http", "http.projection", "http.verb", "http.auth", "service.protocol")),
                 "" + names);
@@ -296,7 +296,7 @@ class TsonHttpSchemaTest {
         for (String refused : List.of("/订单", "/a%2", "/a{", "/{a-b}", "orders", "/{{id}}", "/{#schemaPath}",
                 "/{?schemaPath}", "/a}/{schemaPath}", "/a b/{schemaPath}")) {
             String at = "/resources/" + refused.replace("~", "~0").replace("/", "~1");
-            String why = "'http.path_template': '" + refused + "' does not match the required pattern ";
+            String why = "'http.path_template': \"" + refused + "\" does not match the required pattern ";
 
             String api = withPathKey(refused);
             List<Diagnostic> inSchema = tson(api).validateSchema(api);
@@ -447,7 +447,7 @@ class TsonHttpSchemaTest {
         assertEquals("order_page", list.response().orElseThrow().name());
 
         // A declaration naming an application is that application's entry (§8.2): no hop onto a minted name.
-        var resolved = tson.schemaRegistry().get(API_ID).orElseThrow().schema();
+        var resolved = tson.schemaRegistry().get(API_ID).orElseThrow();
         assertEquals("page", resolved.applicationOf("order_page").orElseThrow().head().name(),
                 "§8.2 records the application that built it");
     }

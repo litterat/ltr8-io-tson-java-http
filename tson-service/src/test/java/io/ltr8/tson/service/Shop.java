@@ -1,7 +1,7 @@
 package io.ltr8.tson.service;
 
-import io.ltr8.annotation.ToData;
-import io.ltr8.annotation.Union;
+import io.ltr8.bind.bridge.ToData;
+import io.ltr8.bind.annotation.Union;
 
 import java.util.List;
 import java.util.Map;

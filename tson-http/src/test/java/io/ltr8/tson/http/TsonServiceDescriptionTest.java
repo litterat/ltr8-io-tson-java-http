@@ -268,13 +268,13 @@ class TsonServiceDescriptionTest {
         Tson tson = tson(API);
         assertEquals(List.of(), tson.validateSchema(API));
         HttpProjection http = assertInstanceOf(HttpProjection.class, ((ValueEntry) tson.schemaRegistry().get(API_ID)
-                .orElseThrow().schema().entries().get("orders_http")).value());
+                .orElseThrow().entries().get("orders_http")).value());
         assertEquals(List.of(), http.notBound());
         ValueRef<Protocol> orders = http.binds().getFirst();
         assertEquals("orders", orders.name());
         assertTrue(orders.isResolved());
         Protocol declared = assertInstanceOf(Protocol.class, ((ValueEntry) tson.schemaRegistry().get(PROTOCOL_ID)
-                .orElseThrow().schema().entries().get("orders")).value());
+                .orElseThrow().entries().get("orders")).value());
         assertSame(declared, orders.get());
         assertEquals(List.of("place_order", "get_order", "list_orders", "cancel_order"),
                 List.copyOf(orders.get().exchanges().keySet()));
@@ -359,7 +359,7 @@ class TsonServiceDescriptionTest {
               a => !http.projection { resources: { "/orders" => { POST => { exchange: place_order } } } }
             """));
         assertTrue(untagged.contains("'http.endpoint' is abstract and has no direct instances, so a value here "
-                + "must name its type -- one of (http.document | http.operation | http.binding)"), untagged);
+                + "must name its type -- one of (http.binding | http.document | http.operation)"), untagged);
 
         String exchangeOnAnOperation = only(api("""
               a => !http.projection {
@@ -719,7 +719,7 @@ class TsonServiceDescriptionTest {
                 + "which has no field 'place_order' -- it declares exchanges",
                 only(projection("orders", List.of("orders.place_order"), post)));
 
-        assertEquals("'a' at /not_bound/0/exchange holds '42', which is no qualified name -- '42' is no name: '42': "
+        assertEquals("'a' at /not_bound/0/exchange holds '42', which is no qualified name -- \"42\" is no name: '42': "
                 + "U+0034 at index 0 cannot start an identifier -- an identifier never begins with a digit or a sign",
                 only(projection("orders", List.of("42"), post)));
     }
@@ -732,7 +732,7 @@ class TsonServiceDescriptionTest {
     void aHeaderNameIsHeldFolded() {
         Tson tson = tson(API);
         assertEquals(List.of(), tson.validateSchema(API));
-        var entries = tson.schemaRegistry().get(API_ID).orElseThrow().schema().entries();
+        var entries = tson.schemaRegistry().get(API_ID).orElseThrow().entries();
         Resource orders = ((HttpProjection) ((ValueEntry) entries.get("orders_http")).value()).resources().get("/orders");
         assertEquals(Map.of("idempotency_key", "idempotency-key"), orders.endpoints().get("POST").headers());
     }
@@ -743,7 +743,7 @@ class TsonServiceDescriptionTest {
         String notAPath = only(api("""
               a => !http.projection { resources: { "orders" => { GET => !http.operation { request: order_ref } } } }
             """));
-        assertTrue(notAPath.contains("'http.path_template'") && notAPath.contains("'orders'"), notAPath);
+        assertTrue(notAPath.contains("'http.path_template'") && notAPath.contains("\"orders\""), notAPath);
 
         String notAToken = only(api("""
               a => !http.projection { resources: { "/orders" => {
@@ -860,7 +860,7 @@ class TsonServiceDescriptionTest {
                 + safeGet("/a", "") + "\n  " + safeGet("/c", "security: []") + " }\n}");
         Tson tson = tson(api);
         assertEquals(List.of(), tson.validateSchema(api));
-        HttpProjection http = (HttpProjection) ((ValueEntry) tson.schemaRegistry().get(API_ID).orElseThrow().schema()
+        HttpProjection http = (HttpProjection) ((ValueEntry) tson.schemaRegistry().get(API_ID).orElseThrow()
                 .entries().get("a")).value();
         ValueRef<SecurityScheme> bearer = http.security().getFirst();
         assertTrue(bearer.isResolved());
@@ -890,7 +890,7 @@ class TsonServiceDescriptionTest {
 
         assertEquals("'k': the body is no value of the type 'http.security_scheme' -- a tag naming "
                 + "'http.security_scheme' selects nothing -- it is abstract and has no direct instances. Name the "
-                + "member this value is, one of (http.auth | http.api_key)",
+                + "member this value is, one of (http.api_key | http.auth)",
                 only(api("raw => { scheme: Bearer }\nk => !http.security_scheme { }")));
     }
 
@@ -1193,7 +1193,7 @@ class TsonServiceDescriptionTest {
         List<Diagnostic> problems = tson.validateSchema(API_B);
         assertEquals(List.of(), problems, () -> "" + problems);
 
-        var def = tson.schemaRegistry().get(API_ID).orElseThrow().schema().entries().get("create_order");
+        var def = tson.schemaRegistry().get(API_ID).orElseThrow().entries().get("create_order");
         assertTrue(TypeChain.supertypesOf(def).contains("place_order"), () -> "" + TypeChain.supertypesOf(def));
         assertTrue(TypeChain.supertypesOf(def).contains("http"), () -> "" + TypeChain.supertypesOf(def));
 

@@ -17,8 +17,8 @@ dependencies {
     // records and TsonExchangeName, and TsonHttpSchema's bindings include TsonServiceSchema's.
     api(project(":tson-service"))
     // The binding annotations, named directly: http.tn's records carry @Typename and @Field, and HttpProjection and
-    // Resource hold an AnnotatedMap in their components. tson-java's own module.
-    api("io.ltr8:ltr8-annotation:${property("tson.version")}")
+    // Resource hold an AnnotatedMap in their components. They are ltr8-bind's, tson-java's own module.
+    api("io.ltr8:ltr8-bind:${property("tson.version")}")
 }
 
 // Experiments -- design explorations that stay compiled and passing rather than rotting in a scratchpad. The

@@ -63,8 +63,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * .} is refused as a key type too, so a concrete path holding one, a well-known path or a schema's identity path, keys
  * no namespace. Read as a data document
  * importing the description, an instance's objects arrive with their references delivered through the tree reader and
- * the object reader, but only while the document imports one schema: importing the description and a separate
- * instance vocabulary throws at the first reference walking a protocol's field.
+ * the object reader, and so they do when the document imports the description and a separate instance vocabulary.
  */
 class AffordanceProbeTest {
 
@@ -229,7 +228,7 @@ class AffordanceProbeTest {
     /** The value the resolved description's entry {@code name} holds, bound. */
     static Object entry(Tson tson, String name) {
         return assertInstanceOf(ValueEntry.class,
-                tson.schemaRegistry().get(ID).orElseThrow().schema().entries().get(name)).value();
+                tson.schemaRegistry().get(ID).orElseThrow().entries().get(name)).value();
     }
 
     // ── 1: optional sibling namespaces ──────────────────────────────────────────────────────────────────────────
@@ -341,7 +340,7 @@ class AffordanceProbeTest {
                 refusal(DESCRIPTION.replace("source: lamp.events.overheated", "source: lamp.exchanges.brightness")));
         assertEquals("'lamp_http': the body is no value of the type 'http' -- at /resources/~1lamp~1events/endpoints/GET: "
                 + "'endpoint' has no data of its own to bind -- provide an explicit type annotation (!typeName) naming "
-                + "one of its subtypes [binding, document, stream, state, interface]",
+                + "one of its subtypes [binding, document, interface, state, stream]",
                 refusal(DESCRIPTION.replace("GET => !stream { source: lamp.events.overheated",
                         "GET => { source: lamp.events.overheated")));
     }
@@ -500,33 +499,35 @@ class AffordanceProbeTest {
     }
 
     /**
-     * <b>Open: an instance importing the description and a separate instance vocabulary throws at the first reference
-     * walking a protocol's field.</b> A data document importing several schemas is read under a closure the registry
-     * links with no bind context ({@code TsonCompiledSchemaRegistry.get(List, …)}), and a reference through a record
-     * value's field ({@code orders.exchanges.get_order}) needs one to read the field. Validation, the tree reader and
-     * the object reader each throw {@link IllegalStateException} rather than report, warm or cold. So an instance
-     * vocabulary would live in the layer the description imports until the gap closes. Staged in {@code UPSTREAM.md}
-     * as the data document importing two schemas that throws at a reference through a record value's field; the
-     * assertions flip when the read reports or succeeds.
+     * <b>An instance importing the description and a separate instance vocabulary reads, and its references walking a
+     * protocol's field are delivered.</b> A data document importing several schemas is read under a closure that reads
+     * a record value's field ({@code orders.exchanges.get_order}) as the one-import path does: validation, the tree
+     * reader and the object reader each read it clean, warm or cold. So an instance vocabulary may live in a schema of
+     * its own beside the description.
      */
     @Test
-    void anInstanceImportingTwoSchemasThrowsAtAReferenceThroughAField() {
+    void anInstanceImportingTwoSchemasReadsAReferenceThroughAField() {
         String layerAlone = layer(PROTOCOL, "");
         String twoImports = SERVED.replace(HEAD, HEAD + "!!import:\"" + INSTANCE_ID + "\"\n");
-        String expected = "this reference names 'orders.exchanges.get_order', and 'orders.exchanges' is a field of a "
-                + "record value, and this schema was linked with no bind context to read it through -- link it with the "
-                + "context its values were bound under (TsonCompiledVocabularyRegistry.link)";
 
         Tson tson = tson(layerAlone, DESCRIPTION);
         assertEquals(List.of(), tson.validateSchema(DESCRIPTION));
         assertEquals(List.of(), tson.validateSchema(INSTANCE_SCHEMA));
-        assertEquals(expected, assertThrows(IllegalStateException.class, () -> tson.validate(twoImports)).getMessage());
-        assertEquals(expected, assertThrows(IllegalStateException.class, () -> tson.treeReader().read(twoImports))
-                .getMessage());
-        assertEquals(expected, assertThrows(IllegalStateException.class,
-                () -> tson.objectReader().read(twoImports, Instance.class)).getMessage());
+        assertEquals(List.of(), tson.validate(twoImports));
+
+        var problems = DiagnosticsReceiver.collecting();
+        TsonAtom atom = assertInstanceOf(TsonAtom.class,
+                tson.treeReader().withDiagnostics(problems).read(twoImports).at("/objects/~1orders~142/exchange"));
+        assertEquals(List.of(), problems.diagnostics());
+        ValueRef<?> reference = assertInstanceOf(ValueRef.class, atom.value());
+        assertEquals("orders.exchanges.get_order", reference.name());
+        assertEquals("order", assertInstanceOf(Exchange.class, reference.get()).request().orElseThrow().name());
+
+        Instance instance = tson.objectReader().read(twoImports, Instance.class);
+        ServedExchange served = assertInstanceOf(ServedExchange.class, instance.objects().get("/orders/42"));
+        assertEquals("order", served.exchange().get().response().orElseThrow().name());
 
         Tson cold = tson(layerAlone, DESCRIPTION);
-        assertEquals(expected, assertThrows(IllegalStateException.class, () -> cold.validate(twoImports)).getMessage());
+        assertEquals(List.of(), cold.validate(twoImports));
     }
 }

@@ -27,8 +27,9 @@ module io.ltr8.tson.http {
     // transitive: a JSON body read as a tree comes back as a JsonValue, which is in this module's signatures.
     requires transitive io.ltr8.tson.json;
     // transitive: every schema package's records carry @Typename, and HttpProjection and Resource hold an AnnotatedMap
-    // in their components. It resolves through io.ltr8.tson.service either way; naming it says a consumer needs it.
-    requires transitive io.ltr8.annotation;
+    // in their components, both io.ltr8.bind's. It resolves through io.ltr8.tson.service either way; naming it says a
+    // consumer needs it.
+    requires transitive io.ltr8.bind;
     // transitive: http.tn imports service.tn, so its records name service.tn's (Protocol, Exchange), the description
     // names TsonExchangeName, and TsonHttpSchema's bindings include TsonServiceSchema's.
     requires transitive io.ltr8.tson.service;

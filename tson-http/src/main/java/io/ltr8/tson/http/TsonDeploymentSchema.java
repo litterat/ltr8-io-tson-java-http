@@ -5,7 +5,7 @@ import io.ltr8.tson.base.ProcessorConfig;
 import io.ltr8.tson.base.source.SchemaAccess;
 import io.ltr8.tson.http.schema.deployment.TsonDeployment;
 import io.ltr8.tson.service.TsonBindings;
-import io.ltr8.unicode.RestrictionLevel;
+import io.ltr8.unicode.identifier.RestrictionLevel;
 
 import java.io.IOException;
 import java.io.InputStream;

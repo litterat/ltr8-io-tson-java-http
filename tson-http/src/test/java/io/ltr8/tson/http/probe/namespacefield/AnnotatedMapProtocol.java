@@ -1,6 +1,6 @@
 package io.ltr8.tson.http.probe.namespacefield;
 
-import io.ltr8.annotation.AnnotatedMap;
+import io.ltr8.bind.annotation.AnnotatedMap;
 
 import java.util.Optional;
 

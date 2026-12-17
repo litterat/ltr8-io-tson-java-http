@@ -16,7 +16,7 @@ import io.ltr8.tson.Tson;
 import io.ltr8.tson.atom.AtomParsers;
 import io.ltr8.tson.atom.AtomType;
 import io.ltr8.tson.atom.BuiltinTypeVocabulary;
-import io.ltr8.tson.schema.TsonLinkedSchema;
+import io.ltr8.tson.schema.TsonSchema;
 import io.ltr8.tson.schema.meta.Alias;
 import io.ltr8.tson.schema.meta.ApplyBody;
 import io.ltr8.tson.schema.meta.ArrayBody;
@@ -165,7 +165,7 @@ public final class TsonServiceProtocol<T> {
             throw new IllegalArgumentException("'" + schemaId + "' is not resolved -- resolve it before joining its "
                     + "protocol '" + protocol + "' to " + type.getName());
         }
-        TsonLinkedSchema linked = tson.loader().resolveLinked(schemaId);
+        TsonSchema linked = tson.loader().resolveLinked(schemaId);
         Protocol declared = declared(linked, schemaId, protocol, type);
         DataBindContext context = tson.dataBindContext();
         DataProtocol<T> data;
@@ -186,14 +186,14 @@ public final class TsonServiceProtocol<T> {
      * The protocol {@code protocol} names in {@code linked}. An entry applying {@code service.protocol} whose value
      * is held as a tree is refused rather than read as no protocol: its value bound to no class.
      */
-    private static Protocol declared(TsonLinkedSchema linked, String schemaId, String protocol, Class<?> type) {
-        Top entry = linked.schema().entries().get(protocol);
+    private static Protocol declared(TsonSchema linked, String schemaId, String protocol, Class<?> type) {
+        Top entry = linked.entries().get(protocol);
         if (entry instanceof ValueEntry(_, Protocol found)) {
             return found;
         }
         if (entry == null) {
             List<String> protocols = new ArrayList<>();
-            linked.schema().entries().forEach((name, value) -> {
+            linked.entries().forEach((name, value) -> {
                 if (value instanceof ValueEntry(String applied, _) && applied.equals(PROTOCOL_TYPE)) {
                     protocols.add(name);
                 }
@@ -293,10 +293,10 @@ public final class TsonServiceProtocol<T> {
         private final TsonExchangeName exchange;
         private final DataExchange java;
         private final String method;
-        private final TsonLinkedSchema linked;
+        private final TsonSchema linked;
         private final DataBindContext context;
 
-        Agreement(String schemaId, TsonExchangeName exchange, DataExchange java, Class<?> type, TsonLinkedSchema linked,
+        Agreement(String schemaId, TsonExchangeName exchange, DataExchange java, Class<?> type, TsonSchema linked,
                   DataBindContext context) {
             this.schemaId = schemaId;
             this.exchange = exchange;
@@ -393,7 +393,7 @@ public final class TsonServiceProtocol<T> {
         }
 
         /** {@code type}, written in {@code scope}, against the descriptor bind gave the same position. */
-        private void agree(String where, TsonLinkedSchema scope, TypeExpr type, DataClass descriptor) {
+        private void agree(String where, TsonSchema scope, TypeExpr type, DataClass descriptor) {
             switch (type) {
                 case ParamRef _ -> throw notJudged(where, "a type parameter", ANY_JUDGED);
                 case TypeRef named -> {
@@ -408,7 +408,7 @@ public final class TsonServiceProtocol<T> {
          * {@code body}, declared in {@code scope}, against {@code descriptor}. {@code named} is the entry {@code body}
          * is the definition of, empty for a body written in place.
          */
-        private void agree(String where, TsonLinkedSchema scope, Optional<Landed> named, Top body,
+        private void agree(String where, TsonSchema scope, Optional<Landed> named, Top body,
                            DataClass descriptor) {
             DataClass java = descriptor instanceof DataClassAnnotated annotated ? annotated.valueClass() : descriptor;
             switch (body) {
@@ -473,7 +473,7 @@ public final class TsonServiceProtocol<T> {
          * A choice against a closed union: each variant a record bound to a class of the union, and each member of the
          * union one of those classes, so a value the method returns is a value the choice admits and the reverse.
          */
-        private void agreeChoice(String where, TsonLinkedSchema scope, Optional<Landed> named, ChoiceBody choice,
+        private void agreeChoice(String where, TsonSchema scope, Optional<Landed> named, ChoiceBody choice,
                                  DataClass java) {
             if (!(java instanceof DataClassUnion union)) {
                 throw kinds(where, choice, named, java);

@@ -3,7 +3,7 @@ package io.ltr8.tson.http;
 import io.ltr8.bind.DataBindContext;
 import io.ltr8.bind.DataBindException;
 import io.ltr8.tson.compiler.config.SchemaModelNameBinder;
-import io.ltr8.tson.schema.TsonLinkedSchema;
+import io.ltr8.tson.schema.TsonSchema;
 import io.ltr8.tson.schema.meta.Alias;
 import io.ltr8.tson.schema.meta.ArrayBody;
 import io.ltr8.tson.schema.meta.ChoiceBody;
@@ -74,7 +74,7 @@ final class ChosenTypes {
      * @param scope   the description, in whose namespace {@code request} is written
      * @param context the bind context the {@code Tson} reads with
      */
-    static void requireBound(String label, TypeRef request, TsonLinkedSchema scope, DataBindContext context) {
+    static void requireBound(String label, TypeRef request, TsonSchema scope, DataBindContext context) {
         Landed landed = Landed.of(scope, request.name());
         if (!(landed.definition() instanceof RecordBody record) || !binds(context, landed)) {
             return;
@@ -156,7 +156,7 @@ final class ChosenTypes {
     }
 
     /** Every type reading a value of {@code type}, written in {@code scope}, builds a class for. */
-    private static List<Landed> needingClasses(TsonLinkedSchema scope, TypeExpr type, Set<String> visited) {
+    private static List<Landed> needingClasses(TsonSchema scope, TypeExpr type, Set<String> visited) {
         return switch (type) {
             case TypeRef named -> needingClasses(Landed.of(scope, named.name()), visited);
             case TypeInline inPlace -> needingClasses(scope, Optional.empty(), inPlace.of(), visited);
@@ -168,7 +168,7 @@ final class ChosenTypes {
      * empty for a body written in place, which has no name to bind: an in-place record or tuple builds the class its
      * enclosing component declares.
      */
-    private static List<Landed> needingClasses(TsonLinkedSchema scope, Optional<Landed> named, Top body,
+    private static List<Landed> needingClasses(TsonSchema scope, Optional<Landed> named, Top body,
                                                Set<String> visited) {
         List<Landed> needed = new ArrayList<>();
         switch (body) {

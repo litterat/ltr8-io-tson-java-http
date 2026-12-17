@@ -1,6 +1,6 @@
 package io.ltr8.tson.http.schema;
 
-import io.ltr8.annotation.Typename;
+import io.ltr8.bind.annotation.Typename;
 
 /**
  * Where an {@link ApiKey} travels. The constants are spelt as the schema's members are, in lower case, because an
