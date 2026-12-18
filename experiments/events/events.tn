@@ -1,0 +1,56 @@
+!!id:"https://tson.io/2026/40/io/ltr8/http/events.tn"
+!!import:"https://tson.io/2026/40/m/core.tn"
+@doc:"""
+  The wire form of what a server sends that no call of the same shape asks for: an event, and the items of a
+  streamed response. A packet is DATA, so this is a user schema beside rpc.tn, not part of the meta layer;
+  service.tn says what a protocol is, rpc.tn what calling one of its exchanges looks like, and this what the
+  server's unasked output looks like.
+
+  ONE ROOT NAME. Every entry is a member of the schema map `events`, named by its path: `events.event`,
+  `events.item`. A wire schema importing this one beside rpc.tn and a protocol's own types reserves `events`
+  and nothing a domain might want.
+
+  BOTH PARAMETRIC RECORDS ARE CLOSED PER DECLARATION by a wire schema derived from the protocol, as rpc.tn's
+  `call` and `return` are closed per exchange: `overheated_event => events.event<heat>` per event, and
+  `recent_item => events.item<heat>` per streamed exchange, whose end is that exchange's ordinary
+  `recent_return => return_plain<void>`. A packet names the closed type, `!overheated_event { ... }`, so its
+  payload is checked against the protocol's own types by the resolver, and this schema imports no service's
+  types and none of rpc.tn's.
+
+  BESIDE rpc.tn, NOT OVER IT. Neither record names `call` or `return`: an event has no call, and an item is
+  correlated to its call by the call's `id`, a text both carry. A stream ends with the exchange's own return,
+  closed in the wire schema, which is where the protocol is known and so where the two are tied. Importing
+  rpc.tn here would add nothing either record uses, and would bind a transport carrying events alone -- a
+  webhook, a server-sent event stream -- to the call packets it never sends.
+  """
+!schema {
+  events => !schema {
+    @doc:"""
+      One event: output the server initiates, which no reply answers. `interface` and `event` are its address,
+      the schema declaring the event and its name there, as rpc.tn's `interface` and `method` are a call's.
+      `subscription` names the subscription it is delivered under, where a connection holds several; `seq`
+      orders the events of one subscription, so a receiver can see one missed. `payload` is the event's
+      declared type, `void` closing it for an event that carries nothing.
+      """
+    event => <P> {
+      interface:      uri
+      event:          text
+      subscription?:  text
+      seq?:           uint64
+      payload?:       P
+    }
+
+    @doc:"""
+      One item of a streamed response: the call it answers, by the call's `id`, its place in the sequence, and
+      the item, typed by what the exchange declares each item to be. The sequence ends with the exchange's own
+      return, carrying the same `id`, its `response` the stream's summary or `void`, or a `fault` ending it
+      early. An item for an `id` that has returned is a protocol error the connection detects; no schema can,
+      since a document is judged alone.
+      """
+    item => <I> {
+      id:    text
+      seq?:  uint64
+      item:  I
+    }
+  }
+}

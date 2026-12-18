@@ -1,0 +1,34 @@
+!!id:"https://schemas.example.com/2026/40/experiment/events/lamp-1.tn"
+!!import:"https://tson.io/2026/40/io/ltr8/http/socket.tn"
+!!import:"https://schemas.example.com/2026/40/experiment/events/lamp-types-1.tn"
+@doc:"""
+  The lamp described with the shipped `service.protocol` alone, plus socket.tn's projection and its `items`
+  annotation: the form that joins to Java today. Its events are a second protocol of request-only exchanges,
+  `lamp_events`, which the subscriber serves and the server calls; nothing in either protocol says which way
+  round it runs, so the projection's `emits` says it. `recent` answers by a sequence of `heat`, the item type
+  an annotation on its key, its signature the request-only exchange the shipped records describe.
+  """
+!schema {
+  lamp => !service.protocol {
+    exchanges: {
+      @service.safe reading                    => { response: reading }
+      @service.idempotent dim                  => { request: level }
+      subscribe                                => { request: subscription  response: subscribed }
+      @service.safe @socket.items:heat recent  => { request: window }
+    }
+  }
+
+  lamp_events => !service.protocol {
+    exchanges: {
+      overheated => { request: heat }
+      cooled     => { request: cooled }
+    }
+  }
+
+  lamp_socket => !socket.projection {
+    binds:        [lamp]
+    emits:        [lamp_events]
+    path:         "/lamp"
+    subprotocol:  "lamp.v1.tson"
+  }
+}

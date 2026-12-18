@@ -1,0 +1,80 @@
+!!id:"https://tson.io/2026/40/io/ltr8/http/socket.tn"
+!!import:"https://tson.io/2026/40/m/meta.tn"
+!!import:"https://tson.io/2026/40/io/ltr8/http/http.tn"
+@doc:"""
+  The experiment's description layer: what a protocol would say about its events and streamed exchanges, and
+  the projection naming a WebSocket endpoint for a protocol. It imports http.tn, and service.tn through it,
+  edits neither, and adds what it needs by composition, so a description applying it loads beside the shipped
+  layers. Were it to land, its halves would land apart: the event declarations and
+  the streamed exchange in service.tn, the projection in a peer of http.tn, a schema of its own.
+
+  ONE ROOT NAME. Every entry is a member of the schema map `socket`, named by its path: `socket.protocol`,
+  `socket.event`, `socket.projection`.
+
+  DECLARING AN EVENT, measured either way. A `socket.protocol` is a `service.protocol` with an optional
+  `events` namespace beside its `exchanges`, so an event is named `lamp.events.overheated` and its direction
+  is the field it sits in. Or, with nothing of this layer but the projection, events are a second
+  `!service.protocol` of request-only exchanges which the subscriber serves and the server calls, and the
+  projection's `emits` says which protocols run that way round.
+
+  DECLARING A STREAMED RESPONSE, measured either way. A `socket.stream` is an exchange whose answer is a
+  sequence of `items` and then its return; a value tagged `!socket.stream` sits in a protocol's `exchanges`
+  where a `service.exchange` is wanted. Or `@socket.items:heat` on a request-only exchange's key states the
+  item type of an exchange the shipped records describe.
+  """
+!schema {
+  socket => !schema {
+    @doc:"""
+      An event a protocol declares: output the server initiates, which no reply answers. `payload` is the type
+      each delivery carries; absent, the event carries nothing. Its NAME is its key in the protocol's `events`.
+      """
+    event => {
+      payload?: meta.type_ref
+    }
+
+    @doc:"An event's name: an identifier in its protocol's `events` namespace."
+    event_name => meta.identifier
+
+    @doc:"A protocol's events, keyed by name; a reference reaches one as `lamp.events.overheated`."
+    events => !meta.namespace { key_type: socket.event_name  value_type: socket.event }
+
+    @doc:"""
+      A protocol with events beside its exchanges: the shipped `service.protocol` composed with an optional
+      field, so a protocol writing exchanges alone is unchanged. Landed, the field would be on
+      `service.protocol` itself; the composition is how a schema adds it without editing service.tn.
+      """
+    protocol => service.protocol & {
+      events?: socket.events
+    }
+
+    @doc:"""
+      An exchange answered by a sequence: each item a value of `items`, correlated to the call by its id, and
+      then the exchange's return, whose `response` is the summary the signature declares or absent.
+      """
+    stream => service.exchange & {
+      items: meta.type_ref
+    }
+
+    @doc:"The item type of a request-only exchange that answers by a sequence, written before its key."
+    items => @meta.annotation meta.type_ref
+
+    @doc:"""
+      A WebSocket subprotocol name (RFC 6455 §1.9, §11.3.4): an RFC 9110 token, the one HTTP-level fact a
+      connection carries once it is upgraded.
+      """
+    subprotocol => !unicode.text_type { pattern: "[!#$%&'*+.^_`|~0-9A-Za-z-]+" }
+
+    @doc:"""
+      A WebSocket endpoint for protocols: the path the upgrade is requested at, the subprotocol a client offers,
+      the protocols whose exchanges a client calls over it, and the protocols the server calls as events, where
+      events are declared as request-only exchanges rather than in a `socket.protocol`'s `events`. Nothing
+      per exchange: a message on the socket is a packet of the protocol's wire schema, addressed in itself.
+      """
+    projection => {
+      binds:        [meta.ref<service.protocol>]
+      emits?:       [meta.ref<service.protocol>]
+      path:         http.path_template
+      subprotocol:  socket.subprotocol
+    }
+  }
+}

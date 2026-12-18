@@ -1,0 +1,28 @@
+!!id:"https://schemas.example.com/2026/40/experiment/events/lamp-socket-1.tn"
+!!import:"https://tson.io/2026/40/io/ltr8/http/socket.tn"
+!!import:"https://schemas.example.com/2026/40/experiment/events/lamp-types-1.tn"
+@doc:"""
+  The lamp described as an event kind would describe it: one protocol whose `events` sit beside its
+  `exchanges`, and a streamed exchange tagged as the kind it is. Its projection binds the one protocol, since
+  the direction of each declaration is the field it sits in.
+  """
+!schema {
+  lamp => !socket.protocol {
+    exchanges: {
+      @service.safe reading    => { response: reading }
+      @service.idempotent dim  => { request: level }
+      subscribe                => { request: subscription  response: subscribed }
+      @service.safe recent     => !socket.stream { request: window  items: heat }
+    }
+    events: {
+      overheated => { payload: heat }
+      cooled     => { payload: cooled }
+    }
+  }
+
+  lamp_socket => !socket.projection {
+    binds:        [lamp]
+    path:         "/lamp"
+    subprotocol:  "lamp.v1.tson"
+  }
+}
