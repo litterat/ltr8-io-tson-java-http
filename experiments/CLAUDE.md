@@ -10,6 +10,10 @@ probe tests join `tson-http`'s test source set from `<experiment>/java`.
   the shipped layer's own examples (`design/service-description.md`). An experiment reads it from the classpath and
   never copies it.
 - `rpc/` is the protocol's wire form, next in the order of work and homed outside `tson-http` when it lands.
+- `events/` is `rpc/`'s sibling: its wire schema imports `rpc.tn`, and nothing in it edits `rpc/`. Its `PacketServer` and
+  `PacketClient` are a draft of dispatch from a call document (`BACKLOG.md`, "After the join, in `tson-service`").
+- `instance/` is measured against the real `service.tn`, `http.tn` and the orders fixtures, and depends on no `events`
+  namespace.
 - **The agent sketches (`agent/`) are the draft of the LLM-facing projection** (`BACKLOG.md`, "An LLM-facing
   projection of a protocol"), which they are built toward. They press on the protocol layer from a direction that is
   not HTTP, so the layer is shaped by more than one consumer; a decision that is the projection's alone lands in the

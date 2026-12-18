@@ -1,0 +1,82 @@
+!!id:"https://tson.io/2026/40/io/ltr8/http/instance.tn"
+!!import:"https://tson.io/2026/40/m/meta.tn"
+!!import:"https://tson.io/2026/40/m/net.tn"
+!!import:"https://tson.io/2026/40/io/ltr8/http/http.tn"
+@doc:"""
+  What a running deployment serves right now: a listing of the objects at its concrete paths, each referring back
+  into the service description it serves. The http projection describes the MODEL -- path templates, verbs, the
+  types an endpoint takes and answers; a listing describes one INSTANCE of it -- `/orders/42` where the projection
+  says `/orders/{id}`. W3C WoT draws the same line between a Thing Model and a Thing Description's forms, and CoRE
+  serves the instance side at `/.well-known/core` (RFC 6690 §4).
+
+  A listing is DATA: a document importing the description (or a schema reaching it) and this vocabulary, whose root
+  is `!instance.listing { objects: { ... } }`. It is a hint a client may cache and that can go stale, never the
+  authority: only the answer a request receives says what is served.
+
+  A SCHEMA OF ITS OWN, not part of `deployment.tn` and not part of the service layer. `deployment.tn` imports
+  `core.tn` and `policy.tn`, so a description reaching a listing's vocabulary through it would take their root names
+  into its closure; and its descriptor is private by rule, where a listing is published. The service layer
+  describes a service whatever instance serves it, and a listing is about one instance. Importing `http.tn` alone,
+  this schema adds itself and its root name to a description's closure, beside the layer it already imports.
+
+  ONE ROOT NAME, `instance`: the side of the model/instance line the vocabulary describes, as `service`, `http` and
+  `deployment` name what theirs do. Every entry is a member of the schema map `instance` and is named by its path,
+  inside the map as outside it. A nested schema map is open, so another schema's `instance => !schema { ... }` adds
+  members to this one, and only a path both declare collides.
+
+  THE KEY is a concrete path, and nothing references one, so the map is a plain map and no namespace: a namespace's
+  key may not admit `.`, and `/.well-known/tson-deployment` holds one. `instance.path` is `http.path_template`'s
+  pattern without the expression alternative, ASCII-exact.
+
+  THE BACK-REFERENCE names what the description declares by its qualified name: each exchange a resource answers, by
+  verb. A path, a resource and an endpoint are no names, so nothing refers to a route; the route an object instantiates
+  is (verb, template), which no two endpoints of a description share, and `template` states the template as text, for a
+  reader to match. A schema document is named by its identity, the one name a document has.
+  """
+!schema {
+  instance => !schema {
+    @doc:"""
+      A concrete path a deployment serves: an absolute path, RFC 3986's path characters and percent-encoded octets,
+      with no template expression, no query and no fragment. `http.path_template`'s pattern without its `{var}`
+      alternative; a text family with a `pattern`, since a path is no name and takes none of a name's hygiene.
+      """
+    path => !unicode.text_type { pattern: "/([A-Za-z0-9._~-]|[!$&'()*+,;=]|[:@/]|%[0-9A-Fa-f]{2})*" }
+
+    @doc:"""
+      An object a deployment serves at a concrete path: the base of each kind, abstract, so a listed object names
+      the kind it is. It declares no field: what an object says is its kind's.
+      """
+    object => abstract { }
+
+    @doc:"""
+      A path answering exchanges, one per verb: the instance of an `http.resource` whose endpoints bind them.
+      `exchanges` maps each verb the path answers to the exchange it answers there, a reference the resolver judges,
+      so `/orders` answering `POST` and `GET` is one object, as it is one resource in the projection. `template` is
+      the path template the path instantiates, absent when the path is the template itself; it is text, matched by a
+      reader against the description's routes, since nothing references a path.
+      """
+    resource => instance.object & {
+      exchanges:  {http.verb => meta.ref<service.exchange>}
+      template?:  http.path_template
+    }
+
+    @doc:"""
+      A document at a path whose body is not an exchange's answer: a schema the deployment publishes, a page, the
+      acceptance profile. `media_type` labels its body; `identity` is a schema document's `!!id`, whose path is the
+      path it is served at.
+      """
+    document => instance.object & {
+      media_type: media_type
+      identity?:  uri
+    }
+
+    @doc:"The objects a listing holds, keyed by the concrete path each is served at."
+    objects => {instance.path => instance.object}
+
+    @doc:"""
+      What one running deployment serves: its objects by concrete path. One bare required field, so the map may be
+      written alone (`!instance.listing { "/orders" => ... }`); a field added later is optional or a new type.
+      """
+    listing => { objects: instance.objects }
+  }
+}

@@ -1,0 +1,40 @@
+!!id:"https://schemas.example.com/2026/40/experiment/events/lamp-wire-1.tn"
+!!import:"https://tson.io/2026/40/m/core.tn"
+!!import:"https://tson.io/2026/40/io/ltr8/http/rpc.tn"
+!!import:"https://tson.io/2026/40/io/ltr8/http/events.tn"
+!!import:"https://schemas.example.com/2026/40/experiment/events/lamp-types-1.tn"
+@doc:"""
+  The wire schema of the lamp described in lamp-1.tn: rpc.tn's `call` and `return` closed per exchange, events.tn's
+  `event` closed per event and its `item` per streamed exchange, so every message on the socket is a fully typed
+  document named by its tag -- `!dim_call { ... }`, `!overheated_event { ... }`, `!recent_item { ... }`.
+  Deterministic in the protocol (one `_call` and one `_return` per exchange, one `_event` per event, one `_item`
+  per streamed exchange), so a generator produces it; it is written by hand here to show the shape.
+
+  Each call and event PINS its address: `method` and `event` are fixed to the key the closed type was made
+  for, so a packet whose tag and address disagree is refused by the resolver, and the redundancy rpc.tn keeps
+  is checked rather than trusted.
+
+  Each direction is a choice of the packets it carries, so a peer reads a message as the one its side
+  receives, and a packet sent the wrong way round is refused as no variant.
+  """
+!schema {
+  reading_call      => call<void> & { method: = reading }
+  reading_return    => return_plain<reading>
+
+  dim_call          => call<level> & { method: = dim }
+  dim_return        => return_plain<void>
+
+  subscribe_call    => call<subscription> & { method: = subscribe }
+  subscribe_return  => return_plain<subscribed>
+
+  recent_call       => call<window> & { method: = recent }
+  recent_item       => events.item<heat>
+  recent_return     => return_plain<void>
+
+  overheated_event  => events.event<heat> & { event: = overheated }
+  cooled_event      => events.event<cooled> & { event: = cooled }
+
+  to_server => (reading_call | dim_call | subscribe_call | recent_call)
+  to_client => (reading_return | dim_return | subscribe_return | recent_item | recent_return
+                | overheated_event | cooled_event)
+}

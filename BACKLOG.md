@@ -67,8 +67,10 @@ The entries are in build order.
   `problem.tn`.
 - [ ] **After the join, in `tson-service`** — The join is built (`TsonServiceProtocol`, `design/invoke.md`, "The join").
   What remains of the protocol layer: the code taking a call document to an invocation and the outcome to a return, the
-  rpc wire form (`call` and `return` documents addressed by `TsonExchangeName`), a capability of the service and not a module
-  of its own, of which `experiments/rpc/` is the draft; a `!service.protocol` document written from a `DataProtocol`, so a
+  rpc wire form (`call` and `return` documents addressed by `TsonExchangeName`), a capability of the service and not a
+  module of its own, of which `experiments/rpc/` is the draft, and `experiments/events/` extends it with events and
+  streamed items, its `PacketServer` and `PacketClient` being a draft of dispatch from a call document; a
+  `!service.protocol` document written from a `DataProtocol`, so a
   `!http.projection` can be built over a Java interface that already exists, where the Java-to-data name mapping is this
   layer's to own, since bind maps a data name to a Java name and never the reverse, and `@service.safe`,
   `@service.idempotent` and `@service.destructive` have no Java counterpart and must come from somewhere the writer
@@ -102,7 +104,8 @@ The entries are in build order.
   `@service.idempotent` and `@service.destructive` the facts a client acts on (retry, reorder, confirm); the catalog's
   schemas and the description offered as resources at their identities; one POST route taking call documents for the whole
   protocol, the interface endpoint kind "`tson-http` becomes the HTTP projection" adds; and change subscriptions, where the
-  `!http.stream` endpoint kind `proposal/affordances.md` proposes lands. Go beyond it where TSON does: a tool's request
+  `!http.stream` endpoint kind `proposal/affordances.md` proposes lands (`experiments/events/`
+  measures what an event is on a wire). Go beyond it where TSON does: a tool's request
   and response are the description's own TSON types, self-describing on the wire and judged, with no JSON Schema rendering;
   a declared business error is an outcome a model can act on, typed and composing `problem.details`, rather than text; a
   reference is a judged name; and a security scheme is declared in the description, not negotiated. Constraints: builds on
