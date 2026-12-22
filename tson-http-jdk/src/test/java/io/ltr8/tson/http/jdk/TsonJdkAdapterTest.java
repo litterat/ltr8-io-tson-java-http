@@ -323,6 +323,43 @@ class TsonJdkAdapterTest {
         assertEquals(TsonHttpException.TYPES + "conflicting-schema", problemFrom(narrower).type().orElseThrow());
     }
 
+    /**
+     * <b>A {@code TSON-Schema} sent on two field lines is one List</b> (RFC 9651 §4.2): lines that together name a
+     * body's two imports are read under both, and two lines naming a schema the body does not import are a 400
+     * {@code conflicting-schema}, though the first line alone would have agreed.
+     */
+    @Test
+    void aSchemaHeaderOnTwoFieldLinesIsOneList() throws Exception {
+        route("/orders", exchange -> {
+            TsonSchemaHeader.Governing governing = TsonSchemaHeader.resolve(
+                    exchange.codec().begin(exchange.exchange().getRequestBody()),
+                    exchange.header(TsonSchemaHeader.NAME));
+            exchange.respond(201, exchange.codec().readObjectAs(governing.body(), exchange.header("Content-Type"),
+                    governing.schemas(), "order", Order.class));
+        });
+        String both = """
+                !!import:"%s"
+                !!import:"%s"
+                !order { sku: "ABC-1"  quantity: 3 }""".formatted(SCHEMA_ID, MONEY_ID);
+        String one = """
+                !!import:"%s"
+                !order { sku: "ABC-1"  quantity: 3 }""".formatted(SCHEMA_ID);
+
+        HttpResponse<String> agreed = post("/orders", both, "Content-Type", "application/tson",
+                TsonSchemaHeader.NAME, TsonSchemaHeader.format(SCHEMA_ID),
+                TsonSchemaHeader.NAME, TsonSchemaHeader.format(MONEY_ID));
+        assertEquals(201, agreed.statusCode(), agreed.body());
+        assertTrue(agreed.body().contains("ABC-1"), agreed.body());
+
+        HttpResponse<String> wider = post("/orders", one, "Content-Type", "application/tson",
+                TsonSchemaHeader.NAME, TsonSchemaHeader.format(SCHEMA_ID),
+                TsonSchemaHeader.NAME, TsonSchemaHeader.format(MONEY_ID));
+        assertEquals(400, wider.statusCode(), wider.body());
+        TsonProblem problem = problemFrom(wider);
+        assertEquals(TsonHttpException.TYPES + "conflicting-schema", problem.type().orElseThrow());
+        assertTrue(problem.detail().orElseThrow().contains(MONEY_ID), problem.detail().orElseThrow());
+    }
+
     @Test
     void aHandlerThatAnswersNothingIsAServerError() throws Exception {
         route("/silent", exchange -> { });
@@ -442,6 +479,20 @@ class TsonJdkAdapterTest {
         assertEquals(406, refused.statusCode());
         assertEquals("application/json", mediaType(refused));
         assertEquals(406, Json.parse(refused.body()).get("status").asInt());
+    }
+
+    /**
+     * <b>An {@code Accept} sent on two field lines is one list</b> (RFC 9110 §5.3): the second line's TSON is
+     * negotiated, though the first line alone would have been a 406.
+     */
+    @Test
+    void anAcceptOnTwoFieldLinesIsOneList() throws Exception {
+        jsonRoute("/bytes", exchange -> exchange.respondBytes(200, exchange.codec().write(new Order("ABC-1", 3))));
+
+        HttpResponse<String> joined = post("/bytes", "{ a: 1 }", "Content-Type", "application/tson",
+                "Accept", "application/json", "Accept", "application/tson;q=0.1");
+        assertEquals(200, joined.statusCode(), joined.body());
+        assertEquals("application/tson", mediaType(joined));
     }
 
     /** A response's media type without parameters -- a framework may add a {@code charset} of its own. */

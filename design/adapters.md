@@ -8,6 +8,9 @@ are near-copies. Current form only. The codec side is `design/codec.md`; the dem
 - Negotiate `Accept` before the handler runs and hold the `Representation`; map every failure through
   `TsonHttpException.from` and nothing else; never overwrite a committed response; write what `problem()` returns
   without judgement of your own.
+- Read a list field's every field line and pass them to `TsonHttpCodec.fieldValue`, never the first line alone: a
+  sender's later `TSON-Schema` lines would go unchecked. The near-copy suites cover it
+  (`aSchemaHeaderOnTwoFieldLinesIsOneList`, `anAcceptOnTwoFieldLinesIsOneList`).
 - A handler that returns without answering is a 500, never a silent 200.
 - Every adapter shares one `TsonHttpCodec` across request threads, and the concurrency suites are the only tests that
   would notice a codec wrong under concurrency. Keep them green and add to them, not around them.

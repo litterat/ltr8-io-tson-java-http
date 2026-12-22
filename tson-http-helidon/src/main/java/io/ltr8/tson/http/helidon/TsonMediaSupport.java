@@ -12,6 +12,7 @@ import io.ltr8.tson.http.TsonHttpException;
 
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.util.List;
 
 /**
  * Registers TSON with Helidon's own entity machinery, so an ordinary Helidon handler reads and writes it with
@@ -85,7 +86,8 @@ public final class TsonMediaSupport implements MediaSupport {
     @Override
     public <T> WriterResponse<T> writer(GenericType<T> type, Headers requestHeaders,
                                         WritableHeaders<?> responseHeaders) {
-        String accept = requestHeaders.first(HeaderNames.ACCEPT).orElse(null);
+        String accept = TsonHttpCodec.fieldValue(HeaderNames.ACCEPT.defaultCase(),
+                requestHeaders.all(HeaderNames.ACCEPT, List::of));
         TsonHttpCodec.Representation representation;
         try {
             representation = codec.negotiate(accept);

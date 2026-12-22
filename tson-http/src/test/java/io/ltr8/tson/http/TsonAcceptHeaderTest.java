@@ -88,9 +88,34 @@ class TsonAcceptHeaderTest {
         assertFalse(TsonAcceptHeader.parse("garbage, application/json").acceptsTson());
     }
 
+    /** RFC 9110 §12.4.2's {@code qvalue}: {@code 0} or {@code 1}, each with up to three decimals, {@code 1}'s zero. */
     @Test
-    void anOutOfRangeQualityIsClampedRatherThanRejected() {
-        assertEquals(1.0, TsonAcceptHeader.parse("application/tson;q=5").quality(TsonMediaType.APPLICATION_TSON));
-        assertEquals(0.0, TsonAcceptHeader.parse("application/tson;q=-1").quality(TsonMediaType.APPLICATION_TSON));
+    void readsEveryQvalueSpelling() {
+        for (String[] spelling : new String[][] {{"1", "1.0"}, {"0", "0.0"}, {"0.5", "0.5"}, {"1.000", "1.0"},
+                {"0.125", "0.125"}, {"1.", "1.0"}, {"0.", "0.0"}}) {
+            TsonAcceptHeader header = TsonAcceptHeader.parse("application/json, application/tson;q=" + spelling[0]);
+            assertEquals(Double.parseDouble(spelling[1]), header.quality(TsonMediaType.APPLICATION_TSON),
+                    spelling[0]);
+        }
+    }
+
+    /**
+     * <b>A {@code q} that is no {@code qvalue} makes its entry malformed, and a malformed entry is dropped</b>, as one
+     * that is no media range is: the client's other preferences stand, and a header left with none is "anything".
+     */
+    @Test
+    void anEntryWhoseQualityIsNoQvalueIsDropped() {
+        for (String bad : new String[] {"NaN", ".5", "1e0", "+0.5", "0.12345", "5", "-1", "1.5", "1.001", "0x1",
+                "Infinity", ""}) {
+            assertFalse(TsonAcceptHeader.parse("application/json, application/tson;q=" + bad).acceptsTson(), bad);
+            assertEquals(TsonAcceptHeader.ANY, TsonAcceptHeader.parse("application/tson;q=" + bad), bad);
+        }
+    }
+
+    /** A repeated {@code q} keeps the last, as a repeated media-type parameter does. */
+    @Test
+    void aRepeatedQualityKeepsTheLast() {
+        assertEquals(0.7, TsonAcceptHeader.parse("application/tson;q=0;q=0.7").quality(TsonMediaType.APPLICATION_TSON));
+        assertFalse(TsonAcceptHeader.parse("application/tson;q=0.7;q=0").acceptsTson());
     }
 }

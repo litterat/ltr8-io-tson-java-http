@@ -50,18 +50,29 @@ that alone (`ExternProbeTest`). `Governing.schemas()` is the governing set, one 
 | absent | one or several | the imports |
 | absent | none | nothing (schemaless) |
 
-A header member with a parameter, an empty member, or a present field holding no member is 400
-`malformed-schema-header`; a member that is no schema identity is 400 `unusable-schema-reference`. Which member of the
+A header member with a parameter, an empty member, a control character outside a string, whitespace between a
+member's String and its `;`, or a present field holding no member is 400 `malformed-schema-header`; a member that is
+no schema identity is 400 `unusable-schema-reference`. Which member of the
 governing set is a contract's version is not `resolve`'s question: `TsonSchemaVersions.route` answers it
 (`design/schema-versions.md`). A JSON body is not peeked, so its set is the header's alone. The adapters write the
 field on a response through `TsonSchemaHeader.format`, a List of one.
+
+A list-typed request field sent on several field lines is their join with `", "`, in order (RFC 9651 §4.2; RFC 9110
+§5.3). That policy is one public method, `TsonHttpCodec.fieldValue(String name, List<String> lines)`, for `Accept`,
+`TSON-Schema` and `TSON-Accept-Schema`; any other field is its first line. The agreement check depends on it: it
+compares the set the client stated, whole, and a first line alone would let a later `TSON-Schema` line go unchecked.
+An empty line among others joins to an empty member, which is a 400. Each adapter hands `fieldValue` every line
+(`design/adapters.md`). Only SP and HTAB are whitespace around a member of either RFC 9651 header, and none is allowed
+between a member's String and its `;`.
 
 ## What `tson-http` holds
 
 `TsonHttpCodec` is the type an adapter drives; everything else supports it.
 
 - `TsonMediaType` / `TsonAcceptHeader` — value types, no HTTP-status policy. Malformed input throws
-  `IllegalArgumentException` and the codec decides what that is worth.
+  `IllegalArgumentException` and the codec decides what that is worth. `TsonAcceptHeader.parse` never throws: an
+  entry that is no media range, or whose `q` is no `qvalue` (RFC 9110 §12.4.2), is dropped, and a header left with
+  no entry is "anything".
 - `TsonHttpCodec` — reads bodies (tree or bound, self-describing or against a stated schema and type),
   writes bodies, and gates on `Content-Type` and `Accept`.
 - `TsonHttpException` — status plus diagnostics. **`from(RuntimeException)` is the entire status policy**;

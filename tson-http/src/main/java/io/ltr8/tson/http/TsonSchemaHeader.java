@@ -74,22 +74,24 @@ public final class TsonSchemaHeader {
     /**
      * Parses a field value as an RFC 9651 List of Strings.
      *
-     * <p>An absent or blank field is an empty List, which RFC 9651 serialises by leaving the field out; a field
-     * that is present and holds no member (a lone comma) is malformed.
+     * <p>An absent field, or one holding only SP and HTAB, is an empty List, which RFC 9651 serialises by leaving
+     * the field out; a field that is present and holds no member (a lone comma) is malformed. A field sent on
+     * several lines is parsed as their join ({@link TsonHttpCodec#fieldValue}).
      *
-     * @param fieldValue the raw header value, or {@code null} if the message carried none
+     * @param fieldValue the field value, or {@code null} if the message carried none
      * @return the schema references it names, in the order written, or empty if the message carried no such header
      * @throws TsonHttpException 400 if the value is present but is not a List of Strings without parameters
      */
     public static List<String> parse(String fieldValue) {
-        if (fieldValue == null || fieldValue.isBlank()) {
+        if (fieldValue == null || ows(fieldValue).isEmpty()) {
             return List.of();
         }
         Function<String, TsonHttpException> malformed = why -> malformed(fieldValue, why);
         List<String> references = new ArrayList<>();
         for (String member : members(fieldValue, malformed)) {
             int end = endOfString(member, malformed);
-            String after = member.substring(end + 1).trim();
+            // Nothing stands between a String and its parameters (§4.2.3.2), so a space there ends the Item.
+            String after = member.substring(end + 1);
             if (after.startsWith(";")) {
                 throw malformed(fieldValue, "a " + NAME + " member carries no parameters");
             }
@@ -230,9 +232,11 @@ public final class TsonSchemaHeader {
 
     /**
      * Splits a List field value into its members, on commas outside quoted strings -- a schema URI holds no
-     * comma, but an escape may sit beside one. Each member is trimmed.
+     * comma, but an escape may sit beside one. Each member is stripped of the SP and HTAB around it, which is all
+     * the whitespace RFC 9651 §4.2 discards there.
      *
-     * @throws TsonHttpException from {@code malformed} for a present field holding no member, or an empty one
+     * @throws TsonHttpException from {@code malformed} for a present field holding no member, an empty one, or a
+     *                           control character other than HTAB outside a string
      */
     static List<String> members(String fieldValue, Function<String, TsonHttpException> malformed) {
         List<String> members = new ArrayList<>();
@@ -245,11 +249,14 @@ public final class TsonSchemaHeader {
             } else if (c == '"') {
                 inQuotes = !inQuotes;
             } else if (c == ',' && !inQuotes) {
-                members.add(fieldValue.substring(start, i).trim());
+                members.add(ows(fieldValue.substring(start, i)));
                 start = i + 1;
+            } else if (!inQuotes && c != '\t' && (c < 0x20 || c == 0x7F)) {
+                throw malformed.apply("a control character stands outside a string; only SP and HTAB surround a "
+                        + "member");
             }
         }
-        members.add(fieldValue.substring(start).trim());
+        members.add(ows(fieldValue.substring(start)));
         if (members.stream().anyMatch(String::isEmpty)) {
             throw malformed.apply(members.stream().allMatch(String::isEmpty)
                     ? "a present field names at least one schema" : "a List has no empty member");
@@ -284,7 +291,7 @@ public final class TsonSchemaHeader {
      * @throws TsonHttpException from {@code malformed} if it is not an sf-string, or holds the empty string
      */
     static String string(String quoted, Function<String, TsonHttpException> malformed) {
-        String trimmed = quoted.trim();
+        String trimmed = ows(quoted);
         if (trimmed.length() < 2 || trimmed.charAt(0) != '"' || trimmed.charAt(trimmed.length() - 1) != '"') {
             throw malformed.apply("an RFC 9651 sf-string is quoted; an unquoted URI parses only until someone "
                     + "pins a schema");
@@ -314,6 +321,19 @@ public final class TsonSchemaHeader {
             throw malformed.apply("an empty schema reference names no schema");
         }
         return value.toString();
+    }
+
+    /** {@code text} without the SP and HTAB at either end: RFC 9651's OWS, and nothing else. */
+    static String ows(String text) {
+        int start = 0;
+        int end = text.length();
+        while (start < end && (text.charAt(start) == ' ' || text.charAt(start) == '\t')) {
+            start++;
+        }
+        while (end > start && (text.charAt(end - 1) == ' ' || text.charAt(end - 1) == '\t')) {
+            end--;
+        }
+        return text.substring(start, end);
     }
 
     private static TsonHttpException malformed(String fieldValue, String why) {

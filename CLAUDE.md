@@ -191,6 +191,8 @@ One line each; the note carries the why. Read the note before touching the code 
 - `TSON-Schema` is a List, and agrees with a body's imports as a set of canonical identities compared whole; "one
   member matches" is not agreement, since it lets a sender widen the namespace. (`codec.md`)
 - `describing()` needs a root type name for an object; the tree form takes the URI alone. (`codec.md`)
+- An adapter reads a list field's every line through `TsonHttpCodec.fieldValue`; the first line alone lets a sender's
+  later `TSON-Schema` lines go unchecked. (`adapters.md`)
 - Never overwrite a committed response; a handler that returns without answering is a 500. (`adapters.md`)
 - A bound class is public, bound through `TsonBindings.of`, strict with no lenient mode, and `prepareToRead` at startup
   is what makes a mismatch a startup failure rather than a 500. (`binding.md`)

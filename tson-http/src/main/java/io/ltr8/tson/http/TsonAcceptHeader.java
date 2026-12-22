@@ -2,7 +2,9 @@ package io.ltr8.tson.http;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.regex.Pattern;
 
 /**
  * A parsed {@code Accept} header -- the media ranges a client will take, each with its quality value -- and the
@@ -11,7 +13,9 @@ import java.util.List;
  * <p><b>An absent, empty or unparseable {@code Accept} is "anything".</b> RFC 9110 §12.5.1 says a request with no
  * {@code Accept} indicates the client accepts any media type, and a header this fails to parse is a malformed
  * statement of preference rather than a statement of refusal -- treating it as a refusal would turn a client's
- * typo into a 406 it cannot diagnose. {@link #parse} therefore never throws.
+ * typo into a 406 it cannot diagnose. {@link #parse} therefore never throws. An entry whose {@code q} is not an RFC
+ * 9110 §12.4.2 {@code qvalue} -- {@code 0} with up to three decimals, or {@code 1} with up to three zeros -- is
+ * malformed like any other, and dropped.
  *
  * <p><b>Specificity beats order, and {@code q=0} is a refusal.</b> Quality for a candidate is taken from the most
  * specific matching range, not the first or the highest: {@code application/*;q=0.9, application/tson;q=0.1} scores
@@ -45,10 +49,14 @@ public record TsonAcceptHeader(List<Range> ranges) {
         ranges = List.copyOf(ranges);
     }
 
+    /** RFC 9110 §12.4.2's {@code qvalue}. */
+    private static final Pattern QVALUE = Pattern.compile("0(?:\\.[0-9]{0,3})?|1(?:\\.0{0,3})?");
+
     /**
      * Parses a comma-separated {@code Accept} header. Never throws: a null, blank or malformed header, and any
-     * individual entry that is not a media range, is read as {@link #ANY} or dropped respectively -- see the class
-     * note on why a malformed preference is not a refusal.
+     * individual entry that is not a media range or whose {@code q} is not a {@code qvalue}, is read as {@link #ANY}
+     * or dropped respectively -- see the class note on why a malformed preference is not a refusal. A field sent on
+     * several lines is parsed as their join ({@link TsonHttpCodec#fieldValue}).
      */
     public static TsonAcceptHeader parse(String header) {
         if (header == null || header.isBlank()) {
@@ -94,20 +102,19 @@ public record TsonAcceptHeader(List<Range> ranges) {
         return accepts(TsonMediaType.APPLICATION_TSON);
     }
 
+    /** {@code value} read as a {@code qvalue}; anything else makes its entry malformed. */
     private static double quality(String value) {
-        try {
-            // Clamped rather than rejected: q is a preference, and an out-of-range one is still a preference.
-            return Math.clamp(Double.parseDouble(value), 0.0, 1.0);
-        } catch (NumberFormatException notANumber) {
-            return 1.0;
+        if (!QVALUE.matcher(value).matches()) {
+            throw new IllegalArgumentException("'" + value + "' is not a qvalue");
         }
+        return Double.parseDouble(value);
     }
 
     private static TsonMediaType withoutQuality(TsonMediaType mediaType) {
         if (!mediaType.parameters().containsKey("q")) {
             return mediaType;
         }
-        var remaining = new java.util.LinkedHashMap<>(mediaType.parameters());
+        var remaining = new LinkedHashMap<>(mediaType.parameters());
         remaining.remove("q");
         return new TsonMediaType(mediaType.type(), mediaType.subtype(), remaining);
     }

@@ -53,9 +53,12 @@ public final class TsonContext {
         return request.path().path();
     }
 
-    /** One request header, or {@code null} if the request carried none by that name. */
+    /**
+     * One request header, or {@code null} if the request carried none by that name. A list-typed field sent on
+     * several lines is their join, and any other field its first line ({@link TsonHttpCodec#fieldValue}).
+     */
     public String header(String name) {
-        return request.headers().first(HeaderNames.create(name)).orElse(null);
+        return TsonHttpCodec.fieldValue(name, request.headers().all(HeaderNames.create(name), List::of));
     }
 
     /** How this request's response is written -- what the boundary negotiated from its {@code Accept}. */

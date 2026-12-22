@@ -33,6 +33,13 @@ Prose inside a live entry follows the same rule: say what is left to do and what
 
 ## Integration surface
 
+- [ ] **Adopt `ltr8-http` 1.1 and 1.2 for header grammar** — The hand parsers give way to the library when it ships
+  them. 1.1 (field grammar and reading `Accept`; https://github.com/ltr8-io/ltr8-http/issues/52 and
+  https://github.com/ltr8-io/ltr8-http/issues/53) replaces the `tchar` check in `TsonMediaType`, the `TOKEN` pattern in
+  `TsonServiceDescription`, the control-character check in `HeaderTemplate` and most of `TsonAcceptHeader`. 1.2
+  (RFC 9651; https://github.com/ltr8-io/ltr8-http/issues/54) replaces `TsonSchemaHeader.members`, `endOfString`,
+  `string` and `ows`, and `TsonAcceptSchemaHeader`'s parameter parsing. The header suites stay as the contract.
+
 - [ ] **A startup facade in `tson-http`** — Each demo's `start` repeats the same page of ceremony, in an order that matters:
   the schema map, `TsonBindings.of` over the application's types and `TsonHttpSchema.tson`, resolving the application schema
   and then the description, `TsonHttpSchema.describedBy`, `prepareToWrite` over `boundClasses`, `TsonServiceCoverage.of`. One

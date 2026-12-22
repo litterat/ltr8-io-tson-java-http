@@ -11,6 +11,7 @@ import io.ltr8.tson.tree.TsonValue;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 
 /**
@@ -49,9 +50,12 @@ public final class TsonContext {
         return context.path();
     }
 
-    /** One request header, or {@code null} if the request carried none by that name. */
+    /**
+     * One request header, or {@code null} if the request carried none by that name. A list-typed field sent on
+     * several lines is their join, and any other field its first line ({@link TsonHttpCodec#fieldValue}).
+     */
     public String header(String name) {
-        return context.header(name);
+        return TsonHttpCodec.fieldValue(name, Collections.list(context.req().getHeaders(name)));
     }
 
     /** The underlying Javalin context, for anything this class does not cover. */

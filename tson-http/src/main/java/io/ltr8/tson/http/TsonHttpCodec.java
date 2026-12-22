@@ -499,6 +499,33 @@ public final class TsonHttpCodec {
         return new Representation(best, problem, tson > 0.0);
     }
 
+    /**
+     * The value of a request field as this module reads it, from every field line the request carried by that name,
+     * in order. An adapter answers a handler's header question through this, so which fields are lists is decided
+     * here once.
+     *
+     * <p><b>A list-typed field is its lines joined with {@code ", "}.</b> {@code Accept} (RFC 9110 §12.5.1),
+     * {@link TsonSchemaHeader#NAME} and {@link TsonAcceptSchemaHeader#NAME} (RFC 9651 Lists) are each one value
+     * however many lines carry it: RFC 9651 §4.2 requires a parser to combine the lines before parsing, and RFC 9110
+     * §5.3 permits it for any list-based field. A {@code TSON-Schema} read from its first line alone would compare a
+     * body's imports against fewer members than the client stated.
+     *
+     * <p><b>Any other field is its first line.</b> A singleton such as {@code Content-Type} sent on two lines is not
+     * joined into one value it never was; the later lines are not read.
+     *
+     * @param name  the field name, matched case-insensitively
+     * @param lines the request's field lines by that name, in the order received; {@code null} or empty if none
+     * @return the field value, or {@code null} if the request carried no line by that name
+     */
+    public static String fieldValue(String name, List<String> lines) {
+        if (lines == null || lines.isEmpty()) {
+            return null;
+        }
+        boolean list = name.equalsIgnoreCase("Accept") || name.equalsIgnoreCase(TsonSchemaHeader.NAME)
+                || name.equalsIgnoreCase(TsonAcceptSchemaHeader.NAME);
+        return list ? String.join(", ", lines) : lines.getFirst();
+    }
+
     /** Whether this codec admits and produces JSON -- whether it was built {@link #acceptingJson}. */
     public boolean admitsJson() {
         return json != null;

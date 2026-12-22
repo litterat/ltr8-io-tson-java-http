@@ -56,9 +56,12 @@ public final class TsonExchange {
         return exchange.getRequestURI();
     }
 
-    /** One request header, or {@code null} if the request carried none by that name. */
+    /**
+     * One request header, or {@code null} if the request carried none by that name. A list-typed field sent on
+     * several lines is their join, and any other field its first line ({@link TsonHttpCodec#fieldValue}).
+     */
     public String header(String name) {
-        return exchange.getRequestHeaders().getFirst(name);
+        return TsonHttpCodec.fieldValue(name, exchange.getRequestHeaders().get(name));
     }
 
     /** The underlying exchange, for anything this class does not cover. */

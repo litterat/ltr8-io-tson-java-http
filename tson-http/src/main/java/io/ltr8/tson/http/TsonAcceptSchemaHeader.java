@@ -4,9 +4,12 @@ import io.ltr8.tson.base.CanonicalIdentity;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.function.Function;
+import java.util.regex.Pattern;
 
 /**
  * The {@code TSON-Accept-Schema} request field: which schema versions a client will accept <b>back</b>.
@@ -33,6 +36,13 @@ import java.util.function.Function;
  * TSON-Accept-Schema: "https://schemas.example.com/2026/40/app/order-2.tn",
  *                     "https://schemas.example.com/2026/40/app/order-1.tn";q=0.5
  * }</pre>
+ *
+ * <p><b>{@code q} is an RFC 9651 bare item</b>: an sf-integer or sf-decimal (§3.3.1, §3.3.2) between 0 and 1
+ * inclusive, so {@code 0}, {@code 1}, {@code 0.5} and {@code 1.000}, never {@code .5}, {@code 1e0}, {@code +0.5},
+ * {@code NaN} or {@code 0.12345}. A member's parameters are read as §4.2.3.2 reads them: each key is an RFC 9651
+ * key (§3.1.2), each value a bare item, quoted strings included, and a later parameter overwrites an earlier one
+ * of the same key. A parameter other than {@code q} carries nothing here. A field this cannot read is malformed,
+ * never a preference read some other way.
  *
  * <p><b>Absence means the server chooses</b>, as {@code Accept}'s absence means "anything". That keeps every
  * existing client working and makes this additive: a client that says nothing gets whatever the server
@@ -63,14 +73,33 @@ public final class TsonAcceptSchemaHeader {
     private TsonAcceptSchemaHeader() {
     }
 
+    /** An RFC 9651 key (§3.1.2). */
+    private static final Pattern KEY = Pattern.compile("[a-z*][a-z0-9_.*-]*");
+
+    /** An sf-integer (§3.3.1) or sf-decimal (§3.3.2): what a quality value is spelt as. */
+    private static final Pattern NUMBER = Pattern.compile("-?(?:[0-9]{1,15}|[0-9]{1,12}\\.[0-9]{1,3})");
+
     /**
-     * Parses the field, in the order written.
+     * Any other RFC 9651 bare item (§3.3): a String, Token, Byte Sequence, Boolean, Date or Display String -- what a
+     * parameter this field does not use may hold.
+     */
+    private static final Pattern OTHER_BARE_ITEM = Pattern.compile(String.join("|",
+            "\"(?:[\\x20\\x21\\x23-\\x5B\\x5D-\\x7E]|\\\\[\"\\\\])*\"",
+            "[A-Za-z*][!#$%&'*+.^_`|~0-9A-Za-z:/-]*",
+            ":[A-Za-z0-9+/=]*:",
+            "\\?[01]",
+            "@-?[0-9]{1,15}",
+            "%\"(?:[\\x20\\x21\\x23\\x24\\x26-\\x7E]|%[0-9a-f]{2})*\""));
+
+    /**
+     * Parses the field, in the order written. A field sent on several lines is parsed as their join
+     * ({@link TsonHttpCodec#fieldValue}).
      *
      * @return the versions it names, empty if the message carried no such header — which means "any"
      * @throws TsonHttpException 400 if the value is present but malformed
      */
     public static List<Acceptable> parse(String fieldValue) {
-        if (fieldValue == null || fieldValue.isBlank()) {
+        if (fieldValue == null || TsonSchemaHeader.ows(fieldValue).isEmpty()) {
             return List.of();
         }
         Function<String, TsonHttpException> malformed = why -> malformed(fieldValue, why);
@@ -78,14 +107,9 @@ public final class TsonAcceptSchemaHeader {
         for (String member : TsonSchemaHeader.members(fieldValue, malformed)) {
             int end = TsonSchemaHeader.endOfString(member, malformed);
             String reference = TsonSchemaHeader.string(member.substring(0, end + 1), malformed);
-            String rest = member.substring(end + 1).trim();
-            double quality = 1.0;
-            if (rest.startsWith(";")) {
-                quality = quality(rest.substring(1), fieldValue);
-            } else if (!rest.isEmpty()) {
-                throw malformed(fieldValue, "members are separated by commas");
-            }
-            parsed.add(new Acceptable(reference, quality));
+            // Nothing stands between a String and its parameters (§4.2.3.2), so a space there ends the Item.
+            String rest = member.substring(end + 1);
+            parsed.add(new Acceptable(reference, quality(parameters(rest, malformed), malformed)));
         }
         return List.copyOf(parsed);
     }
@@ -138,22 +162,68 @@ public final class TsonAcceptSchemaHeader {
         }
     }
 
-    private static double quality(String parameters, String fieldValue) {
-        for (String parameter : parameters.split(";")) {
-            String[] halves = parameter.split("=", 2);
-            if (halves.length == 2 && halves[0].trim().equals("q")) {
-                try {
-                    double quality = Double.parseDouble(halves[1].trim());
-                    if (quality < 0 || quality > 1) {
-                        throw malformed(fieldValue, "a quality value is between 0 and 1");
+    /**
+     * A member's parameters, each key to its bare item as written, a later key overwriting an earlier one
+     * (§4.2.3.2). A key with no {@code =} is the Boolean {@code ?1}.
+     *
+     * @param rest what follows the member's String, empty or opening with {@code ;}
+     * @throws TsonHttpException from {@code malformed} for anything that is not a run of parameters
+     */
+    private static Map<String, String> parameters(String rest, Function<String, TsonHttpException> malformed) {
+        Map<String, String> parameters = new HashMap<>();
+        int i = 0;
+        while (i < rest.length()) {
+            if (rest.charAt(i) != ';') {
+                throw malformed.apply("members are separated by commas");
+            }
+            i++;
+            while (i < rest.length() && rest.charAt(i) == ' ') {
+                i++;
+            }
+            int keyStart = i;
+            while (i < rest.length() && rest.charAt(i) != '=' && rest.charAt(i) != ';') {
+                i++;
+            }
+            String key = rest.substring(keyStart, i);
+            if (!KEY.matcher(key).matches()) {
+                throw malformed.apply("'" + key + "' is not an RFC 9651 parameter key");
+            }
+            String value = "?1";
+            if (i < rest.length() && rest.charAt(i) == '=') {
+                int valueStart = ++i;
+                int quote = rest.startsWith("%\"", i) ? i + 1 : i;
+                if (quote < rest.length() && rest.charAt(quote) == '"') {
+                    // A quoted value may hold ';', so it ends at its closing quote, not at the next separator.
+                    i = quote + TsonSchemaHeader.endOfString(rest.substring(quote), malformed) + 1;
+                } else {
+                    while (i < rest.length() && rest.charAt(i) != ';') {
+                        i++;
                     }
-                    return quality;
-                } catch (NumberFormatException notANumber) {
-                    throw malformed(fieldValue, "'" + halves[1].trim() + "' is not a quality value");
+                }
+                value = rest.substring(valueStart, i);
+                if (!NUMBER.matcher(value).matches() && !OTHER_BARE_ITEM.matcher(value).matches()) {
+                    throw malformed.apply("'" + value + "' is not an RFC 9651 bare item");
                 }
             }
+            parameters.put(key, value);
         }
-        return 1.0;
+        return parameters;
+    }
+
+    /** The member's {@code q}, 1 where it carries none. */
+    private static double quality(Map<String, String> parameters, Function<String, TsonHttpException> malformed) {
+        String q = parameters.get("q");
+        if (q == null) {
+            return 1.0;
+        }
+        if (!NUMBER.matcher(q).matches()) {
+            throw malformed.apply("'" + q + "' is not a quality value: an sf-integer or sf-decimal is expected");
+        }
+        double quality = Double.parseDouble(q) + 0.0;   // + 0.0 turns -0 into 0
+        if (quality < 0 || quality > 1) {
+            throw malformed.apply("a quality value is between 0 and 1, not " + q);
+        }
+        return quality;
     }
 
     private static TsonHttpException malformed(String fieldValue, String why) {
