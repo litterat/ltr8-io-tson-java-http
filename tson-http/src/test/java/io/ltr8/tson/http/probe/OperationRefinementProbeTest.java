@@ -1,5 +1,6 @@
 package io.ltr8.tson.http.probe;
 
+import io.ltr8.bind.DataBindContext;
 import io.ltr8.bind.DataNameBinder;
 import io.ltr8.tson.Tson;
 import io.ltr8.tson.base.Diagnostic;
@@ -7,7 +8,6 @@ import io.ltr8.tson.base.DiagnosticsReceiver;
 import io.ltr8.tson.base.MissingBindingException;
 import io.ltr8.tson.base.ProcessorConfig;
 import io.ltr8.tson.base.ReadException;
-import io.ltr8.tson.base.bind.AtomContext;
 import io.ltr8.tson.base.source.SchemaAccess;
 import io.ltr8.tson.base.source.SchemaSource;
 import io.ltr8.tson.http.OrdersExamples;
@@ -146,7 +146,7 @@ class OperationRefinementProbeTest {
         documents.put(ID, schema);
         return Tson.of(ProcessorConfig.defaults()
                 .withSchemaAccess(SchemaAccess.of(SchemaSource.ofMap(documents)))
-                .withDataBindContext(AtomContext.defaultContext().toBuilder()
+                .withDataBindContext(DataBindContext.builder()
                         .nameBinder(DataNameBinder.ofMap(bound)).build()));
     }
 
@@ -470,21 +470,35 @@ class OperationRefinementProbeTest {
         return paged;
     }
 
-    static Tson real(String paged, Map<String, Class<?>> bindings) {
+    /** A {@code Tson} over the layers' libraries, binding {@code application}, that resolves {@code paged}. */
+    static Tson real(String paged, Map<String, Class<?>> application) {
+        return TsonHttpSchema.tson(ProcessorConfig.defaults()
+                .withSchemaAccess(SchemaAccess.of(SchemaSource.ofMap(pagedLibrary(paged))))
+                .withDataBindContext(TsonBindings.of(application)));
+    }
+
+    /** A {@code Tson} reaching the layers through the schema source rather than their libraries, binding nothing. */
+    static Tson unbound(String paged) {
+        Map<String, String> library = pagedLibrary(paged);
+        library.putAll(TsonHttpSchema.publishedById());
+        return Tson.of(ProcessorConfig.defaults().withSchemaAccess(SchemaAccess.of(SchemaSource.ofMap(library))));
+    }
+
+    private static Map<String, String> pagedLibrary(String paged) {
         Map<String, String> library = OrdersExamples.library();
         library.put(PAGED_ID, paged);
-        ProcessorConfig config = ProcessorConfig.defaults().withSchemaAccess(SchemaAccess.of(SchemaSource.ofMap(library)));
-        return Tson.of(bindings == null ? config : config.withDataBindContext(TsonBindings.of(bindings)));
+        return library;
     }
 
     /**
      * <b>Through {@code http.tn} and {@code TsonHttpSchema} as they stand, a description's own operation loads once
-     * it is bound.</b> Bound as a server binds by default, {@link TsonHttpSchema#bindings()}: the description loads,
-     * its projection held as a tree since {@code paged_get} binds to nothing, and {@code describedBy} refuses the
-     * projection rather than reading a description with its routes missing. Unbound: admitted, a tree tagged {@code
-     * paged_get} with the pinned status. With {@code paged_get} bound to {@code http.Operation} through {@link
-     * TsonHttpSchema#bindingsWith}: the endpoint is an {@code http.Operation}, and {@code describedBy} reads its
-     * route with status 200 and the request and response it names. Written untagged, the endpoint is refused naming
+     * it is bound.</b> Over the layers' libraries and binding nothing of its own, as a server does by default: the
+     * description loads, its projection held as a tree since {@code paged_get} binds to nothing, and {@code
+     * describedBy} refuses the projection rather than reading a description with its routes missing. With the layers
+     * reached through the schema source and nothing bound: admitted, a tree tagged {@code paged_get} with the pinned
+     * status. With {@code paged_get} bound to {@code http.Operation} in the application's map: the endpoint is an
+     * {@code http.Operation}, and {@code describedBy} reads its route with status 200 and the request and response it
+     * names. Written untagged, the endpoint is refused naming
      * {@code paged_get} beside the layer's subtypes, the description declaring it first.
      */
     @Test
@@ -494,19 +508,18 @@ class OperationRefinementProbeTest {
         String at = "'orders_http': the body is no value of the type 'http.projection' -- at "
                 + "/resources/~1orders~1{id}~1items/endpoints/GET: ";
 
-        Tson layerOnly = real(paged, TsonHttpSchema.bindings());
+        Tson layerOnly = real(paged, Map.of());
         assertEquals(List.of(), layerOnly.validateSchema(paged));
         assertInstanceOf(TsonValue.class, assertInstanceOf(ValueEntry.class, layerOnly.schemaRegistry().get(PAGED_ID)
                 .orElseThrow().entries().get("orders_http")).value());
         assertEquals("'orders_http' applies http.projection, and its value did not bind to "
                 + io.ltr8.tson.http.schema.HttpProjection.class.getName() + " but is held as TsonRecord -- a type "
-                + "written in it binds to no class: bind http.tn's records and a description's own endpoint subtype "
-                + "through TsonHttpSchema.bindingsWith, or key TsonHttpSchema.bindings under http.tn's "
-                + "identity in TsonBindings.bySchema",
+                + "written in it binds to no class: build the Tson over TsonHttpSchema.LIBRARIES, so http.tn's "
+                + "records bind, and bind a description's own endpoint subtype in the application's bind context",
                 assertThrows(IllegalArgumentException.class, () -> TsonHttpSchema.describedBy(layerOnly, PAGED_ID))
                         .getMessage());
 
-        Tson unbound = real(paged, null);
+        Tson unbound = unbound(paged);
         assertEquals(List.of(), unbound.validateSchema(paged));
         TsonValue tree = assertInstanceOf(TsonValue.class, assertInstanceOf(ValueEntry.class,
                 unbound.schemaRegistry().get(PAGED_ID).orElseThrow().entries().get("orders_http")).value())
@@ -514,8 +527,7 @@ class OperationRefinementProbeTest {
         assertEquals(Optional.of("paged_get"), tree.typeRef());
         assertEquals(200, tree.get("status").asInt().orElseThrow());
 
-        Tson withPaged = real(paged, TsonHttpSchema.bindingsWith(
-                Map.of("paged_get", io.ltr8.tson.http.schema.Operation.class)));
+        Tson withPaged = real(paged, Map.of("paged_get", io.ltr8.tson.http.schema.Operation.class));
         assertEquals(List.of(), withPaged.validateSchema(paged));
         io.ltr8.tson.http.schema.HttpProjection http = assertInstanceOf(io.ltr8.tson.http.schema.HttpProjection.class,
                 assertInstanceOf(ValueEntry.class, withPaged.schemaRegistry().get(PAGED_ID).orElseThrow()
@@ -531,7 +543,7 @@ class OperationRefinementProbeTest {
         String untagged = paged.replace("GET => !paged_get {", "GET => {");
         assertEquals(at + "'http.endpoint' is abstract and has no direct instances, so a value here must name its "
                 + "type -- one of (http.binding | http.document | http.operation | paged_get)",
-                only(real(untagged, TsonHttpSchema.bindingsWith(Map.of("paged_get",
-                        io.ltr8.tson.http.schema.Operation.class))).validateSchema(untagged)).message());
+                only(real(untagged, Map.of("paged_get", io.ltr8.tson.http.schema.Operation.class))
+                        .validateSchema(untagged)).message());
     }
 }

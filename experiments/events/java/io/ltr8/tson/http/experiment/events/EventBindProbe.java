@@ -34,7 +34,6 @@ import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.Proxy;
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -104,11 +103,9 @@ class EventBindProbe {
             Level.class, "reading", Reading.class);
 
     static Tson tson(String description) {
-        Map<String, String> documents = new LinkedHashMap<>(TsonServiceSchema.publishedById());
-        documents.put(ID, description);
-        return Tson.of(ProcessorConfig.defaults()
-                .withSchemaAccess(SchemaAccess.of(SchemaSource.ofMap(documents)))
-                .withDataBindContext(TsonBindings.of(TsonServiceSchema.bindingsWith(APPLICATION))));
+        return TsonServiceSchema.tson(ProcessorConfig.defaults()
+                .withSchemaAccess(SchemaAccess.of(SchemaSource.ofMap(Map.of(ID, description))))
+                .withDataBindContext(TsonBindings.of(APPLICATION)));
     }
 
     /** A {@code Tson} with {@link #DESCRIPTION} resolved; its bind context reads every interface here. */

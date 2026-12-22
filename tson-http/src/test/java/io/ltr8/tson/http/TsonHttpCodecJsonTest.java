@@ -7,7 +7,6 @@ import io.ltr8.tson.Tson;
 import io.ltr8.tson.base.CanonicalIdentity;
 import io.ltr8.tson.base.Diagnostic;
 import io.ltr8.tson.base.ProcessorConfig;
-import io.ltr8.tson.base.bind.AtomContext;
 import io.ltr8.tson.base.policy.LimitsPolicy;
 import io.ltr8.tson.base.source.SchemaAccess;
 import io.ltr8.tson.json.Json;
@@ -198,8 +197,7 @@ class TsonHttpCodecJsonTest {
         };
         DataBindContext bySchema = DataBindContext.builder()
                 .nameBinder(DataNameBinder.byNamespace(Map.of(CanonicalIdentity.canonicalize(SCHEMA_ID),
-                        DataNameBinder.ofMap(Map.of("note", Note.class))), refuseAll))
-                .registerAtoms(AtomContext.hostTypes()).build();
+                        DataNameBinder.ofMap(Map.of("note", Note.class))), refuseAll)).build();
         Tson tson = Tson.of(ProcessorConfig.defaults().withSchemaAccess(SchemaAccess.of(uri -> SCHEMA))
                 .withDataBindContext(bySchema));
         tson.resolve(SCHEMA);

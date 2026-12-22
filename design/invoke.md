@@ -139,8 +139,9 @@ asks", holds the question.
 
 **What is built and what is not.** Dispatch from a call document, the rpc wire form, a `!service.protocol` document
 written from a `DataProtocol` and the proxy over a handler are not built; a lookup from a `DataExchange` back to its
-`TsonExchangeName` is not either. The join's atom check copies one rule from the compiler for the kernel's `boolean`, and
-its closure test for a union is its own; both are pinned upstream (`UpstreamGapsTest`).
+`TsonExchangeName` is not either. The join's atom check asks `AtomParsers.forEntry`, as a bind-mode read does, and
+its closure test for a union is its own, judged from the Java class; the flag that would answer it is pinned upstream
+(`UpstreamGapsTest.aUnionReadFromASealedHierarchyWithFinalLeavesIsReportedSealed`).
 
 `getProtocol` analyses an interface whole on its first call and caches the result per context, so every call for one
 interface returns the same `DataProtocol`, which is immutable; a refusal is a `DataBindException` at that call. The join

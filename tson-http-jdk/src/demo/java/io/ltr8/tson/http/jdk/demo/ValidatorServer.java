@@ -17,7 +17,6 @@ import io.ltr8.tson.http.TsonDeploymentSchema;
 import io.ltr8.tson.http.TsonHttpCodec;
 import io.ltr8.tson.http.TsonHttpException;
 import io.ltr8.tson.http.TsonHttpSchema;
-import io.ltr8.tson.http.TsonProblemSchema;
 import io.ltr8.tson.http.TsonSchemaCatalog;
 import io.ltr8.tson.http.TsonSchemaHeader;
 import io.ltr8.tson.http.TsonServiceCoverage;
@@ -28,6 +27,7 @@ import io.ltr8.tson.http.schema.HttpVerb;
 import io.ltr8.tson.http.schema.deployment.TsonDeployment;
 import io.ltr8.tson.http.schema.problem.TsonProblemDiagnostic;
 import io.ltr8.tson.service.TsonBindings;
+import io.ltr8.tson.service.TsonServiceSchema;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -67,6 +67,9 @@ public final class ValidatorServer {
     public static final String API_ID = "https://schemas.example.com/2026/40/app/validate-api-1.tn";
 
     public static final String API = schema("validate-api-1.tn");
+
+    /** The schemas this service resolves at startup, by identity: the envelope and the description. */
+    private static final Map<String, String> SCHEMAS = Map.of(VALIDATE_ID, VALIDATE, API_ID, API);
 
     /**
      * A cap on the request body, because this endpoint compiles what it is sent.
@@ -210,41 +213,57 @@ public final class ValidatorServer {
     }
 
     /**
+     * This service's own {@code Tson}, with the envelope and the description resolved: the HTTP layers and then
+     * deployment.tn load as libraries, each after what it imports, and the application's types bind by name. Built
+     * on the calling thread, which is {@link #start}'s.
+     */
+    static Tson tson() {
+        // deployment.tn's policy.tn types are data, so they are the application's to bind; problem.diagnostic, which
+        // a validation result holds, binds through problem.tn's library.
+        Map<String, Class<?>> bindings = new HashMap<>(TsonDeploymentSchema.policyBindings());
+        bindings.putAll(Map.of(
+                "validation_request", ValidationRequest.class,
+                "validation_result", ValidationResult.class,
+                "outcome", Outcome.class));
+        Tson tson = Tson.builder()
+                .libraries(TsonServiceSchema.STANDARD)
+                .libraries(TsonHttpSchema.LIBRARIES)
+                .libraries(TsonDeploymentSchema.LIBRARIES)
+                .config(ProcessorConfig.defaults()
+                        .withSchemaAccess(SchemaAccess.of(SchemaSource.ofMap(SCHEMAS)))
+                        .withDataBindContext(TsonBindings.of(bindings)))
+                .build();
+        tson.resolve(VALIDATE);
+        tson.resolve(API);
+        return tson;
+    }
+
+    /**
      * Starts the server on {@code port} — 0 for an ephemeral one — and returns it, so a test can drive the
      * real demo rather than a copy of it.
      *
-     * <p><b>Two {@link Tson} instances with different jobs, and the split is the design.</b> The one built
-     * here is this service's own: it governs the envelope, its schemas are known and resolved on this thread,
+     * <p><b>Two {@link Tson} instances with different jobs, and the split is the design.</b> The one {@link
+     * #tson} builds here is this service's own: it governs the envelope, its schemas are known and resolved on this thread,
      * and it is shared across request threads for reads — the ordinary shape. The per-request instances
      * {@link #verdict} builds hold the caller's schema and are never shared with anything.
      */
     public static HttpServer start(int port, TsonDeployment deployment) throws IOException {
-        Map<String, Class<?>> bindings = new HashMap<>(TsonDeploymentSchema.bindings());
-        bindings.putAll(Map.of(
-                "validation_request", ValidationRequest.class,
-                "validation_result", ValidationResult.class,
-                "outcome", Outcome.class,
-                "problem.diagnostic", TsonProblemDiagnostic.class));
+        Tson tson = tson();
         // deployment.tn is published; a descriptor governed by it never is. A client fetches the schema
         // to read the profile at /.well-known/tson-deployment, and there is nothing here to serve it the
         // descriptor itself with.
-        Map<String, String> schemas = new HashMap<>(Map.of(VALIDATE_ID, VALIDATE, API_ID, API,
-                TsonProblemSchema.ID, TsonProblemSchema.source(),
-                TsonDeploymentSchema.ID, TsonDeploymentSchema.source()));
-        schemas.putAll(TsonHttpSchema.publishedById());
-        Tson tson = Tson.of(ProcessorConfig.defaults()
-                .withSchemaAccess(SchemaAccess.of(SchemaSource.ofMap(schemas)))
-                .withDataBindContext(TsonBindings.of(TsonHttpSchema.bindingsWith(bindings))));
-        tson.resolve(VALIDATE);
-        tson.resolve(API);
+        Map<String, String> layers = new HashMap<>(TsonHttpSchema.publishedById());
+        layers.put(TsonDeploymentSchema.ID, TsonDeploymentSchema.source());
         TsonHttpCodec codec = new TsonHttpCodec(tson);
 
         // Forces the envelope's strict-binding check now: a field validate-1.tn declares with no component,
         // or a component no field fills, fails startup here rather than on the first request that reads one.
         codec.prepareToRead(VALIDATE_ID);
 
+        // Every type this server writes, warmed now: asked of the Tson's own binder, so a type a library binds, as
+        // deployment.tn's binds deployment.acceptance_profile, is warmed beside the application's.
         TsonServiceDescription described = TsonHttpSchema.describedBy(tson, API_ID);
-        codec.prepareToWrite(described.boundClasses(bindings).toArray(Class<?>[]::new));
+        codec.prepareToWrite(described.boundClasses().toArray(Class<?>[]::new));
 
         HttpServer server = HttpServer.create(new InetSocketAddress(port), 0);
         server.setExecutor(Executors.newVirtualThreadPerTaskExecutor());
@@ -280,7 +299,7 @@ public final class ValidatorServer {
         byte[] profile = codec.write(deployment.profile(deployment.applyTo(ProcessorConfig.defaults())
                 .processorPolicy()), TsonDeploymentSchema.ID, "deployment.acceptance_profile");
         HttpHandler schemaHandler = TsonHandler.asHttpHandler(codec,
-                TsonSchemaHandler.of(catalog(described, schemas)));
+                TsonSchemaHandler.of(catalog(described, SCHEMAS, layers)));
         server.createContext("/", exchange -> {
             String path = exchange.getRequestURI().getPath();
             if (page.path().equals(path) || "/index.html".equals(path)) {
@@ -333,12 +352,14 @@ public final class ValidatorServer {
 
     /**
      * What this server publishes, derived from its own description rather than listed — so a schema the
-     * description references and this server does not serve is impossible rather than merely tested for.
+     * description references and this server does not serve is impossible rather than merely tested for. The
+     * layers' documents load from their libraries rather than the schema source, so their text is {@code layers}.
      */
-    private static TsonSchemaCatalog catalog(TsonServiceDescription described, Map<String, String> schemas) {
+    private static TsonSchemaCatalog catalog(TsonServiceDescription described, Map<String, String> schemas,
+                                             Map<String, String> layers) {
         List<String> published = new ArrayList<>();
         for (String id : described.referencedSchemas()) {
-            String source = schemas.get(id);
+            String source = schemas.getOrDefault(id, layers.get(id));
             if (source == null) {
                 throw new IllegalStateException("the description references '" + id + "', which this server "
                         + "has no source for");

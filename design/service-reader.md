@@ -15,11 +15,12 @@ a server to it, and how business errors compose `problem.details`. The protocol 
 
 - Naming is the resolver's (references, `type_ref`, `ref<…>`), a projection's claims included; relating is
   `TsonServiceDescription`'s, in one reader.
-- A class in `io.ltr8.tson.service.schema` or `io.ltr8.tson.http.schema` binds only by being named in
-  `TsonServiceSchema.bindings()` or `TsonHttpSchema.bindings()`; an `http.projection` entry whose value did not
+- A class in `io.ltr8.tson.service.schema` or `io.ltr8.tson.http.schema` binds only by being in
+  `TsonServiceSchema.LIBRARY` or `TsonHttpSchema.LIBRARY`; an `http.projection` entry whose value did not
   bind is a startup failure, since the resolver holds one with an unbound subtype in it as a tree
-  (`TsonServiceDescriptionExternTest.aProjectionLeftUnboundByPerSchemaBindingsIsRefused`), and so is a bound
-  protocol that is held as a tree, which bindings keyed per schema leave when `service.tn`'s identity is not keyed.
+  (`TsonServiceDescriptionExternTest.aProjectionLeftUnboundWithoutTheLibrariesIsRefused`, for a `Tson` not built over the
+  layer's libraries), and so is a bound protocol that is held as a tree, which a `Tson` not built over
+  `TsonServiceSchema.LIBRARY` leaves, since libraries bind whatever `bySchema` keys.
 - The description is the source of truth for what a server publishes (`referencedSchemas()`), warms
   (`boundClasses(bindings)`, `boundClasses()`) and speaks (`TsonRoute.mediaTypes()`). `TsonServiceCoverage.requireComplete()`
   holds the server to it, and `notServedHere` with a reason is the only way out.
@@ -72,20 +73,20 @@ alias reaches (`TsonServiceDescriptionTest.aPayloadTypeThatIsAPlainAliasIsNamedA
 
 ## Wiring, and what a server derives
 
-**The wiring is two things**: `http.tn` and the `service.tn` it imports reachable from the `schemaSource`
-(`TsonHttpSchema.publishedById()` holds both), and `TsonHttpSchema.bindings()`, both layers' classes, in
-the config's one bind context beside the application's own, merged by `TsonHttpSchema.bindingsWith`. A context
-keyed per schema (`TsonBindings.bySchema`) keys both identities, `TsonServiceSchema.bindings()` under `service.tn`'s and
-`TsonHttpSchema.bindings()` under `http.tn`'s, where its `service.*` entries are inert, since a reader asks for a name
-within the schema declaring it; a description of protocols alone wires `TsonServiceSchema` the same way. The map is explicit:
-a class of either `schema` package binds only by being named there, and a name both maps bind is refused, since within one
-closure a name means one thing. Map keys bind as `String` whatever the key type, so `{http.verb => endpoint}` is `Map<String,
-Endpoint>`. A slot typed by an abstract record needs a Java type of that name, a sealed interface (`Endpoint`,
-`SecurityScheme`). A subtype nothing binds, written at that slot in a value entry, leaves the entry's whole value a tree
-rather than being refused (`UPSTREAM.md`, "A subtype nothing binds, at an abstract base's slot in a value entry, leaves the
-value a tree"), so `TsonServiceDescription` refuses an `http.projection` entry whose value is not an `HttpProjection`, naming
-`bindingsWith`, through which a description's own endpoint subtype binds; skipping it would serve the description with that
-projection's routes missing.
+**The wiring is one thing**: a `Tson` built by `TsonHttpSchema.tson(config)`, over `TsonHttpSchema.LIBRARIES`
+(`service.tn`, `problem.tn`, `http.tn`), or by `TsonServiceSchema.tson(config)`, over `TsonServiceSchema.LIBRARIES`, for
+protocols alone. Each library holds its
+document's text and the classes its entries bind to, and its binder is asked ahead of the config's bind context, so the
+application's `TsonBindings` names its own types only. A class of either `schema` package binds only by being in its library;
+an application binding a name a library fixes is overridden silently, and a second library binding it is refused at
+`Tson.Builder.build()`, since within one closure a name means one thing. What a server serves is
+`TsonHttpSchema.publishedById()`, built from the libraries' text, so what is served is what is loaded. Map keys bind as
+`String` whatever the key type, so `{http.verb => endpoint}` is `Map<String, Endpoint>`. A slot typed by an abstract record
+needs a Java type of that name, a sealed interface (`Endpoint`, `SecurityScheme`). A subtype nothing binds, written at that
+slot in a value entry, leaves the entry's whole value a tree rather than being refused (`UPSTREAM.md`, "A subtype nothing
+binds, at an abstract base's slot in a value entry, leaves the value a tree"), so `TsonServiceDescription` refuses an
+`http.projection` entry whose value is not an `HttpProjection`, naming the application's bind context, through which a
+description's own endpoint subtype binds; skipping it would serve the description with that projection's routes missing.
 
 **What a server publishes and warms comes from the description**, not a document beside it:
 

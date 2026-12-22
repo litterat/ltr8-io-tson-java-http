@@ -206,18 +206,16 @@ class TsonServiceDescriptionTest {
         return tson(api, Map.of());
     }
 
-    /** {@link #tson(String)} binding {@code application}'s classes beside the vocabulary's. */
+    /** {@link #tson(String)} binding {@code application}'s classes, the layers' bound through their libraries. */
     static Tson tson(String api, Map<String, Class<?>> application) {
         Map<String, String> lib = new LinkedHashMap<>();
-        lib.putAll(TsonHttpSchema.publishedById());
-        lib.put(TsonProblemSchema.ID, TsonProblemSchema.source());
         lib.put(ERR_ID, ERRORS);
         lib.put(RECEIPT_ID, RECEIPT);
         lib.put(PROTOCOL_ID, PROTOCOL);
         lib.put(API_ID, api);
-        return Tson.of(ProcessorConfig.defaults()
+        return TsonHttpSchema.tson(ProcessorConfig.defaults()
                 .withSchemaAccess(SchemaAccess.of(SchemaSource.ofMap(lib)))
-                .withDataBindContext(TsonBindings.of(TsonHttpSchema.bindingsWith(application))));
+                .withDataBindContext(TsonBindings.of(application)));
     }
 
     /** Resolves the http document and reads its description; the resolver's verdict is asserted clean first. */

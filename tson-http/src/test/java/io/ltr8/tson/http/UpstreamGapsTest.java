@@ -7,6 +7,7 @@ import io.ltr8.bind.DataClassUnion;
 import io.ltr8.bind.DataNameBinder;
 import io.ltr8.bind.UnboundNameException;
 import io.ltr8.tson.Tson;
+import io.ltr8.tson.atom.StandardLibraries;
 import io.ltr8.tson.base.BindMismatchException;
 import io.ltr8.tson.base.CanonicalIdentity;
 import io.ltr8.tson.base.Diagnostic;
@@ -14,7 +15,6 @@ import io.ltr8.tson.base.DiagnosticsReceiver;
 import io.ltr8.tson.base.ParseException;
 import io.ltr8.tson.base.ProcessorConfig;
 import io.ltr8.tson.base.SchemaFetchException;
-import io.ltr8.tson.base.bind.AtomContext;
 import io.ltr8.tson.base.policy.LimitsPolicy;
 import io.ltr8.tson.base.source.HttpSchemaSource;
 import io.ltr8.tson.base.source.SchemaAccess;
@@ -111,7 +111,7 @@ class UpstreamGapsTest {
         ProcessorConfig config = ProcessorConfig.defaults().withSchemaAccess(SchemaAccess.of(lib::get));
         if (packages.length > 0) {
             config = config.withDataBindContext(
-                    AtomContext.defaultContext().toBuilder()
+                    DataBindContext.builder()
                             .nameBinder(new DataNameBinder.DefaultDataNameBinder(Set.of(packages), Map.of())).build());
         }
         return Tson.of(config);
@@ -378,9 +378,7 @@ class UpstreamGapsTest {
                 !schema {
                 %s
                 }""".formatted(API_ID, TsonHttpSchema.ID, declarations);
-        Tson tson = Tson.of(ProcessorConfig.defaults()
-                .withSchemaAccess(SchemaAccess.of(SchemaSource.ofMap(TsonHttpSchema.publishedById())))
-                .withDataBindContext(TsonBindings.of(TsonHttpSchema.bindings())));
+        Tson tson = TsonHttpSchema.tson(ProcessorConfig.defaults());
         tson.resolve(doc);
         return tson;
     }
@@ -1229,11 +1227,9 @@ class UpstreamGapsTest {
                 !schema {
                     note => { title: text }
                 }""";
-        Map<String, String> library = new LinkedHashMap<>(TsonServiceSchema.publishedById());
-        library.put(id, schema);
-        Tson tson = Tson.of(ProcessorConfig.defaults()
-                .withSchemaAccess(SchemaAccess.of(SchemaSource.ofMap(library)))
-                .withDataBindContext(TsonBindings.of(TsonServiceSchema.bindingsWith(Map.of("note", Note.class)))));
+        Tson tson = TsonServiceSchema.tson(ProcessorConfig.defaults()
+                .withSchemaAccess(SchemaAccess.of(SchemaSource.ofMap(Map.of(id, schema))))
+                .withDataBindContext(TsonBindings.of(Map.of("note", Note.class))));
         tson.resolve(schema);
         TsonHttpCodec codec = new TsonHttpCodec(tson).acceptingJson();
 
@@ -1640,8 +1636,7 @@ class UpstreamGapsTest {
     @Test
     void aMappedClassThatCannotBeAnalysedIsRefusedWhenTheSchemaIsPrepared() {
         Map<String, Class<?>> map = Map.of("typed_note", TypedNote.class, "point", Point.class);
-        Tson tson = notes(io.ltr8.bind.DataBindContext.builder().nameBinder(DataNameBinder.ofMap(map))
-                .registerAtoms(AtomContext.hostTypes()).build());
+        Tson tson = notes(DataBindContext.builder().nameBinder(DataNameBinder.ofMap(map)).build());
 
         BindMismatchException refused = assertThrows(BindMismatchException.class,
                 () -> tson.bindRegistry().get(NOTES_ID),
@@ -2102,21 +2097,18 @@ class UpstreamGapsTest {
     public record Tagged(String name, List<String> tags) {
     }
 
-    // ── open: the atom family a bind-mode read uses for the kernel's boolean is not the public route's ──────────
+    // ── fixed upstream: the atom family a bind-mode read uses for an entry is one public call ──────────────────
 
     /**
-     * <b>The public route to an atom's family gives the wrong answer for the kernel's {@code boolean}</b>: {@code
-     * AtomParsers.forRead} on its body, the enum {@code [true false]}, hands back the enum's parser, which produces the
-     * member's text, so asked {@code boundTo(boolean.class)} it says no; yet a bind-mode read of a {@code boolean}
-     * field into a {@code boolean} component succeeds, because the library's enum reader keys on the name {@code
-     * boolean} and reads it with {@code BuiltinTypeVocabulary.lookup("boolean")}, a package-private rule of the
-     * compiler's {@code AtomTypeReader}. {@code TsonServiceProtocol}'s atom check copies that rule, so that an exchange
-     * answering {@code boolean} agrees with a method returning one. Fails the day the public route answers as the read
-     * does; then drop the copy. {@code UPSTREAM.md}'s entry "The atom family a bind-mode read uses for an entry is not
-     * one public call" stages it.
+     * <b>{@code AtomParsers.forEntry} answers for an entry as a bind-mode read does</b>, the kernel's {@code boolean}
+     * included: on its body, the enum {@code [true false]}, it hands back the vocabulary's own boolean parser, which
+     * produces a Java {@code boolean}, where {@code AtomParsers.forRead} on the same body hands back the enum's parser,
+     * which produces the member's text. The compiler's {@code AtomTypeReader} reads through the same call, so {@code
+     * TsonServiceProtocol}'s atom check asks it rather than copying the rule, and an exchange answering {@code
+     * boolean} agrees with a method returning one.
      */
     @Test
-    void thePublicAtomRouteCannotProduceABooleanThatABindModeReadDelivers() {
+    void thePublicAtomRouteProducesTheBooleanABindModeReadDelivers() {
         String id = "https://s.example.com/2026/40/boolean-field-1.tn";
         String schema = """
                 !!id:"https://s.example.com/2026/40/boolean-field-1.tn"
@@ -2132,18 +2124,17 @@ class UpstreamGapsTest {
         Top body = linked.entries().get("boolean");
         assertInstanceOf(io.ltr8.tson.schema.meta.EnumBody.class, body, "the kernel's boolean is an enum");
 
-        Optional<io.ltr8.tson.atom.AtomType<?>> family = io.ltr8.tson.atom.AtomParsers.forRead(body,
-                linked.enumForm("boolean"));
-        assertTrue(family.isPresent());
-        assertTrue(family.get().boundTo(boolean.class).isEmpty(), "the public route produces a boolean now -- drop "
-                + "the copied boolean rule in TsonServiceProtocol.agreeAtom and flip this");
-        assertTrue(io.ltr8.tson.atom.BuiltinTypeVocabulary.lookup("boolean").orElseThrow().boundTo(boolean.class)
-                .isPresent(), "the vocabulary's own boolean, which the copy asks");
+        io.ltr8.tson.schema.atom.AtomVocabulary atoms = linked.registry().atoms();
+        assertTrue(io.ltr8.tson.atom.AtomParsers.forEntry(atoms, "boolean", body, linked.enumForm("boolean"))
+                .orElseThrow().boundTo(boolean.class).isPresent(), "the public route for an entry no longer produces "
+                + "a boolean -- TsonServiceProtocol.agreeAtom refuses an exchange answering boolean again");
+        assertTrue(io.ltr8.tson.atom.AtomParsers.forRead(atoms, body, linked.enumForm("boolean")).orElseThrow()
+                .boundTo(boolean.class).isEmpty(), "the body alone reads as the enum it is declared");
         assertEquals(new Flagged(true), tson.objectReader().withSchema(id).readAs("{ on: true }", "flagged",
-                Flagged.class), "a bind-mode read delivers the boolean the public route says it cannot produce");
+                Flagged.class), "a bind-mode read delivers the boolean the public route produces");
     }
 
-    /** Bound by {@link #thePublicAtomRouteCannotProduceABooleanThatABindModeReadDelivers}. */
+    /** Bound by {@link #thePublicAtomRouteProducesTheBooleanABindModeReadDelivers}. */
     public record Flagged(boolean on) {
     }
 
@@ -2223,6 +2214,31 @@ class UpstreamGapsTest {
         Object value = assertInstanceOf(ValueEntry.class,
                 tson.schemaRegistry().get(id).orElseThrow().entries().get("h")).value();
         assertInstanceOf(io.ltr8.tson.tree.TsonValue.class, value, "held as a tree, not a SlotHolder");
+    }
+
+    /**
+     * <b>The standard libraries after the kernel are {@code StandardLibraries.ALL} less its first</b>, and no list
+     * names them. {@code Tson.builder()} starts from {@link StandardLibraries#META}, so adding it again is refused as a
+     * second library of one identity, and {@code ALL}'s first member is {@code META}: so {@link
+     * TsonServiceSchema#STANDARD}, what every {@code Tson} of this project adds before its layers' libraries, is {@code
+     * ALL.subList(1, ALL.size())}. {@code UPSTREAM.md}'s entry "No list names the standard libraries after the
+     * kernel". When upstream names that list, the last assertion flips: point {@code STANDARD} at it, delete the
+     * entry, and flip this.
+     */
+    @Test
+    void theStandardLibrariesAfterTheKernelAreTheListLessItsFirst() {
+        assertThrows(IllegalArgumentException.class, () -> Tson.builder().library(StandardLibraries.META).build(),
+                "Tson.builder() no longer starts from the kernel -- STANDARD would then need the kernel too");
+        assertEquals(StandardLibraries.META, StandardLibraries.ALL.getFirst());
+        assertEquals(StandardLibraries.ALL.subList(1, StandardLibraries.ALL.size()), TsonServiceSchema.STANDARD);
+        assertFalse(TsonServiceSchema.STANDARD.contains(StandardLibraries.META));
+
+        List<String> lists = Arrays.stream(StandardLibraries.class.getFields())
+                .filter(field -> java.lang.reflect.Modifier.isStatic(field.getModifiers()))
+                .filter(field -> List.class.isAssignableFrom(field.getType()))
+                .map(java.lang.reflect.Field::getName).toList();
+        assertEquals(List.of("ALL"), lists,
+                "StandardLibraries names another list now -- point STANDARD at it, delete UPSTREAM.md's entry, flip this");
     }
 
     /** The base {@link #aSubtypeNothingBindsAtAnAbstractBasesSlotLeavesAValueEntryATree} binds. */

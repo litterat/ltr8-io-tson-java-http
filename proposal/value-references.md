@@ -53,9 +53,9 @@ leave the other as what it properly is, a record's own default.
 http.operation & { status?: = 200  request?: = order_query }`, and writes `!paged_get { … }`. The subtype is admitted
 at the layer's slot since upstream's imported-head read, but:
 
-- **a server must bind it by name before resolving the description that declares it.** Bound as
-  `TsonHttpSchema.bindings()` binds, it is no member of the union `http.endpoint` binds against, so supporting it in
-  general means two resolutions or a nearest-supertype binder the library does not have;
+- **a server must bind it by name before resolving the description that declares it.** Over
+  `TsonHttpSchema.LIBRARIES`, which bind the layer's records alone, it is no member of the union `http.endpoint` binds
+  against, so supporting it in general means two resolutions or a nearest-supertype binder the library does not have;
 - **the pins fix little.** A composition pins `status` and `request` only: no list is pinned (§5.2), so `media_types`
   stays per endpoint, and a parameter is a type, so no parametric record fixes `response` (§5.10);
 - **every reader pays.** The server and every conformance client must resolve a description's own types before they can

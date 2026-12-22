@@ -9,7 +9,6 @@ import io.ltr8.tson.base.Diagnostic;
 import io.ltr8.tson.base.MissingBindingException;
 import io.ltr8.tson.base.ProcessorConfig;
 import io.ltr8.tson.base.SchemaFetchException;
-import io.ltr8.tson.base.bind.AtomContext;
 import io.ltr8.tson.base.source.HttpSchemaSource;
 import io.ltr8.tson.base.source.SchemaAccess;
 import io.ltr8.tson.base.source.SchemaSource;
@@ -436,7 +435,7 @@ class ExternProbeTest {
         DataBindContext bySchema = DataBindContext.builder().nameBinder(DataNameBinder.byNamespace(Map.of(
                         CanonicalIdentity.canonicalize(ORDER_1), DataNameBinder.ofMap(Map.of("order", OrderV1.class)),
                         CanonicalIdentity.canonicalize(ORDER_2), DataNameBinder.ofMap(Map.of("order", OrderV2.class))),
-                unrouted)).registerAtoms(AtomContext.hostTypes()).build();
+                unrouted)).build();
         Tson tson = Tson.of(ProcessorConfig.defaults()
                 .withSchemaAccess(SchemaAccess.of(SchemaSource.ofMap(library(DESCRIPTION))))
                 .withDataBindContext(bySchema));

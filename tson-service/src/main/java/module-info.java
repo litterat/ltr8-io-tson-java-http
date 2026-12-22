@@ -22,9 +22,11 @@ module io.ltr8.tson.service {
     // transitive: the meta records (TypeRef, Namespace) are in this module's signatures. It resolves through
     // io.ltr8.tson either way; naming it says a consumer needs it.
     requires transitive io.ltr8.tson.schema;
-    // CanonicalIdentity and the atom registrations TsonBindings applies; in no signature here.
-    requires io.ltr8.tson.base;
-    // AtomParsers and AtomType, asked whether an atom at an exchange's position produces the method's class, as the
-    // library asks of an atom field; in no signature here.
+    // transitive: ProcessorConfig is in TsonServiceSchema.tson's signature. It resolves through io.ltr8.tson either
+    // way; naming it says a consumer needs it. CanonicalIdentity besides.
+    requires transitive io.ltr8.tson.base;
+    // AtomParsers, asked whether an atom at an exchange's position produces the method's class, as the library asks
+    // of an atom field, and StandardLibraries, which TsonServiceSchema.STANDARD lists after the kernel and whose
+    // scalars TsonBindings registers; in no signature here.
     requires io.ltr8.tson.atom;
 }

@@ -227,8 +227,8 @@ public final class TsonServiceDescription {
      * not a type: its {@link ValueEntry} holds the bound {@link HttpProjection}. One whose value is held as a tree
      * instead is refused: the resolver loads a projection holding a type nothing binds and keeps the whole value as a
      * tree, and skipping it would serve a description with that projection's routes missing. The type may be a
-     * description's own endpoint subtype, or {@code http.tn}'s records themselves where bindings keyed per schema
-     * leave {@code http.tn} out, so the refusal names both remedies.
+     * description's own endpoint subtype, or {@code http.tn}'s records themselves where the {@code Tson} is not built
+     * over {@code http.tn}'s library, so the refusal names both remedies.
      */
     private static Map<String, HttpProjection> projections(Namespace<Top> entries) {
         Map<String, HttpProjection> found = new LinkedHashMap<>();
@@ -238,9 +238,9 @@ public final class TsonServiceDescription {
             } else if (value instanceof ValueEntry(String type, Object unbound) && type.equals("http.projection")) {
                 throw new IllegalArgumentException("'" + entry + "' applies http.projection, and its value did not "
                         + "bind to " + HttpProjection.class.getName() + " but is held as " + heldAs(unbound)
-                        + " -- a type written in it binds to no class: bind http.tn's records and a description's own "
-                        + "endpoint subtype through TsonHttpSchema.bindingsWith, or key "
-                        + "TsonHttpSchema.bindings under http.tn's identity in TsonBindings.bySchema");
+                        + " -- a type written in it binds to no class: build the Tson over TsonHttpSchema.LIBRARIES, "
+                        + "so http.tn's records bind, and bind a description's own endpoint subtype in the "
+                        + "application's bind context");
             }
         });
         return found;
@@ -394,7 +394,7 @@ public final class TsonServiceDescription {
      * first segment of a qualified name reaching one of its exchanges. The resolver judged each name a protocol, and
      * the reference is delivered the {@link Protocol} it names once {@code service.tn}'s records are bound. A referent
      * that is no bound {@code Protocol} is refused, saying what it is held as, rather than failing on a cast; the
-     * likely cause, bindings keyed per schema leaving {@code service.tn} out, is offered as such, not asserted.
+     * likely cause, a {@code Tson} not built over {@code service.tn}'s library, is offered as such, not asserted.
      */
     private static Map<String, Protocol> bound(String httpName, HttpProjection http) {
         Map<String, Protocol> protocols = new LinkedHashMap<>();
@@ -403,9 +403,8 @@ public final class TsonServiceDescription {
             if (!(referent instanceof Protocol protocol)) {
                 throw new IllegalArgumentException("'" + httpName + "' binds '" + reference.name() + "', whose value "
                         + "is not a bound " + Protocol.class.getName() + " but is held as " + heldAs(referent)
-                        + " -- likely service.tn's records bind to no class here: bind them through "
-                        + "TsonHttpSchema.bindingsWith, or key TsonServiceSchema.bindings under service.tn's "
-                        + "identity in TsonBindings.bySchema");
+                        + " -- likely service.tn's records bind to no class here: build the Tson over "
+                        + "TsonHttpSchema.LIBRARIES, which binds them");
             }
             protocols.put(reference.name(), protocol);
         }
@@ -612,7 +611,7 @@ public final class TsonServiceDescription {
      *
      * <p>Not every one is a type the application binds: a parameter record bound only to be placed, or a {@code
      * problem.details} the transport writes itself, as {@link TsonHttpException} does, may be named here and mapped
-     * by nobody. {@link #boundClasses} is the filtered form, which is what a warm-up wants.
+     * by nobody. {@link #boundClasses()} is the filtered form, which is what a warm-up wants.
      */
     public Set<TsonPayloadType> payloadTypes() {
         return payloadTypes;
@@ -634,13 +633,15 @@ public final class TsonServiceDescription {
     }
 
     /**
-     * The Java classes {@code bindings} maps this description's payload types to -- what to warm at startup,
-     * derived rather than listed. {@code bindings} is a name-only map, as {@code TsonBindings.of} takes, so each
-     * payload type is looked up by {@link TsonPayloadType#name()}, the name a reader asks, never an extern's local name.
+     * The Java classes {@code bindings} maps this description's payload types to. {@code bindings} is a name-only
+     * map, as {@code TsonBindings.of} takes, so each payload type is looked up by {@link TsonPayloadType#name()}, the
+     * name a reader asks, never an extern's local name. A type {@code bindings} does not map is skipped rather than
+     * refused.
      *
-     * <p>Hand-listing them is how a response type added to a description never gets warmed: nothing connects
-     * the two lists, and the omission costs only latency, so nothing reports it. A type {@code bindings} does
-     * not map is skipped rather than refused.
+     * <p><b>It sees no name a library binds</b>: a {@code Tson} answers a library's names before the configured
+     * binder, so the application's map holds only the application's names, and a payload type such as {@code
+     * deployment.acceptance_profile} or {@code problem.details} is missing from what it returns. What to warm at
+     * startup is {@link #boundClasses()}, which asks the {@code Tson}'s own binder.
      */
     public List<Class<?>> boundClasses(Map<String, Class<?>> bindings) {
         return payloadTypes.stream().<Class<?>>map(type -> bindings.get(type.name())).filter(Objects::nonNull)
@@ -648,10 +649,14 @@ public final class TsonServiceDescription {
     }
 
     /**
-     * The Java classes the description's own {@code Tson} binds its payload types to, each asked as a reader asks it,
-     * by the schema declaring it and its name there: what to warm where the context tells schemas apart ({@code
-     * TsonBindings.bySchema}), so two versions' {@code order} warm two classes. A type nothing binds is skipped
-     * rather than refused.
+     * The Java classes the description's own {@code Tson} binds its payload types to -- what to warm at startup,
+     * derived rather than listed. Each is asked as a reader asks it, of the {@code Tson}'s own binder, by the schema
+     * declaring it and its name there: a type a library binds is found beside the application's, and where the
+     * context tells schemas apart ({@code TsonBindings.bySchema}) two versions' {@code order} warm two classes. A type
+     * nothing binds is skipped rather than refused.
+     *
+     * <p>Hand-listing them is how a response type added to a description never gets warmed: nothing connects the two
+     * lists, and the omission costs only latency, so nothing reports it.
      */
     public List<Class<?>> boundClasses() {
         DataNameBinder binder = tson.dataBindContext().nameBinder();

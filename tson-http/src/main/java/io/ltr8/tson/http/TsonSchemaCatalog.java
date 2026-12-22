@@ -54,8 +54,8 @@ public final class TsonSchemaCatalog {
     }
 
     /**
-     * {@link #of(String...)} over a collection -- for a caller holding a schema's whole published history, as
-     * {@code TsonProblemSchema.publishedSources()} returns.
+     * {@link #of(String...)} over a collection -- for a caller holding several documents, a schema's published
+     * history or the layers {@code TsonHttpSchema.publishedById()} holds.
      */
     public static TsonSchemaCatalog of(java.util.Collection<String> schemaTexts) {
         Map<String, byte[]> byPath = new LinkedHashMap<>();

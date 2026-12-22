@@ -8,7 +8,6 @@ import io.ltr8.tson.http.schema.HttpProjection;
 import io.ltr8.tson.schema.meta.Namespace;
 import io.ltr8.tson.schema.meta.Top;
 import io.ltr8.tson.schema.meta.ValueEntry;
-import io.ltr8.tson.service.TsonBindings;
 import io.ltr8.tson.service.schema.Protocol;
 
 import java.io.IOException;
@@ -83,25 +82,19 @@ public final class OrdersExamples {
     }
 
     /**
-     * Every example by its identity, with both layers and {@code problem.tn} they are governed by and import: what a
-     * schema source needs to resolve any of them. Mutable, so a caller can add what it resolves beside them.
+     * Every example by its identity: what a schema source needs, beside the libraries {@link #tson} loads the layers
+     * and {@code problem.tn} from, to resolve any of them. Mutable, so a caller can add what it resolves beside them.
      */
     public static Map<String, String> library() {
-        Map<String, String> lib = new LinkedHashMap<>(TsonHttpSchema.publishedById());
-        lib.put(TsonProblemSchema.ID, TsonProblemSchema.source());
+        Map<String, String> lib = new LinkedHashMap<>();
         FILES.forEach(file -> lib.put(id(file), source(file)));
         return lib;
     }
 
-    /** A {@code Tson} that resolves {@code library} and binds both layers' vocabularies. */
+    /** A {@code Tson} over the layers' libraries ({@link TsonHttpSchema#LIBRARIES}) that resolves {@code library}. */
     public static Tson tson(Map<String, String> library) {
-        return Tson.of(bindVocabulary(ProcessorConfig.defaults()
-                .withSchemaAccess(SchemaAccess.of(SchemaSource.ofMap(library)))));
-    }
-
-    /** The bound classes for both layers' records, on {@code config}. */
-    public static ProcessorConfig bindVocabulary(ProcessorConfig config) {
-        return config.withDataBindContext(TsonBindings.of(TsonHttpSchema.bindings()));
+        return TsonHttpSchema.tson(ProcessorConfig.defaults()
+                .withSchemaAccess(SchemaAccess.of(SchemaSource.ofMap(library))));
     }
 
     /**

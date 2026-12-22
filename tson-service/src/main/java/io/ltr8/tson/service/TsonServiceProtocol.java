@@ -14,9 +14,9 @@ import io.ltr8.bind.DataExchange;
 import io.ltr8.bind.DataProtocol;
 import io.ltr8.tson.Tson;
 import io.ltr8.tson.atom.AtomParsers;
-import io.ltr8.tson.atom.AtomType;
-import io.ltr8.tson.atom.BuiltinTypeVocabulary;
 import io.ltr8.tson.schema.TsonSchema;
+import io.ltr8.tson.schema.atom.AtomType;
+import io.ltr8.tson.schema.atom.AtomVocabulary;
 import io.ltr8.tson.schema.meta.Alias;
 import io.ltr8.tson.schema.meta.ApplyBody;
 import io.ltr8.tson.schema.meta.ArrayBody;
@@ -204,9 +204,8 @@ public final class TsonServiceProtocol<T> {
         if (entry instanceof ValueEntry(String applied, Object unbound) && applied.equals(PROTOCOL_TYPE)) {
             throw new IllegalArgumentException("'" + protocol + "' of '" + schemaId + "' applies service.protocol, and "
                     + "its value did not bind to " + Protocol.class.getName() + " but is held as " + heldAs(unbound)
-                    + " -- likely service.tn's records bind to no class here: bind them through "
-                    + "TsonServiceSchema.bindingsWith, or key TsonServiceSchema.bindings under service.tn's identity in "
-                    + "TsonBindings.bySchema, before joining it to " + type.getName());
+                    + " -- likely service.tn's records bind to no class here: build the Tson over "
+                    + "TsonServiceSchema.LIBRARIES, which binds them, before joining it to " + type.getName());
         }
         String what = entry instanceof ValueEntry(String applied, _) ? "a value of '" + applied + "'" : "a type";
         throw new IllegalArgumentException("'" + protocol + "' of '" + schemaId + "' is " + what + ", not an entry "
@@ -434,7 +433,7 @@ public final class TsonServiceProtocol<T> {
                 }
                 case ChoiceBody choice -> agreeChoice(where, scope, named, choice, java);
                 case VoidType _, RefBody _ -> throw notJudged(where, shape(body), ANY_JUDGED);
-                case Atom atom -> agreeAtom(where, named, atom, java);
+                case Atom atom -> agreeAtom(where, scope, named, atom, java);
                 case RecordBody _ -> throw notJudged(where, "a record written in place", "declare the record as an "
                         + "entry of its own, so the bind context binds it by name");
                 case null, default -> throw notJudged(where, shape(body), ANY_JUDGED);
@@ -443,22 +442,20 @@ public final class TsonServiceProtocol<T> {
 
         /**
          * An atom or an enum against an atom descriptor: the atom's family, as {@code AtomParsers} builds it for a
-         * read, must produce the descriptor's data class ({@code AtomType.boundTo}), the class a bridged atom's
-         * bridge takes. {@code boolean} is read by the vocabulary's own family rather than as the enum it is
-         * declared, as the library's enum reader reads it, so it produces a Java {@code boolean}.
+         * read in the vocabulary of the registry holding {@code scope}, must produce the descriptor's data class
+         * ({@code AtomType.boundTo}), the class a bridged atom's bridge takes. A named entry is read as {@code
+         * AtomParsers.forEntry} reads it, so {@code boolean} produces a Java {@code boolean} rather than the enum it
+         * is declared.
          */
-        private void agreeAtom(String where, Optional<Landed> named, Atom atom, DataClass java) {
+        private void agreeAtom(String where, TsonSchema scope, Optional<Landed> named, Atom atom, DataClass java) {
             if (!(java instanceof DataClassAtom bound)) {
                 throw kinds(where, atom, named, java);
             }
-            Optional<AtomType<?>> family;
-            if (named.isEmpty()) {
-                family = AtomParsers.forType(atom);
-            } else if (atom instanceof EnumBody && named.get().name().equals("boolean")) {
-                family = BuiltinTypeVocabulary.lookup("boolean");
-            } else {
-                family = AtomParsers.forRead(atom, named.get().in().enumForm(named.get().name()));
-            }
+            AtomVocabulary atoms = scope.registry().atoms();
+            Optional<AtomType<?>> family = named.isEmpty()
+                    ? AtomParsers.forType(atoms, atom)
+                    : AtomParsers.forEntry(atoms, named.get().name(), atom,
+                            named.get().in().enumForm(named.get().name()));
             if (family.isEmpty()) {
                 throw notJudged(where, shape(atom) + " no atom family reads", ANY_JUDGED);
             }

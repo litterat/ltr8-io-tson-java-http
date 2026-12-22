@@ -253,7 +253,7 @@ and Helidon's SSE support).
 
 1. `service.tn`: `service.event`, `service.events`, `events?`; `http.tn`: `http.stream`; and their `@doc`s. The
    notification form and the inline streamed response can go first; neither waits on bind.
-2. The bound records, `TsonServiceSchema.bindings()` and `TsonHttpSchema.bindings()`, `TsonExchangeName` over the field,
+2. The bound records, in `TsonServiceSchema.LIBRARY` and `TsonHttpSchema.LIBRARY`, `TsonExchangeName` over the field,
    and the join of an `events` namespace to a listener interface.
 3. `TsonServiceDescription`'s stream rules and `binds` over events, with `TsonServiceDescriptionTest`.
 4. A stream in the JDK demo, read by `TsonServiceConformanceTest`; then Javalin and Helidon.
