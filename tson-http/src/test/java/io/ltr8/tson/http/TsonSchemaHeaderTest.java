@@ -98,6 +98,28 @@ class TsonSchemaHeaderTest {
         assertEquals(List.of(V1), TsonSchemaHeader.parse("  \"" + V1 + "\"  "));
     }
 
+    /** RFC 9651's OWS is SP and HTAB, so a tab beside a member is whitespace like a space. */
+    @Test
+    void aTabBesideAMemberIsWhitespace() {
+        assertEquals(List.of(V1, MONEY), TsonSchemaHeader.parse(TsonSchemaHeader.format(V1) + "\t,\t"
+                + TsonSchemaHeader.format(MONEY)));
+    }
+
+    /** Any other control character outside a string is no whitespace RFC 9651 discards, so the field is malformed. */
+    @Test
+    void aControlCharacterBesideAMemberIsMalformed() {
+        for (String control : new String[] {"\u0001", "\u000B", "\r", "\n", "\u007F"}) {
+            for (String field : new String[] {control + TsonSchemaHeader.format(V1),
+                    TsonSchemaHeader.format(V1) + control,
+                    TsonSchemaHeader.format(V1) + control + ", " + TsonSchemaHeader.format(MONEY)}) {
+                TsonHttpException refused = assertThrows(TsonHttpException.class,
+                        () -> TsonSchemaHeader.parse(field), field);
+                assertEquals(TsonHttpException.TYPES + "malformed-schema-header",
+                        refused.problem().type().orElseThrow());
+            }
+        }
+    }
+
     /** [TSON-JSON] §3.5: the field is a List of Strings, read in the order written. */
     @Test
     void readsAListOfReferences() {
@@ -122,6 +144,20 @@ class TsonSchemaHeaderTest {
 
         assertThrows(TsonHttpException.class, () -> TsonSchemaHeader.parse(TsonSchemaHeader.format(V1) + ", "
                 + TsonSchemaHeader.format(MONEY) + ";pinned"));
+    }
+
+    /**
+     * Nothing stands between a String and its parameters (RFC 9651 §4.2.3.2): a space or tab there ends the Item,
+     * and the List then finds neither a comma nor the end of the field.
+     */
+    @Test
+    void whitespaceBeforeASemicolonIsMalformed() {
+        for (String gap : new String[] {" ", "\t", "  "}) {
+            String field = TsonSchemaHeader.format(V1) + gap + ";q=0.5";
+            TsonHttpException refused = assertThrows(TsonHttpException.class, () -> TsonSchemaHeader.parse(field),
+                    field);
+            assertEquals(TsonHttpException.TYPES + "malformed-schema-header", refused.problem().type().orElseThrow());
+        }
     }
 
     /** One malformed member spoils the field: there is no partial binding to fall back on. */

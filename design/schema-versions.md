@@ -46,6 +46,12 @@ at all — so `chooseResponseVersion` reads the client's `TSON-Accept-Schema` an
 not reach for `TSON-Schema` on a request to mean "what I want back": it means what the request body *is*, and a field
 whose meaning depends on the method is worse than two fields.
 
+`TSON-Accept-Schema` is an RFC 9651 List of Strings read from every field line joined (`TsonHttpCodec.fieldValue`,
+`design/codec.md`). A member's `q` is an sf-integer or sf-decimal (RFC 9651 §3.3.1, §3.3.2) from 0 to 1 inclusive.
+Parameters parse per RFC 9651 §4.2.3.2: a key per §3.1.2, a value a bare item, quoted strings honoured. A repeated key
+keeps its last value. A parameter that cannot be read is 400 `malformed-schema-header`; a parameter other than `q` is
+validated and ignored.
+
 **Routing is a safety feature, not a convenience.** A codec built for v1 will read a v2 document and silently
 drop what its class has no component for — `OrderV1[sku=A, quantity=1]`, no error, **no diagnostic even
 collecting**. So `route` refuses what it cannot place.

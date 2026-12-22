@@ -756,6 +756,27 @@ class TsonHttpCodecTest {
     }
 
     /**
+     * <b>A list-typed field is every line it was sent on</b> (RFC 9651 §4.2, RFC 9110 §5.3): {@code Accept},
+     * {@code TSON-Schema} and {@code TSON-Accept-Schema} are their lines joined in order, matched by name
+     * case-insensitively. Any other field is its first line, so a singleton sent twice never becomes one value.
+     */
+    @Test
+    void aListFieldIsItsLinesJoinedAndAnyOtherItsFirst() {
+        List<String> lines = List.of("\"a\"", "\"b\"");
+        assertEquals("\"a\", \"b\"", TsonHttpCodec.fieldValue(TsonSchemaHeader.NAME, lines));
+        assertEquals("\"a\", \"b\"", TsonHttpCodec.fieldValue("tson-schema", lines));
+        assertEquals("\"a\", \"b\"", TsonHttpCodec.fieldValue(TsonAcceptSchemaHeader.NAME, lines));
+        assertEquals("application/json, application/tson",
+                TsonHttpCodec.fieldValue("accept", List.of("application/json", "application/tson")));
+
+        assertEquals("application/tson",
+                TsonHttpCodec.fieldValue("Content-Type", List.of("application/tson", "application/json")));
+        assertEquals("\"a\"", TsonHttpCodec.fieldValue(TsonSchemaHeader.NAME, List.of("\"a\"")));
+        assertEquals(null, TsonHttpCodec.fieldValue(TsonSchemaHeader.NAME, List.of()));
+        assertEquals(null, TsonHttpCodec.fieldValue("Content-Type", null));
+    }
+
+    /**
      * Rebuilds a diagnostic under {@code code} -- the factories fix theirs, and these tests need codes no
      * fixture produces. It is the whole of what a status turns on now: a fetch failure carries its reason as
      * its code, so there is no second component to set.

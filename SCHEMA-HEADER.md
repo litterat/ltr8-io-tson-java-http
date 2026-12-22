@@ -229,9 +229,11 @@ never happens.
 **How the implementation reads §3.5.**
 
 - **The field is a List.** `TsonSchemaHeader.parse` reads an RFC 9651 List of Strings, members separated by commas
-  and each a quoted sf-string. A member carrying a parameter, an empty member, and a present field holding no member
-  are each a 400 `malformed-schema-header`; a blank field is an absent one, as RFC 9651 serialises an empty List by
-  leaving the field out. `TSON-Accept-Schema` shares the List parsing and differs only in admitting `q`.
+  and each a quoted sf-string. A member carrying a parameter, an empty member, a control character outside a string,
+  whitespace between a member's String and its `;`, and a present field holding no member are each a 400
+  `malformed-schema-header`; a blank field is an absent one, as RFC 9651 serialises an empty List by leaving the field
+  out. A field sent on several field lines is their join with `", "`, in order, through `TsonHttpCodec.fieldValue`.
+  `TSON-Accept-Schema` shares the List parsing, admits `q` and validates its other parameters.
 - **Agreement is set equality.** Where header and body are both present, `resolve` compares their canonical
   identities as sets, scheme, pin, order and repetition carrying nothing. Equal sets govern, spelt as the body spells
   them; any difference, one import more or one fewer, is a 400 `conflicting-schema` listing both sides. One side alone
