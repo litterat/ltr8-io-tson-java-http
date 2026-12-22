@@ -61,8 +61,9 @@ class ListingDerivationProbe {
             Tson tson = InstanceExamples.tson(lib);
             tson.resolve(BUNDLE);
             TsonServiceDescription description = TsonHttpSchema.describedBy(tson, BUNDLE_ID);
-            TsonSchemaCatalog catalog = TsonSchemaCatalog.of(description.referencedSchemas().stream().map(lib::get)
-                    .toList());
+            Map<String, String> layers = TsonHttpSchema.publishedById();
+            TsonSchemaCatalog catalog = TsonSchemaCatalog.of(description.referencedSchemas().stream()
+                    .map(id -> lib.getOrDefault(id, layers.get(id))).toList());
             return new Server(tson, description, catalog);
         }
     }

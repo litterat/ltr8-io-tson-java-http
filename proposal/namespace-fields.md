@@ -219,8 +219,8 @@ an `io.ltr8.net.Iri`.
   the resolver loaded and can go, or stay as a net with a comment saying so. What stays the reader's is relating,
   unchanged: a binding's or an exemption's exchange belonging to a protocol *this* projection binds, and the claim held
   per `TsonExchangeName`.
-- **`TsonServiceSchema.bindings()`** gains `"service.protocol" -> Protocol.class` and `"service.http" -> Http.class`, two new
-  records in `io.ltr8.tson.service.schema` and `io.ltr8.tson.http.schema`, each `@Typename` its qualified name; its
+- **`TsonServiceSchema.LIBRARY`** gains `"service.protocol" -> Protocol.class` and `"service.http" -> Http.class`, two
+  new records in `io.ltr8.tson.service.schema` and `io.ltr8.tson.http.schema`, each `@Typename` its qualified name; its
   Javadoc's "`service.protocol` and `service.http` need no class: a value of a namespace type is a `Namespace`" goes.
   `service.exemption` stays bound. `Exchange`'s Javadoc ("read from the entry's `Namespace`") and `Exemption`'s (held in an
   annotation's value, checked by the reader) are rewritten.
@@ -277,7 +277,7 @@ Nothing measured fails: every shape the proposal needs resolves, binds and is ju
 
 1. `service.tn`: the four declarations, the two annotation declarations deleted, its `@doc` rewritten.
 2. `Protocol` and `Http` records in `io.ltr8.tson.service.schema` and `io.ltr8.tson.http.schema`, bound in
-   `TsonServiceSchema.bindings()`.
+   `TsonServiceSchema.LIBRARY`.
 3. `TsonExchangeName.of` over segments; `TsonServiceDescription` reading the records and their fields.
 4. The description documents and their `@doc`s; `OrdersExamples`; `ProtocolMapTest` and `TsonServiceDescriptionTest`.
 5. `design/service-description.md`, `CLAUDE.md`'s traps, `UPSTREAM.md` item 4's Hit and the namespace-fields spec

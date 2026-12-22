@@ -296,7 +296,7 @@ the declared-first message through `http.tn`.
 ## 14. A subtype nothing binds, at an abstract base's slot in a value entry, leaves the value a tree
 
 **Hit:** `http.endpoint` declared `abstract`, and a description writing an endpoint as its own subtype, `!paged_get { … }`,
-with `paged_get` bound to no class (`TsonHttpSchema.bindings()` as a server passes it). Under an open base the
+with `paged_get` bound to no class (the layer's libraries as a server passes them). Under an open base the
 description is refused at load: *"'paged_get' is not a member of the union 'http.endpoint' binds against [Operation, Binding,
 Document]"*. Marked `abstract`, it loads clean and the entry's whole value is held as a tree rather than the bound
 `HttpProjection`, so a reader looking for the bound class finds no projection at all. In a data document the object reader
@@ -307,7 +307,7 @@ entry binds does not turn on a definition mark; or report it, rather than holdin
 for as a tree.
 
 **Workaround in place:** `TsonServiceDescription` refuses a value entry applying `http.projection` whose value did not bind,
-naming `TsonHttpSchema.bindingsWith` as the remedy, so the description is a startup failure rather than one served
+naming the application's bindings as the remedy, so the description is a startup failure rather than one served
 with its routes missing. Pinned by `UpstreamGapsTest.aSubtypeNothingBindsAtAnAbstractBasesSlotLeavesAValueEntryATree`, which
 flips when the abstract case is refused, and by `OperationRefinementProbeTest`.
 
@@ -315,28 +315,7 @@ flips when the abstract case is refused, and by `OperationRefinementProbeTest`.
 
 ---
 
-## 15. The atom family a bind-mode read uses for an entry is not one public call
-
-**Hit:** to ask at an exchange position the question the library asks at a record's field, whether the entry's atom
-family produces the Java class, `TsonServiceProtocol` calls `AtomParsers.forRead`. For the kernel's `boolean`, an enum
-of `true` and `false`, that hands back the enum's parser, which produces the member's text, so `boundTo(boolean.class)`
-says no; yet a bind-mode read of a `boolean` field into a `boolean` component succeeds, because the compiler's enum
-reader keys on the name `boolean` and reads it with `BuiltinTypeVocabulary.lookup("boolean")`, a rule in a
-package-private part of the compiler.
-
-**The change:** one public method giving the atom type a bind-mode read uses for an entry, so a consumer asks the
-library's own question and copies no rule. The change in "The compiler's agreement verdict at a typed position is not a
-public question" would answer this too.
-
-**Workaround in place:** `TsonServiceProtocol` copies the one name-keyed rule for `boolean`. Pinned by
-`UpstreamGapsTest.thePublicAtomRouteCannotProduceABooleanThatABindModeReadDelivers`, which flips when the public route
-answers as the read does; then the copy goes.
-
-**Priority:** low.
-
----
-
-## 16. A local declaration colliding with an imported one names neither schema
+## 15. A local declaration colliding with an imported one names neither schema
 
 **Hit:** found measuring the split of the layer into `service.tn` and `http.tn` (`proposal/schema-split.md`). A schema
 declaring `service.exchange` inside the open `service` map it imports, or a record `service`, is refused with
@@ -356,7 +335,7 @@ names the schemas.
 
 ---
 
-## 17. The compiler's agreement verdict at a typed position is not a public question
+## 16. The compiler's agreement verdict at a typed position is not a public question
 
 **Hit:** `TsonCompiledSchema.binding` answers two of the three questions this project asks at startup: which entry the
 binder is asked for a written type name (past plain alias hops, and past an extern to the foreign entry), and which class
@@ -370,8 +349,7 @@ pre-check, the host of an array or map element, the JSON candidates), read from 
 **The change:** the compiler's agreement verdict at a typed position, as a value, built on the code the reader factories
 use so its answers are the read's by construction. The sketch is `proposal/issue-binding-view.md`, written as the issue
 text. It would close "What a dependent field's sender may name, and whether a name binds, are reached through casts and
-catches" and "The atom family a bind-mode read uses for an entry is not one public call", each of which stays its own
-entry because each could land alone.
+catches", which stays its own entry because it could land alone.
 
 **Workaround in place:** the join's agreement check in `TsonServiceProtocol`, which follows the compiler's rules position
 by position, with `Landed` and `ChosenTypes` beneath it. Pinned by
@@ -382,8 +360,24 @@ name bound the read is a `MissingBindingException`. The answer `TsonCompiledSche
 `UpstreamGapsTest.aPublicCallAnswersTheEntryAndClassABindReadUsesForAType`. The pins do not cover an extern whose foreign
 entry is itself an alias, or a constructor composed over its parent.
 
-**Priority:** medium. It blocks nothing, but it is the one change that would retire the two entries above and the
+**Priority:** medium. It blocks nothing, but it is the change that would retire the entry above and the
 agreement copy.
+
+---
+
+## 17. No list names the standard libraries after the kernel
+
+**Hit:** `Tson.builder()` seeds `StandardLibraries.META`, so a consumer adding its own libraries to the standard ones
+writes `StandardLibraries.ALL.subList(1, StandardLibraries.ALL.size())`, an index assumption that breaks if the kernel is
+not first. Upstream's own `Tson.of` does the same.
+
+**The change:** a named list, `StandardLibraries.AFTER_KERNEL`, or a builder step such as `Tson.builder().standard()`, or a
+`Tson.of(config, libraries)`.
+
+**Workaround in place:** `TsonServiceSchema.STANDARD`, the list less its first. Pinned by
+`UpstreamGapsTest.theStandardLibrariesAfterTheKernelAreTheListLessItsFirst`.
+
+**Priority:** low.
 
 ---
 

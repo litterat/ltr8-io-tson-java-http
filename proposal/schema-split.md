@@ -89,7 +89,7 @@ their own tests:
   `orders-api-1.tn`, `validate-api-1.tn`) import `http.tn` alone, reading their protocol vocabulary through the closure.
 - Bindings keyed per schema (`TsonBindings.bySchema`) must key both identities; a protocol reached through `binds` and held
   as a tree is refused by `TsonServiceDescription` naming the fix
-  (`TsonServiceDescriptionExternTest.aProtocolLeftUnboundByPerSchemaBindingsIsRefused`).
+  (`TsonServiceDescriptionExternTest.aProtocolLeftUnboundWithoutTheLibrariesIsRefused`).
 - `referencedSchemas()` of an HTTP description lists `http.tn` then `service.tn`, and a server publishes both
   (`OrderServerTest.publishesBothServiceLayersAtTheirIdentityPaths`, `ValidatorServerTest` the same).
 

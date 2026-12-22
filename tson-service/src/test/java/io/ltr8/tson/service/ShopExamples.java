@@ -19,8 +19,8 @@ import java.util.Map;
  * The shop examples under {@code shop/} beside this class, protocol only: {@code shop-types.tn} the records,
  * {@code catalog.tn} a schema the protocols name one type of by extern, and {@code shop.tn} the protocols. Nothing
  * here needs {@code tson-http}: the types compose no {@code problem.details}. Nor does anything need {@code http.tn}:
- * {@code shop.tn} imports {@code service.tn} alone, so the schema source holds {@link TsonServiceSchema}'s published
- * documents and the bind context its records, and no HTTP name or class is in reach.
+ * {@code shop.tn} imports {@code service.tn} alone, so the {@code Tson} is built over {@link
+ * TsonServiceSchema#LIBRARIES}, and no HTTP name or class is in reach.
  */
 final class ShopExamples {
 
@@ -47,26 +47,36 @@ final class ShopExamples {
 
     /** A {@code Tson} binding {@code application} and the layer's records, with {@code shop.tn} resolved. */
     static Tson tson(Map<String, Class<?>> application) {
-        return resolved(ProcessorConfig.defaults()
-                .withDataBindContext(TsonBindings.of(TsonServiceSchema.bindingsWith(application))));
+        return resolved(TsonServiceSchema.tson(config(application, shopSources())));
     }
 
     /**
-     * A {@code Tson} binding {@code application} alone, without the layer's records, with {@code shop.tn} resolved:
-     * each protocol entry's value is held as a tree.
+     * A {@code Tson} binding {@code application} alone, with {@code service.tn} reachable through the schema source
+     * rather than loaded as its library, and {@code shop.tn} resolved: each protocol entry's value is held as a tree.
      */
     static Tson tsonWithoutLayer(Map<String, Class<?>> application) {
-        return resolved(ProcessorConfig.defaults().withDataBindContext(TsonBindings.of(application)));
+        Map<String, String> library = shopSources();
+        library.put(TsonServiceSchema.ID, TsonServiceSchema.source());
+        return resolved(Tson.of(config(application, library)));
     }
 
-    private static Tson resolved(ProcessorConfig config) {
-        Map<String, String> library = new LinkedHashMap<>(TsonServiceSchema.publishedById());
+    private static Map<String, String> shopSources() {
+        Map<String, String> library = new LinkedHashMap<>();
         library.put(TYPES, source("shop-types.tn"));
         library.put(CATALOG, source("catalog.tn"));
         library.put(SHOP, source("shop.tn"));
-        Tson tson = Tson.of(config.withSchemaAccess(SchemaAccess.of(SchemaSource.ofMap(library))));
+        return library;
+    }
+
+    private static ProcessorConfig config(Map<String, Class<?>> application, Map<String, String> library) {
+        return ProcessorConfig.defaults()
+                .withSchemaAccess(SchemaAccess.of(SchemaSource.ofMap(library)))
+                .withDataBindContext(TsonBindings.of(application));
+    }
+
+    private static Tson resolved(Tson tson) {
         // Resolves and registers shop.tn, and the schemas it depends on, reporting what the resolver refused.
-        List<Diagnostic> problems = tson.validateSchema(library.get(SHOP));
+        List<Diagnostic> problems = tson.validateSchema(source("shop.tn"));
         if (!problems.isEmpty()) {
             throw new IllegalStateException("shop.tn does not resolve: " + problems);
         }

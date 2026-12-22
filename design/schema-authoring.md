@@ -98,13 +98,17 @@ URI and so its canonical identity, and references pinned during the revision ser
 is a re-pinning exercise across every `!!id`, `!!import` and constant here, not a rename.
 
 **Immutability binds a *published* schema, and nothing here is published yet.** §3.5 makes a schema immutable
-once it is available for someone else to pin — that is what the rule protects: a document that named it must go
-on resolving. Until this project is released, **edit the file in place**: a project-owned name carries no
-version (below), so there is nothing to bump. A release fixes each document under its identity.
+once it is available for someone else to pin, so a document that named it goes on resolving. Until this project is
+released, **edit the file in place**: a project-owned name carries no version (below). A release fixes each document
+under its identity.
+
+**Editing a `.tn` file this project owns changes its holder's `SHA256`**, the content-hash digest ([TSON-SCHEMA] §10.2)
+a `Tson` checks against the text when it loads the holder's `LIBRARY`. Each holder's test asserts
+`SHA256 == TsonContentHash.sha256(source())` and its failure message gives the digest to write.
 
 **Once this *is* published**, the rule is the real one and the machinery is already here: a shape change is a new identity
-beside the old, `TsonProblemSchema.publishedSources()` returns the whole history and the demos publish all of it;
-`publishedById()` is the same keyed by identity, for a caller wiring a schema source by hand. Two traps worth knowing:
+beside the old, `TsonHttpSchema.publishedById()` is keyed by identity, built from the libraries' text, for a server
+publishing the layers and for a caller wiring a schema source by hand. Two traps worth knowing:
 
 - **A hand-wired source serving the current text at a superseded URI fails as an "identity mismatch"** from
   the loader — a long way from the map that was actually wrong. Use `publishedById()` even at one version.
@@ -132,7 +136,7 @@ complete is that no `2026/<previous>` string survives anywhere, and then a green
 move at the same time, so a missed one fails to resolve rather than resolving to something stale. The problem `type`
 URIs under `https://ltr8.io/2026/<revision>/http/problems/` move with them. **A revision can move more than
 identities** — the header's directives, the path a bundled name is written by — so the substitution is the floor and
-the build is the check.
+the build is the check. A changed identity is a changed document, so each holder's `SHA256` moves with it (above).
 
 The survivor search misses some things. The substitution reaches the orientation files too: the root and module
 `CLAUDE.md`s and `.claude/agents/code-editor.md` carry the identity prefix. Two things carry the revision without a

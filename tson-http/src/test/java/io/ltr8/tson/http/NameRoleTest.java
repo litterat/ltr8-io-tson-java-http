@@ -53,8 +53,8 @@ class NameRoleTest {
         Map<String, String> lib = new LinkedHashMap<>();
         lib.put(META_ID, META);
         lib.put(DOC_ID, doc);
-        Tson tson = Tson.of(OrdersExamples.bindVocabulary(ProcessorConfig.defaults()
-                .withSchemaAccess(SchemaAccess.of(SchemaSource.ofMap(lib)))));
+        Tson tson = TsonHttpSchema.tson(ProcessorConfig.defaults()
+                .withSchemaAccess(SchemaAccess.of(SchemaSource.ofMap(lib))));
         List<Diagnostic> meta = tson.validateSchema(META);
         assertEquals(List.of(), meta, () -> "the probe meta itself: " + meta);
         return tson.validateSchema(doc);
@@ -95,8 +95,8 @@ class NameRoleTest {
         String meta = META.replace("  by_exchange_name => !meta.namespace",
                 "  by_text => !meta.namespace { key_type: text  value_type: exchange }\n"
                 + "          by_exchange_name => !meta.namespace");
-        Tson tson = Tson.of(OrdersExamples.bindVocabulary(ProcessorConfig.defaults()
-                .withSchemaAccess(SchemaAccess.of(SchemaSource.ofMap(Map.of())))));
+        Tson tson = TsonHttpSchema.tson(ProcessorConfig.defaults()
+                .withSchemaAccess(SchemaAccess.of(SchemaSource.ofMap(Map.of()))));
         String refused = only(tson.validateSchema(meta));
         assertTrue(refused.contains("by_text") && refused.contains("text"), refused);
     }

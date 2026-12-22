@@ -1,24 +1,35 @@
 package io.ltr8.tson.http;
 
+import io.ltr8.bind.DataBindException;
+import io.ltr8.bind.DataNameBinder;
+import io.ltr8.bind.annotation.Typename;
 import io.ltr8.tson.Tson;
 import io.ltr8.tson.base.Diagnostic;
 import io.ltr8.tson.base.ProcessorConfig;
 import io.ltr8.tson.base.source.SchemaAccess;
 import io.ltr8.tson.base.source.SchemaSource;
+import io.ltr8.tson.compiler.TsonContentHash;
 import io.ltr8.tson.http.TsonRequestPlacement.Location;
 import io.ltr8.tson.http.schema.ApiKey;
 import io.ltr8.tson.http.schema.ApiKeyIn;
+import io.ltr8.tson.http.schema.Binding;
+import io.ltr8.tson.http.schema.Document;
 import io.ltr8.tson.http.schema.Endpoint;
+import io.ltr8.tson.http.schema.Exemption;
 import io.ltr8.tson.http.schema.HttpAuth;
 import io.ltr8.tson.http.schema.HttpProjection;
 import io.ltr8.tson.http.schema.HttpVerb;
+import io.ltr8.tson.http.schema.Operation;
+import io.ltr8.tson.http.schema.Resource;
 import io.ltr8.tson.http.schema.SecurityScheme;
 import io.ltr8.tson.service.TsonExchangeName;
 import io.ltr8.tson.service.TsonBindings;
 import io.ltr8.tson.service.TsonServiceSchema;
+import io.ltr8.tson.service.schema.Protocol;
+import io.ltr8.tson.schema.TsonLibrary;
 import org.junit.jupiter.api.Test;
 
-import java.util.LinkedHashMap;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -88,14 +99,8 @@ class TsonHttpSchemaTest {
             }""";
 
     private static Tson tson(String api) {
-        Map<String, String> lib = new LinkedHashMap<>();
-        lib.putAll(TsonHttpSchema.publishedById());
-        lib.put(ORDER_ID, ORDER);
-        lib.putAll(TsonProblemSchema.publishedById());
-        lib.put(API_ID, api);
-        return Tson.of(ProcessorConfig.defaults()
-                .withSchemaAccess(SchemaAccess.of(SchemaSource.ofMap(lib)))
-                .withDataBindContext(TsonBindings.of(TsonHttpSchema.bindings())));
+        return TsonHttpSchema.tson(ProcessorConfig.defaults()
+                .withSchemaAccess(SchemaAccess.of(SchemaSource.ofMap(Map.of(ORDER_ID, ORDER, API_ID, api)))));
     }
 
     private static Tson resolved(String api) {
@@ -194,30 +199,39 @@ class TsonHttpSchemaTest {
 
     /**
      * The http layer is a document a server publishes, so its own identity has to be what it says; and a server
-     * publishing it publishes the {@code service.tn} it imports, or a client fetching it cannot resolve it.
+     * publishing it publishes the {@code service.tn} it imports, or a client fetching it cannot resolve it, and the
+     * {@code problem.tn} every error body names.
      */
     @Test
     void theHttpSchemaDeclaresTheIdentityItIsServedAt() {
         assertTrue(TsonHttpSchema.source().startsWith("!!id:\"" + TsonHttpSchema.ID + "\""),
                 TsonHttpSchema.source().lines().findFirst().orElse(""));
         assertTrue(TsonHttpSchema.source().contains("!!import:\"" + TsonServiceSchema.ID + "\""));
-        assertEquals(List.of(TsonHttpSchema.source()), TsonHttpSchema.publishedSources());
+        assertEquals(TsonHttpSchema.ID, TsonHttpSchema.LIBRARY.id());
+        assertEquals(TsonHttpSchema.SHA256, TsonHttpSchema.LIBRARY.sha256());
+        assertEquals(List.of(TsonServiceSchema.LIBRARY, TsonProblemSchema.LIBRARY, TsonHttpSchema.LIBRARY),
+                TsonHttpSchema.LIBRARIES);
         assertEquals(Map.of(TsonHttpSchema.ID, TsonHttpSchema.source(), TsonServiceSchema.ID,
-                TsonServiceSchema.source()), TsonHttpSchema.publishedById());
+                TsonServiceSchema.source(), TsonProblemSchema.ID, TsonProblemSchema.source()),
+                TsonHttpSchema.publishedById());
+    }
+
+    /** {@link TsonHttpSchema#SHA256} is the packaged text's digest; an edit to {@code http.tn} says what to write. */
+    @Test
+    void theDigestIsThePackagedText() {
+        String actual = TsonContentHash.sha256(TsonHttpSchema.source().getBytes(StandardCharsets.UTF_8));
+        assertEquals(actual, TsonHttpSchema.SHA256, () -> "http.tn's digest is " + actual
+                + "; write it as TsonHttpSchema.SHA256");
     }
 
     /**
-     * <b>{@code http.tn} resolves</b> from what {@link TsonHttpSchema#publishedById()} holds. Its namespace is
-     * its own entries under {@code http} and its closure's, {@code service.tn}'s among them, so {@code http.projection}
-     * and {@code service.protocol} are both in it; and {@code service} holds the protocol side alone, no HTTP member
-     * left under it.
+     * <b>{@code http.tn} loads from its library.</b> Its namespace is its own entries under {@code http} and its
+     * closure's, {@code service.tn}'s among them, so {@code http.projection} and {@code service.protocol} are both in
+     * it; and {@code service} holds the protocol side alone, no HTTP member left under it.
      */
     @Test
-    void theHttpSchemaResolvesFromWhatItPublishes() {
-        Tson tson = Tson.of(ProcessorConfig.defaults()
-                .withSchemaAccess(SchemaAccess.of(SchemaSource.ofMap(TsonHttpSchema.publishedById())))
-                .withDataBindContext(TsonBindings.of(TsonHttpSchema.bindings())));
-        assertEquals(List.of(), tson.validateSchema(TsonHttpSchema.source()));
+    void theHttpSchemaLoadsFromItsLibrary() {
+        Tson tson = TsonHttpSchema.tson(ProcessorConfig.defaults());
         Set<String> names = tson.schemaRegistry().get(TsonHttpSchema.ID).orElseThrow().entries()
                 .keySet();
         assertTrue(names.containsAll(Set.of("http", "http.projection", "http.verb", "http.auth", "service.protocol")),
@@ -228,39 +242,59 @@ class TsonHttpSchemaTest {
     }
 
     /**
-     * Both layers' records bind through one map, keyed by qualified name: every entry of {@link
-     * TsonServiceSchema#bindings()} unchanged, and {@code http.tn}'s records under {@code http}, the key set exactly
-     * those names; and an application binding one of {@code service.tn}'s names is refused.
+     * Both layers' records bind through their libraries, by qualified name: {@code service.tn}'s and {@code
+     * http.tn}'s, whatever the application's map says of those names; and a second library binding one of them is
+     * refused when the {@code Tson} is built, since within one closure a name means one thing.
      */
     @Test
-    void bothLayersBindThroughOneMap() {
-        Map<String, Class<?>> bindings = TsonHttpSchema.bindings();
-        assertTrue(bindings.entrySet().containsAll(TsonServiceSchema.bindings().entrySet()), "" + bindings);
-        assertEquals(Set.of("service.protocol", "service.exchange", "service.signature", "http.projection",
-                "http.resource", "http.endpoint", "http.operation", "http.binding", "http.document", "http.exemption",
-                "http.verb", "http.security_scheme", "http.auth", "http.api_key", "http.api_key_in"), bindings.keySet());
-        assertEquals(HttpProjection.class, bindings.get("http.projection"));
-        assertEquals(HttpVerb.class, bindings.get("http.verb"));
-        assertEquals(Endpoint.class, bindings.get("http.endpoint"));
-        assertTrue(assertThrows(IllegalArgumentException.class, () -> TsonHttpSchema.bindingsWith(
-                Map.of("service.protocol", String.class))).getMessage().contains("service.tn's vocabulary"));
+    void bothLayersBindThroughTheirLibraries() throws DataBindException {
+        assertEquals(Set.of(HttpProjection.class, Resource.class, Endpoint.class, Operation.class, Binding.class,
+                Document.class, Exemption.class, HttpVerb.class, SecurityScheme.class, HttpAuth.class, ApiKey.class,
+                ApiKeyIn.class), Set.copyOf(TsonHttpSchema.LIBRARY.bound()));
+        DataNameBinder binder = TsonHttpSchema.tson(ProcessorConfig.defaults()
+                .withDataBindContext(TsonBindings.of(Map.of("service.protocol", String.class))))
+                .dataBindContext().nameBinder();
+        assertEquals(Protocol.class, binder.resolve("service.protocol"));
+        assertEquals(HttpProjection.class, binder.resolve("http.projection"));
+        assertEquals(HttpVerb.class, binder.resolve("http.verb"));
+        assertEquals(Endpoint.class, binder.resolve("http.endpoint"));
+        IllegalArgumentException refused = assertThrows(IllegalArgumentException.class,
+                () -> rivalOver(TsonHttpSchema.LIBRARIES));
+        assertTrue(refused.getMessage().contains("'http.auth'"), refused.getMessage());
     }
 
     /**
      * The security schemes bind as the endpoints do: the abstract base to a sealed interface, each subtype to its
-     * record, the enum as {@code http.verb} does; and an application binding one of those names is refused, since
-     * within one closure a name means one thing.
+     * record, the enum as {@code http.verb} does, whatever the application's map says of those names.
      */
     @Test
-    void theSecuritySchemesBindToTheirRecords() {
-        Map<String, Class<?>> bindings = TsonHttpSchema.bindings();
-        assertEquals(SecurityScheme.class, bindings.get("http.security_scheme"));
-        assertEquals(HttpAuth.class, bindings.get("http.auth"));
-        assertEquals(ApiKey.class, bindings.get("http.api_key"));
-        assertEquals(ApiKeyIn.class, bindings.get("http.api_key_in"));
-        assertTrue(assertThrows(IllegalArgumentException.class, () -> TsonHttpSchema.bindingsWith(
-                Map.of("http.auth", String.class))).getMessage().contains("'http.auth' is bound by the application and "
-                + "by http.tn's vocabulary"));
+    void theSecuritySchemesBindToTheirRecords() throws DataBindException {
+        DataNameBinder binder = TsonHttpSchema.tson(ProcessorConfig.defaults()
+                .withDataBindContext(TsonBindings.of(Map.of("http.auth", String.class))))
+                .dataBindContext().nameBinder();
+        assertEquals(SecurityScheme.class, binder.resolve("http.security_scheme"));
+        assertEquals(HttpAuth.class, binder.resolve("http.auth"));
+        assertEquals(ApiKey.class, binder.resolve("http.api_key"));
+        assertEquals(ApiKeyIn.class, binder.resolve("http.api_key_in"));
+    }
+
+    /** A {@code Tson} over the standard libraries, {@code layers}, and a library binding {@link Rival}. */
+    private static Tson rivalOver(List<TsonLibrary> layers) {
+        String text = """
+                !!id:"https://schemas.example.com/2026/40/rival.tn"
+                !!import:"https://tson.io/2026/40/m/core.tn"
+                !schema {
+                  rival => { name: text }
+                }""";
+        TsonLibrary rival = TsonLibrary.of("https://schemas.example.com/2026/40/rival.tn",
+                TsonContentHash.sha256(text.getBytes(StandardCharsets.UTF_8)), () -> text).binds(Rival.class).build();
+        return Tson.builder().libraries(TsonServiceSchema.STANDARD)
+                .libraries(layers).library(rival).build();
+    }
+
+    /** A class declaring {@code http.tn}'s {@code http.auth}, bound by an application or a second library. */
+    @Typename(name = "http.auth")
+    public record Rival(String name) {
     }
 
     // ── paths, media types, documents and errors ──

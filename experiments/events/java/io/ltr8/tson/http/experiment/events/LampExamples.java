@@ -24,9 +24,9 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * The experiment's documents, each served at the identity its own {@code !!id} declares, beside the shipped layers,
- * {@code problem.tn} and {@code rpc.tn} they import, and the {@code Tson} that resolves them. The lamp's records bind
- * by their names in {@code lamp-types-1.tn}.
+ * The experiment's documents, each served at the identity its own {@code !!id} declares, beside the {@code rpc.tn}
+ * they import, and the {@code Tson} that resolves them, over the shipped layers' libraries, which hold the layers and
+ * {@code problem.tn}. The lamp's records bind by their names in {@code lamp-types-1.tn}.
  */
 final class LampExamples {
 
@@ -86,13 +86,16 @@ final class LampExamples {
         return library;
     }
 
-    /** A {@code Tson} over {@code library}, binding both shipped layers, the lamp's records and {@code extra}. */
+    /**
+     * A {@code Tson} over the shipped layers' libraries and {@code library}, binding the lamp's records and {@code
+     * extra}.
+     */
     static Tson tson(Map<String, String> library, Map<String, Class<?>> extra) {
         Map<String, Class<?>> application = new LinkedHashMap<>(APPLICATION);
         application.putAll(extra);
-        return Tson.of(ProcessorConfig.defaults()
+        return TsonHttpSchema.tson(ProcessorConfig.defaults()
                 .withSchemaAccess(SchemaAccess.of(SchemaSource.ofMap(library)))
-                .withDataBindContext(TsonBindings.of(TsonHttpSchema.bindingsWith(application))));
+                .withDataBindContext(TsonBindings.of(application)));
     }
 
     /** A {@code Tson} over {@link #library()} with every document in {@code ids} resolved, each refusing nothing. */

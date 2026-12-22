@@ -109,7 +109,7 @@ schema map `service => !schema { … }` and every entry of `http.tn` of `http`, 
 as from outside it (`value_type: service.exchange`); a bare `signature` there is unresolved. A qualified annotation is
 reported under the name written, so the reader asks `Annotations` for `service.safe`, an entry applying
 `service.protocol` reports that qualified name, and each bound record's `@Typename` is its qualified name
-(`http.binding`, `service.exchange`), as `TsonServiceSchema.bindings()` and `TsonHttpSchema.bindings()` key them.
+(`http.binding`, `service.exchange`), as `TsonServiceSchema.LIBRARY` and `TsonHttpSchema.LIBRARY` bind them.
 
 Exchanges are keys inside their protocol and endpoints are values under a path and a verb, so nothing needs an invented
 operationId. `demo/schemas/orders-api-1.tn` binds a protocol in an http projection; `validate-api-1.tn` is web-service

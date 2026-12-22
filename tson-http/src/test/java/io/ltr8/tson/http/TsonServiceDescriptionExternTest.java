@@ -2,6 +2,7 @@ package io.ltr8.tson.http;
 
 import io.ltr8.bind.DataBindException;
 import io.ltr8.bind.DataNameBinder;
+import io.ltr8.bind.annotation.Typename;
 import io.ltr8.tson.Tson;
 import io.ltr8.tson.base.CanonicalIdentity;
 import io.ltr8.tson.base.ProcessorConfig;
@@ -11,6 +12,7 @@ import io.ltr8.tson.http.TsonRequestPlacement.Location;
 import io.ltr8.tson.http.probe.extern.OrderV1;
 import io.ltr8.tson.http.probe.extern.OrderV2;
 import io.ltr8.tson.http.schema.HttpProjection;
+import io.ltr8.tson.schema.TsonLibrary;
 import io.ltr8.tson.schema.meta.TypeRef;
 import io.ltr8.tson.service.TsonBindings;
 import io.ltr8.tson.service.TsonServiceSchema;
@@ -22,6 +24,7 @@ import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 import static io.ltr8.tson.http.ExternExamples.API;
 import static io.ltr8.tson.http.ExternExamples.DESCRIPTION;
@@ -239,45 +242,59 @@ class TsonServiceDescriptionExternTest {
     // ── what the binder is asked ──
 
     /**
-     * <b>Bound per schema, both layers are keyed, each under its own identity</b>: {@code http.tn}'s map binds the
-     * projection, and a protocol {@code service.tn} declares binds only through {@code service.tn}'s. Keyed under
-     * {@code http.tn} alone, the protocol a projection binds is held as a tree, and the reader refuses it saying so and
-     * offering the likely fix.
+     * <b>A {@code Tson} not built over the layers' libraries binds none of their records</b>, so each layer's records
+     * bind only where the application's context happens to name them. Here the layers are reached through the schema
+     * source and the context binds per schema, keyed under {@code http.tn} alone: the projection binds, the protocol
+     * it binds, which {@code service.tn} declares, is held as a tree, and the reader refuses it saying so and offering
+     * the fix, a {@code Tson} built over {@code TsonHttpSchema.LIBRARIES}.
      */
     @Test
-    void aProtocolLeftUnboundByPerSchemaBindingsIsRefused() {
-        Tson tson = Tson.of(ProcessorConfig.defaults()
-                .withSchemaAccess(SchemaAccess.of(SchemaSource.ofMap(ExternExamples.library(DESCRIPTION))))
-                .withDataBindContext(TsonBindings.bySchema(Map.of(TsonHttpSchema.ID, TsonHttpSchema.bindings(),
-                        ORDER_1, Map.of("order", OrderV1.class), ORDER_2, Map.of("order", OrderV2.class)))));
+    void aProtocolLeftUnboundWithoutTheLibrariesIsRefused() {
+        Tson tson = withoutLibraries(Map.of(TsonHttpSchema.ID, declared(TsonHttpSchema.LIBRARY),
+                ORDER_1, Map.of("order", OrderV1.class), ORDER_2, Map.of("order", OrderV2.class)));
         tson.resolve(DESCRIPTION);
         assertEquals("'orders_http' binds 'orders', whose value is not a bound " + Protocol.class.getName() + " but is "
-                + "held as TsonRecord -- likely service.tn's records bind to no class here: bind them through "
-                + "TsonHttpSchema.bindingsWith, or key TsonServiceSchema.bindings under service.tn's identity in "
-                + "TsonBindings.bySchema",
+                + "held as TsonRecord -- likely service.tn's records bind to no class here: build the Tson over "
+                + "TsonHttpSchema.LIBRARIES, which binds them",
                 assertThrows(IllegalArgumentException.class, () -> TsonHttpSchema.describedBy(tson, API))
                         .getMessage());
     }
 
     /**
-     * And keyed under {@code service.tn} alone, the protocol binds but the projection is held as a tree, and the
-     * reader refuses it naming both remedies: {@code http.tn}'s records merged through {@code bindingsWith}, or keyed
-     * under {@code http.tn}'s identity.
+     * And from the other side: with no library binding {@code http.tn}'s records and the context keyed under {@code
+     * service.tn} alone, the protocol binds but the projection is held as a tree, and the reader refuses it naming
+     * both remedies: the {@code Tson} built over the layers' libraries, and a description's own endpoint subtype
+     * bound in the application's context.
      */
     @Test
-    void aProjectionLeftUnboundByPerSchemaBindingsIsRefused() {
-        Tson tson = Tson.of(ProcessorConfig.defaults()
-                .withSchemaAccess(SchemaAccess.of(SchemaSource.ofMap(ExternExamples.library(DESCRIPTION))))
-                .withDataBindContext(TsonBindings.bySchema(Map.of(TsonServiceSchema.ID, TsonServiceSchema.bindings(),
-                        ORDER_1, Map.of("order", OrderV1.class), ORDER_2, Map.of("order", OrderV2.class)))));
+    void aProjectionLeftUnboundWithoutTheLibrariesIsRefused() {
+        Tson tson = withoutLibraries(Map.of(TsonServiceSchema.ID, declared(TsonServiceSchema.LIBRARY),
+                ORDER_1, Map.of("order", OrderV1.class), ORDER_2, Map.of("order", OrderV2.class)));
         tson.resolve(DESCRIPTION);
         assertEquals("'orders_http' applies http.projection, and its value did not bind to "
                 + HttpProjection.class.getName() + " but is held as TsonRecord -- a type written in it binds to no "
-                + "class: bind http.tn's records and a description's own endpoint subtype through "
-                + "TsonHttpSchema.bindingsWith, or key TsonHttpSchema.bindings under http.tn's identity "
-                + "in TsonBindings.bySchema",
+                + "class: build the Tson over TsonHttpSchema.LIBRARIES, so http.tn's records bind, and bind a "
+                + "description's own endpoint subtype in the application's bind context",
                 assertThrows(IllegalArgumentException.class, () -> TsonHttpSchema.describedBy(tson, API))
                         .getMessage());
+    }
+
+    /**
+     * A {@code Tson} over the standard libraries alone, the layers and the description reached through the schema
+     * source, binding {@code bySchema}.
+     */
+    private static Tson withoutLibraries(Map<String, Map<String, Class<?>>> bySchema) {
+        Map<String, String> library = ExternExamples.library(DESCRIPTION);
+        library.putAll(TsonHttpSchema.publishedById());
+        return Tson.of(ProcessorConfig.defaults()
+                .withSchemaAccess(SchemaAccess.of(SchemaSource.ofMap(library)))
+                .withDataBindContext(TsonBindings.bySchema(bySchema)));
+    }
+
+    /** The classes {@code library} binds, by the name each declares. */
+    private static Map<String, Class<?>> declared(TsonLibrary library) {
+        return library.bound().stream().collect(Collectors.toMap(
+                bound -> bound.getAnnotation(Typename.class).name(), bound -> bound));
     }
 
     /**
@@ -290,10 +307,9 @@ class TsonServiceDescriptionExternTest {
      */
     @Test
     void twoVersionsBindToTwoClassesThroughOneContext() {
-        Tson tson = Tson.of(ProcessorConfig.defaults()
+        Tson tson = TsonHttpSchema.tson(ProcessorConfig.defaults()
                 .withSchemaAccess(SchemaAccess.of(SchemaSource.ofMap(ExternExamples.library(DESCRIPTION))))
-                .withDataBindContext(TsonBindings.bySchema(Map.of(TsonServiceSchema.ID, TsonServiceSchema.bindings(),
-                        TsonHttpSchema.ID, TsonHttpSchema.bindings(),
+                .withDataBindContext(TsonBindings.bySchema(Map.of(
                         ORDER_1, Map.of("order", OrderV1.class), ORDER_2, Map.of("order", OrderV2.class)))));
         tson.resolve(DESCRIPTION);
         TsonServiceDescription described = TsonHttpSchema.describedBy(tson, API);
@@ -411,22 +427,21 @@ class TsonServiceDescriptionExternTest {
                                 + "      put_note => { request: order_key_v1  response: order_v1 }")
                 .replace("\"/v2/orders/{id}\" =>", "\"/v1/notes/{id}\" => { POST => !http.binding { exchange: "
                         + "orders.exchanges.put_note } }\n      \"/v2/orders/{id}\" =>");
-        Tson tson = Tson.of(ProcessorConfig.defaults()
+        Tson tson = TsonHttpSchema.tson(ProcessorConfig.defaults()
                 .withSchemaAccess(SchemaAccess.of(SchemaSource.ofMap(ExternExamples.library(noted))))
-                .withDataBindContext(TsonBindings.bySchema(Map.of(TsonServiceSchema.ID, TsonServiceSchema.bindings(),
-                        TsonHttpSchema.ID, TsonHttpSchema.bindings(), ExternExamples.KEYS, keys))));
+                .withDataBindContext(TsonBindings.bySchema(Map.of(ExternExamples.KEYS, keys))));
         tson.resolve(noted);
         return TsonHttpSchema.describedBy(tson, API);
     }
 
     /**
-     * A {@code Tson} over {@code library} binding {@code application} by name beside the layer's vocabulary, the
+     * A {@code Tson} over the layers' libraries and {@code library}, binding {@code application} by name, the
      * description resolved.
      */
     static Tson boundByName(Map<String, String> library, Map<String, Class<?>> application) {
-        Tson tson = Tson.of(ProcessorConfig.defaults()
+        Tson tson = TsonHttpSchema.tson(ProcessorConfig.defaults()
                 .withSchemaAccess(SchemaAccess.of(SchemaSource.ofMap(library)))
-                .withDataBindContext(TsonBindings.of(TsonHttpSchema.bindingsWith(application))));
+                .withDataBindContext(TsonBindings.of(application)));
         tson.resolve(library.get(API));
         return tson;
     }

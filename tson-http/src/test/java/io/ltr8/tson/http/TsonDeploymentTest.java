@@ -3,6 +3,7 @@ package io.ltr8.tson.http;
 import io.ltr8.tson.base.Diagnostic;
 import io.ltr8.tson.base.ProcessorConfig;
 import io.ltr8.tson.base.ReadException;
+import io.ltr8.tson.compiler.TsonContentHash;
 import io.ltr8.tson.base.policy.IdentifierPolicy;
 import io.ltr8.tson.base.policy.LimitsPolicy;
 import io.ltr8.tson.base.policy.ProcessorPolicy;
@@ -11,8 +12,10 @@ import io.ltr8.tson.http.schema.deployment.TsonDeployment;
 import io.ltr8.unicode.identifier.RestrictionLevel;
 import org.junit.jupiter.api.Test;
 
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -45,6 +48,31 @@ class TsonDeploymentTest {
 
     private static final String DEFAULT_IDENTIFIERS =
             "{ level: HIGHLY_RESTRICTIVE  per_segment: false  skeleton_distinctness: true  permitting: [] }";
+
+    /**
+     * {@link TsonDeploymentSchema#SHA256} is the packaged text's digest; an edit to {@code deployment.tn} says what to
+     * write.
+     */
+    @Test
+    void theDigestIsThePackagedText() {
+        String actual = TsonContentHash.sha256(TsonDeploymentSchema.source().getBytes(StandardCharsets.UTF_8));
+        assertEquals(actual, TsonDeploymentSchema.SHA256, () -> "deployment.tn's digest is " + actual
+                + "; write it as TsonDeploymentSchema.SHA256");
+    }
+
+    /**
+     * The library binds {@code deployment.tn}'s records; the {@code policy.tn} types a descriptor uses are data, bound
+     * through {@link TsonDeploymentSchema#policyBindings()}.
+     */
+    @Test
+    void theLibraryBindsTheDescriptorRecords() {
+        assertEquals(TsonDeploymentSchema.ID, TsonDeploymentSchema.LIBRARY.id());
+        assertEquals(List.of(TsonDeployment.class, TsonDeployment.Listener.class,
+                TsonDeployment.AcceptanceProfile.class), TsonDeploymentSchema.LIBRARY.bound());
+        assertEquals(List.of(TsonDeploymentSchema.LIBRARY), TsonDeploymentSchema.LIBRARIES);
+        assertEquals(Set.of("policy.restriction_level", "policy.processor", "policy.identifier_policy",
+                "policy.token_policy", "policy.limits"), TsonDeploymentSchema.policyBindings().keySet());
+    }
 
     @Test
     void aDescriptorReadsAsWritten() {

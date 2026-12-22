@@ -135,7 +135,7 @@ public final class ExternExamples {
         return library;
     }
 
-    /** A {@code Tson} over the library, the layer's vocabulary bound, with {@code description} resolved. */
+    /** A {@code Tson} over the layers' libraries and the library, with {@code description} resolved. */
     public static Tson described(String description) {
         Tson tson = OrdersExamples.tson(library(description));
         tson.resolve(description);

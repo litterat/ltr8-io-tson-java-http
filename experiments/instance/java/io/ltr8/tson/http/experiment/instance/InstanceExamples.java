@@ -73,7 +73,7 @@ final class InstanceExamples {
         return "!!id:\"" + SELF_LISTING_API_ID + "\"\n!!import:\"" + INSTANCE_ID + "\"\n" + api.substring(own.length());
     }
 
-    /** Every orders example, both layers, {@code problem.tn}, {@code instance.tn} and the two schemas reaching it. */
+    /** Every orders example, {@code instance.tn} and the two schemas reaching it; the layers load as libraries. */
     static Map<String, String> library() {
         Map<String, String> lib = OrdersExamples.library();
         lib.put(INSTANCE_ID, INSTANCE);
@@ -82,18 +82,21 @@ final class InstanceExamples {
         return lib;
     }
 
-    /** The listing's kinds and {@code listing} bound to {@code listing}, beside both layers' records. */
+    /**
+     * The listing's kinds and {@code listing} bound to {@code listing}; the layers' records bind through their
+     * libraries.
+     */
     static Map<String, Class<?>> bindings(Class<?> listing) {
         Map<String, Class<?>> own = new LinkedHashMap<>();
         own.put("instance.listing", listing);
         own.put("instance.object", ListedObject.class);
         own.put("instance.resource", ListedResource.class);
         own.put("instance.document", ListedDocument.class);
-        return TsonHttpSchema.bindingsWith(own);
+        return own;
     }
 
     static Tson tson(Map<String, String> library, Class<?> listing) {
-        return Tson.of(ProcessorConfig.defaults()
+        return TsonHttpSchema.tson(ProcessorConfig.defaults()
                 .withSchemaAccess(SchemaAccess.of(SchemaSource.ofMap(library)))
                 .withDataBindContext(TsonBindings.of(bindings(listing))));
     }

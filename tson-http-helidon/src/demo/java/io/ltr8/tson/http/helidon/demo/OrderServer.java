@@ -11,7 +11,6 @@ import io.ltr8.tson.http.TsonRoute;
 import io.ltr8.tson.http.TsonHttpCodec;
 import io.ltr8.tson.http.TsonHttpException;
 import io.ltr8.tson.http.TsonHttpSchema;
-import io.ltr8.tson.http.TsonProblemSchema;
 import io.ltr8.tson.http.TsonSchemaCatalog;
 import io.ltr8.tson.http.TsonSchemaHeader;
 import io.ltr8.tson.http.TsonServiceCoverage;
@@ -24,7 +23,6 @@ import io.ltr8.tson.http.schema.problem.TsonProblemDiagnostic;
 import io.ltr8.tson.service.TsonBindings;
 
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -125,14 +123,13 @@ public final class OrderServer {
      */
     public static WebServer start(int port) {
         Map<String, Class<?>> bindings = Map.of("order", Order.class, "sku_not_found", SkuNotFound.class);
-        Map<String, String> schemas = new HashMap<>(Map.of(SCHEMA_ID, SCHEMA,
-                TsonProblemSchema.ID, TsonProblemSchema.source(), API_ID, API));
-        schemas.putAll(TsonHttpSchema.publishedById());
-        // One bind context for the data and the description: without the records of http.tn and service.tn in
-        // it, the API schema below holds its endpoints as trees and nothing can read them.
-        Tson tson = Tson.of(ProcessorConfig.defaults()
+        Map<String, String> schemas = Map.of(SCHEMA_ID, SCHEMA, API_ID, API);
+        // http.tn, the service.tn it imports and problem.tn load as libraries, which bind their records to the
+        // layer's classes, so the API schema below reads as bound endpoints; the bind context names only this
+        // application's types.
+        Tson tson = TsonHttpSchema.tson(ProcessorConfig.defaults()
                 .withSchemaAccess(SchemaAccess.of(SchemaSource.ofMap(schemas)))
-                .withDataBindContext(TsonBindings.of(TsonHttpSchema.bindingsWith(bindings))));
+                .withDataBindContext(TsonBindings.of(bindings)));
         tson.resolve(SCHEMA);
         // Resolving the description is what checks it: a payload type nothing declares fails startup here,
         // rather than being published as a contract no client can act on.
@@ -143,10 +140,11 @@ public final class OrderServer {
         TsonServiceDescription described = TsonHttpSchema.describedBy(tson, API_ID);
 
         // Every type this server writes, warmed now rather than on a request thread -- derived from the
-        // description's payload types rather than listed, so a response type added there cannot be missed.
+        // description's payload types rather than listed, so a response type added there cannot be missed, and
+        // asked of the Tson's own binder, so a type a library binds is warmed beside this application's.
         // A warm-up, not a correctness measure: a concurrent first write settles by keeping the winner's
         // descriptor, so this buys latency rather than safety.
-        codec.prepareToWrite(described.boundClasses(bindings).toArray(Class<?>[]::new));
+        codec.prepareToWrite(described.boundClasses().toArray(Class<?>[]::new));
 
         // The description is a contract, so hold this server to it before it accepts anything. `serving`
         // hands back the endpoint, which is where the path and the media types below come from -- and refuses
@@ -202,7 +200,7 @@ public final class OrderServer {
                     // The API description is a schema too, so the catalog serves it like everything else.
                     TsonRoute getSchema = coverage.serving(HttpVerb.GET, "/{+schemaPath}");
                     routing.any(TsonHandler.asHandler(codec,
-                            schemaRoute(getSchema, catalog(described, schemas))));
+                            schemaRoute(getSchema, catalog(described, schemas, TsonHttpSchema.publishedById()))));
                     coverage.requireComplete();
                 })
                 .build()
@@ -233,8 +231,10 @@ public final class OrderServer {
 
     /**
      * What this server publishes, <b>derived from its own description</b> rather than listed: the description,
-     * the meta layer governing it, and its imports transitively -- everything a client needs to resolve the
-     * contract it was given. The bundled standard library is excluded; a client already has it.
+     * the layers governing it, and its imports transitively -- everything a client needs to resolve the contract
+     * it was given. The bundled standard library is excluded; a client already has it. The layers' documents are
+     * loaded from their libraries rather than the schema source, so their text is {@code layers}, the libraries'
+     * own.
      *
      * <p>Deriving makes what is published and what the description references the same thing, so a schema
      * referenced but not published is impossible rather than merely tested for.
@@ -242,10 +242,11 @@ public final class OrderServer {
      * <p>§3.5 still applies to what goes in: when a published schema is superseded, both versions stay served,
      * because a document that named the old one must go on resolving.
      */
-    private static TsonSchemaCatalog catalog(TsonServiceDescription described, Map<String, String> schemas) {
+    private static TsonSchemaCatalog catalog(TsonServiceDescription described, Map<String, String> schemas,
+                                             Map<String, String> layers) {
         List<String> published = new ArrayList<>();
         for (String id : described.referencedSchemas()) {
-            String source = schemas.get(id);
+            String source = schemas.getOrDefault(id, layers.get(id));
             if (source == null) {
                 // Reachable only if a schema resolved from somewhere this map does not hold -- which would
                 // mean publishing a description a client cannot follow.

@@ -1,12 +1,12 @@
 package io.ltr8.tson.http.probe;
 
+import io.ltr8.bind.DataBindContext;
 import io.ltr8.bind.annotation.Annotations;
 import io.ltr8.bind.DataNameBinder;
 import io.ltr8.tson.Tson;
 import io.ltr8.tson.base.Diagnostic;
 import io.ltr8.tson.base.DiagnosticsReceiver;
 import io.ltr8.tson.base.ProcessorConfig;
-import io.ltr8.tson.base.bind.AtomContext;
 import io.ltr8.tson.base.source.SchemaAccess;
 import io.ltr8.tson.base.source.SchemaSource;
 import io.ltr8.tson.http.probe.schemasplit.Binding;
@@ -228,7 +228,7 @@ class SchemaSplitProbeTest {
     /** A description importing the http schema and the domain, and not the protocol schema. */
     static final String HTTP_ONLY = schema(header(HTTP_ONLY_ID, HTTP_ID, DOMAIN_ID), PROTOCOL_ENTRY, PROJECTION_ENTRY);
 
-    /** The name binder's map, keyed by qualified name across both layers, as {@code TsonHttpSchema.bindings()} is. */
+    /** The name binder's map, keyed by qualified name across both layers, as the layers' libraries bind them. */
     static Map<String, Class<?>> bindings(String root) {
         Map<String, Class<?>> bound = new LinkedHashMap<>();
         bound.put("service.signature", Signature.class);
@@ -278,7 +278,7 @@ class SchemaSplitProbeTest {
     static Tson tson(Map<String, String> documents, Map<String, Class<?>> bound) {
         return Tson.of(ProcessorConfig.defaults()
                 .withSchemaAccess(SchemaAccess.of(SchemaSource.ofMap(documents)))
-                .withDataBindContext(AtomContext.defaultContext().toBuilder()
+                .withDataBindContext(DataBindContext.builder()
                         .nameBinder(DataNameBinder.ofMap(bound)).build()));
     }
 

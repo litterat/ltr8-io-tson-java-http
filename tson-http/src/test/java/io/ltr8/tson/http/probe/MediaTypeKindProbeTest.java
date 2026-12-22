@@ -1,10 +1,10 @@
 package io.ltr8.tson.http.probe;
 
+import io.ltr8.bind.DataBindContext;
 import io.ltr8.bind.annotation.Field;
 import io.ltr8.bind.DataNameBinder;
 import io.ltr8.http.MediaType;
 import io.ltr8.tson.Tson;
-import io.ltr8.tson.base.bind.AtomContext;
 import io.ltr8.tson.base.Diagnostic;
 import io.ltr8.tson.base.DiagnosticsReceiver;
 import io.ltr8.tson.base.ProcessorConfig;
@@ -100,7 +100,7 @@ class MediaTypeKindProbeTest {
                 .withSchemaAccess(SchemaAccess.of(SchemaSource.ofMap(documents)));
         if (ep != null) {
             config = config.withDataBindContext(
-                    AtomContext.defaultContext().toBuilder().nameBinder(DataNameBinder.ofMap(Map.of("ep", ep))).build());
+                    DataBindContext.builder().nameBinder(DataNameBinder.ofMap(Map.of("ep", ep))).build());
         }
         return Tson.of(config);
     }

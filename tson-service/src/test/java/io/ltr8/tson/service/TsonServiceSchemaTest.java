@@ -1,17 +1,21 @@
 package io.ltr8.tson.service;
 
+import io.ltr8.bind.DataBindException;
+import io.ltr8.bind.annotation.Typename;
 import io.ltr8.tson.Tson;
 import io.ltr8.tson.base.Diagnostic;
 import io.ltr8.tson.base.ProcessorConfig;
 import io.ltr8.tson.base.source.SchemaAccess;
 import io.ltr8.tson.base.source.SchemaSource;
+import io.ltr8.tson.compiler.TsonContentHash;
+import io.ltr8.tson.schema.TsonLibrary;
 import io.ltr8.tson.schema.meta.ValueEntry;
 import io.ltr8.tson.service.schema.Exchange;
 import io.ltr8.tson.service.schema.Protocol;
 import io.ltr8.tson.service.schema.Signature;
 import org.junit.jupiter.api.Test;
 
-import java.util.LinkedHashMap;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -23,8 +27,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * {@code service.tn} on its own: it declares the identity it is served at, resolves from what {@link
- * TsonServiceSchema#publishedById()} holds, binds the protocol records and nothing else, and leaves every HTTP name
+ * {@code service.tn} on its own: it declares the identity it is served at, its digest is the packaged text's, it
+ * loads as {@link TsonServiceSchema#LIBRARY}, binds the protocol records and nothing else, and leaves every HTTP name
  * out of a description importing it alone. The http layer importing it is {@code TsonHttpSchemaTest}'s.
  */
 class TsonServiceSchemaTest {
@@ -48,11 +52,8 @@ class TsonServiceSchemaTest {
     }
 
     private static Tson tson(String api) {
-        Map<String, String> library = new LinkedHashMap<>(TsonServiceSchema.publishedById());
-        library.put(API_ID, api);
-        return Tson.of(ProcessorConfig.defaults()
-                .withSchemaAccess(SchemaAccess.of(SchemaSource.ofMap(library)))
-                .withDataBindContext(TsonBindings.of(TsonServiceSchema.bindings())));
+        return TsonServiceSchema.tson(ProcessorConfig.defaults()
+                .withSchemaAccess(SchemaAccess.of(SchemaSource.ofMap(Map.of(API_ID, api)))));
     }
 
     /** The protocol layer is a document a server publishes, so its own identity has to be what it says. */
@@ -60,12 +61,21 @@ class TsonServiceSchemaTest {
     void theProtocolSchemaDeclaresTheIdentityItIsServedAt() {
         assertTrue(TsonServiceSchema.source().startsWith("!!id:\"" + TsonServiceSchema.ID + "\""),
                 TsonServiceSchema.source().lines().findFirst().orElse(""));
-        assertEquals(List.of(TsonServiceSchema.source()), TsonServiceSchema.publishedSources());
-        assertEquals(Map.of(TsonServiceSchema.ID, TsonServiceSchema.source()), TsonServiceSchema.publishedById());
+        assertEquals(TsonServiceSchema.ID, TsonServiceSchema.LIBRARY.id());
+        assertEquals(TsonServiceSchema.SHA256, TsonServiceSchema.LIBRARY.sha256());
+        assertEquals(List.of(TsonServiceSchema.LIBRARY), TsonServiceSchema.LIBRARIES);
+    }
+
+    /** {@link TsonServiceSchema#SHA256} is the packaged text's digest; an edit to {@code service.tn} says what to write. */
+    @Test
+    void theDigestIsThePackagedText() {
+        String actual = TsonContentHash.sha256(TsonServiceSchema.source().getBytes(StandardCharsets.UTF_8));
+        assertEquals(actual, TsonServiceSchema.SHA256, () -> "service.tn's digest is " + actual
+                + "; write it as TsonServiceSchema.SHA256");
     }
 
     /**
-     * <b>{@code service.tn} resolves on its own</b>, its namespace holding the protocol side under {@code service} and
+     * <b>{@code service.tn} loads on its own</b>, its namespace holding the protocol side under {@code service} and
      * no member of it beside those, nor any name under {@code http}; and a protocol-only description importing it
      * reads a protocol whose exchange carries its facts.
      */
@@ -73,7 +83,6 @@ class TsonServiceSchemaTest {
     void theProtocolSchemaResolvesOnItsOwn() {
         String api = api("");
         Tson tson = tson(api);
-        assertEquals(List.of(), tson.validateSchema(TsonServiceSchema.source()));
         Set<String> names = tson.schemaRegistry().get(TsonServiceSchema.ID).orElseThrow().entries().keySet();
         assertEquals(Set.of("service.signature", "service.exchange", "service.exchanges", "service.protocol",
                 "service.exchange_name", "service.summary", "service.safe", "service.idempotent", "service.destructive"),
@@ -101,16 +110,35 @@ class TsonServiceSchemaTest {
     }
 
     /**
-     * The protocol records bind by their qualified names and nothing else does; an application binding one of them is
-     * refused, since within one closure a name means one thing.
+     * The protocol records bind by their qualified names and nothing else does. An application's binding of one of
+     * those names binds nothing, since the library fixes it, and a second library binding one is refused when the
+     * {@code Tson} is built, since within one closure a name means one thing.
      */
     @Test
-    void theProtocolRecordsBindAndNothingElse() {
-        assertEquals(Map.of("service.protocol", Protocol.class, "service.exchange", Exchange.class,
-                "service.signature", Signature.class), TsonServiceSchema.bindings());
-        assertEquals("'service.exchange' is bound by the application and by service.tn's vocabulary; within one "
-                        + "closure a name means one thing",
-                assertThrows(IllegalArgumentException.class, () -> TsonServiceSchema.bindingsWith(
-                        Map.of("service.exchange", String.class))).getMessage());
+    void theProtocolRecordsBindAndNothingElse() throws DataBindException {
+        assertEquals(List.of(Protocol.class, Exchange.class, Signature.class), TsonServiceSchema.LIBRARY.bound());
+
+        Tson rebinding = TsonServiceSchema.tson(ProcessorConfig.defaults()
+                .withDataBindContext(TsonBindings.of(Map.of("service.exchange", Rival.class))));
+        assertEquals(Exchange.class, rebinding.dataBindContext().nameBinder().resolve("service.exchange"));
+
+        String rivalText = """
+                !!id:"https://schemas.example.com/2026/40/rival.tn"
+                !!import:"https://tson.io/2026/40/m/core.tn"
+                !schema {
+                  rival => { name: text }
+                }""";
+        TsonLibrary rival = TsonLibrary.of("https://schemas.example.com/2026/40/rival.tn",
+                TsonContentHash.sha256(rivalText.getBytes(StandardCharsets.UTF_8)), () -> rivalText)
+                .binds(Rival.class).build();
+        IllegalArgumentException refused = assertThrows(IllegalArgumentException.class, () -> Tson.builder()
+                .libraries(TsonServiceSchema.STANDARD)
+                .libraries(TsonServiceSchema.LIBRARIES).library(rival).build());
+        assertTrue(refused.getMessage().contains("'service.exchange'"), refused.getMessage());
+    }
+
+    /** A class declaring {@code service.tn}'s {@code service.exchange}, bound by an application or a second library. */
+    @Typename(name = "service.exchange")
+    public record Rival(String name) {
     }
 }

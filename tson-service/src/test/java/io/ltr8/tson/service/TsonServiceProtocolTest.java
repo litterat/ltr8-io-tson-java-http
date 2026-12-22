@@ -245,9 +245,8 @@ class TsonServiceProtocolTest {
         Tson withoutLayer = ShopExamples.tsonWithoutLayer(ShopExamples.BINDINGS);
         assertEquals("'shop' of '" + SHOP + "' applies service.protocol, and its value did not bind to "
                 + "io.ltr8.tson.service.schema.Protocol but is held as TsonRecord -- likely service.tn's records bind "
-                + "to no class here: bind them through TsonServiceSchema.bindingsWith, or key "
-                + "TsonServiceSchema.bindings under service.tn's identity in TsonBindings.bySchema, before joining it "
-                + "to " + ShopApi.class.getName(), refusal(withoutLayer, SHOP, "shop", ShopApi.class));
+                + "to no class here: build the Tson over TsonServiceSchema.LIBRARIES, which binds them, before "
+                + "joining it to " + ShopApi.class.getName(), refusal(withoutLayer, SHOP, "shop", ShopApi.class));
     }
 
     // ---- refusals: the interface and the names

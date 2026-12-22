@@ -25,16 +25,16 @@ Rules that bite here:
 - No external runtime dependency; tson-java's own modules (`io.ltr8:tson`, `io.ltr8:ltr8-bind`, `io.ltr8:tson-atom`) and the
   ltr8 libraries they depend on are not external.
 - `schema` imports nothing from the module's other packages, and `internal` imports neither `schema` nor the root. A
-  class in `schema` binds to a record only by being named in `TsonServiceSchema.bindings()`, an explicit map keyed by
-  qualified name, as its `@Typename` is; a record added there binds nothing until a line is added to the map, and an
-  application binding one of those names is refused.
+  class in `schema` binds to a record only by being in `TsonServiceSchema.LIBRARY`, by its `@Typename`; a record added
+  there binds nothing until it is added to the library. The library's binder is asked first, so an application binding
+  one of those names is overridden silently; a second library binding it is refused at `Tson.Builder.build()`.
+  `SHA256` is `service.tn`'s digest, and a test names the one to write after an edit.
 - A `{@link}` to `Landed`, or any `internal` type, from an exported package breaks the Javadoc build: the package is
   excluded from it. Name it in `{@code}`.
-- The join's atom check copies one name-keyed rule for the kernel's `boolean` from a package-private part of the
-  compiler, and its test for a closed union is its own; each is pinned in `UpstreamGapsTest` and flips when upstream
-  answers. A protocol the join cannot judge (a namespace type, a tuple, a record written in place) is refused, not
-  skipped, as is a protocol whose value did not bind. It does not check a record's fields, facets, a bridge's conversion
-  or an exchange's facts (`design/invoke.md`, "The join").
+- The join's atom check asks `AtomParsers.forEntry`, which carries the kernel `boolean` rule, and its test for a closed union
+  is its own, pinned in `UpstreamGapsTest` and flipping when upstream answers. A protocol the join cannot judge (a namespace
+  type, a tuple, a record written in place) is refused, not skipped, as is a protocol whose value did not bind. It does not
+  check a record's fields, facets, a bridge's conversion or an exchange's facts (`design/invoke.md`, "The join").
 - The tests are this module's own, in package `io.ltr8.tson.service`: `TsonServiceProtocolTest` and
   `TsonServiceSchemaTest` over the protocol-only shop fixtures (`Shop`, `ShopExamples`, resources under
   `io/ltr8/tson/service/shop/`), which need nothing of `tson-http`. The description's tests are `tson-http`'s.

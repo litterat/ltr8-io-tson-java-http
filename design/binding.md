@@ -13,9 +13,10 @@ are the server's own. Current form only.
   `bySchema` keys a map per schema, for two schemas declaring one name. A class bound by an extern's local name is
   refused at startup by `TsonServiceDescription`.
 - One bind context per `Tson` binds a schema's value entries and a data document's values alike, so a vocabulary's
-  records go in the application's map: `TsonBindings.of(TsonHttpSchema.bindingsWith(application))`, or
-  `TsonServiceSchema.bindingsWith` for a description of protocols alone. The map binds application names only; `Tson.of`
-  answers the kernel's vocabulary ahead of it.
+  records bind through its library, `TsonHttpSchema.LIBRARIES` (`TsonServiceSchema.LIBRARIES` for a description of
+  protocols alone), and the application's `TsonBindings` names its own types only. The library's binder is asked first,
+  so an application binding a name a library fixes is overridden silently; two libraries binding one name are refused
+  at `Tson.Builder.build()`. `Tson.of` answers the kernel's vocabulary ahead of both.
 - Binding is strict and a mismatch is a startup failure if `prepareToRead(schemaId)` runs at startup; there is no
   lenient mode. `prepareToWrite` is a warm-up, not a correctness measure.
 - A type nothing binds is a 500 (`MissingBindingException`), not a 501. A compact constructor stricter than its schema
@@ -56,10 +57,11 @@ are the server's own. Current form only.
   gives that name, and a field typed by a namespace type binds to a `Namespace` whose values bind the same way, keeping
   the keys' order and annotations where a `Map` component loses both. An entry no class binds is held as
   a tree: the schema loads, and the bind registry refuses it with `BIND_MISMATCH` at the entry. So a vocabulary a
-  schema imports belongs in the same map as the application's: `TsonServiceSchema.bindings()` is `service.tn`'s
-  records as an explicit map and `TsonHttpSchema.bindings()` both layers', and `bindingsWith(application)` merges
-  the application's, refusing a name both bind, since within one closure a name means one thing. The demos build their
-  one context as `TsonBindings.of(TsonHttpSchema.bindingsWith(bindings))`.
+  schema imports is a library in the `Tson`'s list: `TsonServiceSchema.LIBRARY` binds `service.tn`'s records and
+  `TsonHttpSchema.LIBRARIES` both layers' and `problem.tn`'s. `policy.tn`'s library binds no class, so its `policy.*`
+  names stay a consumer map, `TsonDeploymentSchema.policyBindings()`. `problem.diagnostic_code` resolves through no
+  binder, since `Diagnostic.Code` carries no `@Typename`, and a read still delivers `Diagnostic.Code` through the
+  component's type. The demos build their one context as `TsonBindings.of(bindings)` over their own types.
 - **The binder is asked the declaring schema and the entry's own name.** The library asks `DataNameBinder.resolve(
   namespace, name)` with the canonical identity of the schema declaring the type, and a name-only binder, which
   `TsonBindings.of` builds, answers by the name and ignores the schema. An extern ([TSON-SCHEMA] §5.13) is asked as the

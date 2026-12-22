@@ -15,9 +15,9 @@ is a parse error naming the composition. The question's premise, that a descript
 `http.resource` read in the description's value entry, tson-java admits the description's subtype ([TSON-SCHEMA]
 §3.3.4 computes `subtypes` over the schema being resolved; §7.2 admits by the tag's chain), as it does at a record the
 description declares and in a data document importing it. It binds only once `paged_get` is bound to the base's
-class: bound as `TsonHttpSchema.bindings()` binds, naming the layer's records alone, it is no member of the union
-`http.endpoint` binds against, so a description declaring `paged_get` resolves through `TsonHttpSchema` only with
-`bindingsWith` naming it, a name the server must know before the description resolves.
+class: over `TsonHttpSchema.LIBRARIES`, which bind the layer's records alone, it is no member of the union
+`http.endpoint` binds against, so a description declaring `paged_get` resolves through `TsonHttpSchema` only with the
+application's own map naming it, a name the server must know before the description resolves.
 
 The derived shape buys little. A list cannot be pinned (§5.2), so `media_types` stays per
 endpoint; `status` already defaults to 200; a parametric record cannot fix `response`, since a parameter is a type and
@@ -126,11 +126,13 @@ next_page?: int32 }`, `order_list => page<order>` and a plain `!operation { requ
 
 **Through the real layer** (`theRealLayerAdmitsADescriptionsOwnOperation`). `orders-api-inline-1.tn` under a new
 identity, declaring `paged_get => http.operation & { status?: = 200 }` and writing `GET /orders/{id}/items` as
-`!paged_get`. Bound as a server binds by default (`TsonHttpSchema.bindings()`) it loads with the projection held
-as a tree, and `describedBy` refuses it: *'orders_http' applies http.projection, and its value did not bind to
-…HttpProjection but is held as TsonRecord -- a type written in it binds to no class; bind a description's own endpoint
-subtype through TsonHttpSchema.bindingsWith*. Unbound it loads, the endpoint a tree tagged `paged_get` with
-status 200. With `bindingsWith(Map.of("paged_get", Operation.class))` it loads, the endpoint is an `api.Operation`, and
+`!paged_get`. Over `TsonHttpSchema.LIBRARIES`, as a server builds its `Tson`, with an application map that does not name
+`paged_get`, it loads with the projection held as a tree, and `describedBy` refuses it: *'orders_http' applies
+http.projection, and its value did not bind to …HttpProjection but is held as TsonRecord -- a type written in it binds to
+no class: build the Tson over TsonHttpSchema.LIBRARIES, so http.tn's records bind, and bind a description's own endpoint
+subtype in the application's bind context*. With the layers reached through the schema source and nothing bound it loads,
+the endpoint a tree tagged `paged_get` with status 200. With `Map.of("paged_get", Operation.class)` as the application's
+map it loads, the endpoint is an `api.Operation`, and
 `describedBy` reads the route with status 200, request `order_ref` and response `order_page`.
 
 ## What it would change
@@ -148,9 +150,10 @@ that loads composes `http.operation` as it stands.
   being resolved. A reader would have to resolve twice: once with a `Tson` binding nothing, read `chain.subtypes` of
   `http.operation`, `http.binding` and `http.document` from the description's compiled schema, map each
   subtype to its nearest bound supertype's class (refusing one that adds a field, which would `BIND_MISMATCH`), then
-  build a second `Tson` with `bindingsWith` those and resolve again. The alternative is a library feature: a binder
-  falling back to the nearest bound supertype's class. That is a request upstream, not something this project writes.
-- **`TsonHttpSchema.bindings()`** stays the layer's map. The subtype entries are per description, so the
+  build a second `Tson` over `TsonHttpSchema.LIBRARIES` whose application map holds those and resolve again. The
+  alternative is a library feature: a binder falling back to the nearest bound supertype's class.
+  That is a request upstream, not something this project writes.
+- **`TsonHttpSchema.LIBRARY`** stays the layer's binding. The subtype entries are per description, so the
   `describedBy` contract (a `Tson` already binding the vocabulary) would change to "a `Tson` whose bindings were
   derived from this description".
 
@@ -162,7 +165,7 @@ that loads composes `http.operation` as it stands.
   that adds a field. That is machinery in `TsonServiceDescription` or `TsonHttpSchema` serving one convenience.
 - **What a conformance client sees**: `!paged_get` in the published description. A client that knows `http.tn`'s
   vocabulary but reads the description as a tree must resolve the description's schema to learn that `paged_get`
-  IS-A `http.operation`. One that binds by name, as `TsonHttpSchema.bindings()` does, fails as the server does today.
+  IS-A `http.operation`. One that binds by name, as the layer's library does, fails as the server does today.
 - **What it saves is small**: `status: 200` is already the default; `media_types` cannot be pinned; `request` can be
   pinned only where every paged list takes one query record; `response` differs per resource and cannot be
   parameterised; `@service.safe` is read from the verb key (`resource.endpoints().getAnnotations(verbKey)`), so every
@@ -202,9 +205,9 @@ that loads composes `http.operation` as it stands.
 **Not proposed**, for these reasons:
 
 1. **A server cannot bind it without knowing the name first.** The subtype is admitted at the layer's slot and binds
-   to `api.Operation`, but only through `bindingsWith` naming `paged_get`, a name the server learns from the
-   description it has not yet resolved. Under `bindings()` it is no member of the union, so supporting it in general
-   means two resolutions, or a nearest-supertype binder the library does not have.
+   to `api.Operation`, but only through the application's map naming `paged_get`, a name the server learns from the
+   description it has not yet resolved. Over the layer's libraries alone it is no member of the union, so supporting it in
+   general means two resolutions, or a nearest-supertype binder the library does not have.
 2. **Even working, it fixes little.** Of what a paged list shares, the composition can fix `status` (already 200) and,
    only where it is shared, `request`. It cannot fix `media_types` (no list pins), `response` (no value
    parameters), or `@service.safe` (a key annotation).

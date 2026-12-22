@@ -54,8 +54,8 @@ class ProtocolMapTest {
         Map<String, String> lib = new LinkedHashMap<>();
         lib.put(PROBE_META_ID, META);
         lib.put(DOC_ID, doc);
-        return Tson.of(OrdersExamples.bindVocabulary(ProcessorConfig.defaults()
-                .withSchemaAccess(SchemaAccess.of(SchemaSource.ofMap(lib)))));
+        return TsonHttpSchema.tson(ProcessorConfig.defaults()
+                .withSchemaAccess(SchemaAccess.of(SchemaSource.ofMap(lib))));
     }
 
     /** The entry {@code orders}, which applies {@code service.protocol}, bound. */

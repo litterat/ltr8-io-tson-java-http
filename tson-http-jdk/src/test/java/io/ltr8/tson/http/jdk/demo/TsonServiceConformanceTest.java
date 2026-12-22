@@ -16,7 +16,7 @@ import io.ltr8.tson.http.TsonServiceDescription;
 import io.ltr8.tson.http.schema.HttpVerb;
 import io.ltr8.tson.json.Json;
 import io.ltr8.tson.service.TsonExchangeName;
-import io.ltr8.tson.service.TsonBindings;
+import io.ltr8.tson.service.TsonServiceSchema;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -27,6 +27,7 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -63,25 +64,25 @@ class TsonServiceConformanceTest {
     }
 
     /**
-     * The description resolved against the schemas <em>the same server publishes</em> — every import fetched
-     * over HTTP from it. A description referencing a schema the server does not serve, or naming a type none
-     * of them declares, fails here rather than being published as a contract nobody can act on.
+     * The description resolved against the schemas <em>the same server publishes</em> — every import but the two
+     * layers fetched over HTTP from it. The layers load as their libraries, which bind their records; {@code
+     * problem.tn} is not among them, so it is fetched like the application's schemas. A description referencing a
+     * schema the server does not serve, or naming a type none of them declares, fails here rather than being
+     * published as a contract nobody can act on.
      */
     private Tson serverResolved() throws Exception {
         String description = get(URI.create(OrderServer.API_ID).getPath()).body();
-        Tson tson = Tson.of(ProcessorConfig.defaults()
-                .withDataBindContext(TsonBindings.of(TsonHttpSchema.bindings()))
-                .withSchemaAccess(SchemaAccess.of(uri -> {
-                    String metaLayer = TsonHttpSchema.publishedById().get(uri);
-                    if (metaLayer != null) {
-                        return metaLayer;
-                    }
+        Tson tson = Tson.builder()
+                .libraries(TsonServiceSchema.STANDARD)
+                .libraries(List.of(TsonServiceSchema.LIBRARY, TsonHttpSchema.LIBRARY))
+                .config(ProcessorConfig.defaults().withSchemaAccess(SchemaAccess.of(uri -> {
                     try {
                         return get(URI.create(uri).getPath()).body();
                     } catch (Exception e) {
                         throw new IllegalStateException("not published by this server: " + uri, e);
                     }
-                })));
+                })))
+                .build();
         tson.resolve(description);
         return tson;
     }

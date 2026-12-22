@@ -4,8 +4,8 @@ import io.ltr8.bind.DataBindContext;
 import io.ltr8.bind.DataBindException;
 import io.ltr8.bind.DataNameBinder;
 import io.ltr8.tson.base.CanonicalIdentity;
-import io.ltr8.tson.base.ProcessorConfig;
-import io.ltr8.tson.base.bind.AtomContext;
+import io.ltr8.tson.atom.StandardLibraries;
+import io.ltr8.tson.schema.TsonLibrary;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -18,16 +18,19 @@ import java.util.Set;
  *
  * <p>The map is a {@link DataNameBinder} with the atom registrations applied, and <b>the map authors the
  * failure</b>: a name it does not bind is reported as a missing line of this application's configuration, listing
- * what it does bind. The kernel's own vocabulary never reaches it: {@code Tson.of} composes that over the
- * configured binder and answers it first, so a map binds the application's names and nothing else.
+ * what it does bind. The kernel's and the libraries' own vocabulary never reaches it: a {@code Tson} composes that
+ * over the configured binder and answers it first, so a map binds the application's names and nothing else.
  *
  * <p>{@link #of(Map)} binds by name alone, the same class for a name whichever schema declares it; {@link #bySchema}
  * keys a map per schema, for two schemas each declaring one name.
  *
- * <p>One context binds a schema's value entries and a data document's values alike, so a vocabulary a schema
- * imports belongs in the same map: {@link TsonServiceSchema#bindingsWith} adds {@code service.tn}'s records to an
- * application's, and {@code tson-http}'s {@code TsonHttpSchema.bindingsWith} those of {@code http.tn} and the {@code
- * service.tn} it imports.
+ * <p>One context binds a schema's value entries and a data document's values alike. A vocabulary loaded as a library
+ * binds its own records ({@link TsonServiceSchema#LIBRARY}, and {@code tson-http}'s libraries of {@code http.tn},
+ * {@code problem.tn} and {@code deployment.tn}), so a map names the application's types only: a name such a library
+ * fixes binds to the library's class whatever the map says.
+ *
+ * <p>Every scalar the standard libraries state is registered as an atom ({@code TsonLibrary.registerScalars}), so
+ * the context a {@code Tson} derives from one built here adds none of them.
  *
  * <p><b>{@code Object} is registered as an atom</b>, so a dependent field ({@code payload: kind!}, [TSON-SCHEMA]
  * §5.2) binds to an {@code Object} component that receives whatever the type its sibling names reads to. Without it
@@ -75,8 +78,7 @@ public final class TsonBindings {
      *
      * <p>A schema's map authors the failure for its own names, as {@link #of(Map)}'s does, and a name asked within a
      * schema no map is keyed by is refused listing the schemas that are. Every schema whose types are bound is keyed,
-     * each vocabulary under its own identity among them: {@code service.tn}'s records under its identity and {@code
-     * http.tn}'s under its.
+     * other than the libraries', whose records bind through the libraries whatever the map holds.
      *
      * @param bindings each schema, by its {@code !!id} or any spelling of the same identity, to its names' classes
      */
@@ -117,6 +119,6 @@ public final class TsonBindings {
     }
 
     private static DataBindContext withAtoms(DataBindContext.Builder builder) {
-        return builder.registerAtoms(AtomContext.hostTypes()).registerAtom(Object.class).build();
+        return TsonLibrary.registerScalars(builder, StandardLibraries.ALL).registerAtom(Object.class).build();
     }
 }

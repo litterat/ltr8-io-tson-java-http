@@ -4,6 +4,7 @@ import io.ltr8.tson.Tson;
 import io.ltr8.tson.base.Diagnostic;
 import io.ltr8.tson.base.ProcessorConfig;
 import io.ltr8.tson.base.SchemaFetchException;
+import io.ltr8.tson.compiler.TsonContentHash;
 import io.ltr8.tson.compiler.TsonDiagnostics;
 import io.ltr8.tson.http.schema.problem.TsonProblem;
 import io.ltr8.tson.http.schema.problem.TsonProblemDiagnostic;
@@ -31,6 +32,22 @@ class TsonProblemSchemaTest {
     void theSchemaDeclaresTheIdThisPackageServesItAt() {
         assertTrue(TsonProblemSchema.source().contains("!!id:\"" + TsonProblemSchema.ID + "\""),
                 "problem.tn's own !!id must match the constant a server serves it at");
+    }
+
+    /** {@link TsonProblemSchema#SHA256} is the packaged text's digest; an edit to {@code problem.tn} says what to write. */
+    @Test
+    void theDigestIsThePackagedText() {
+        String actual = TsonContentHash.sha256(TsonProblemSchema.source().getBytes(StandardCharsets.UTF_8));
+        assertEquals(actual, TsonProblemSchema.SHA256, () -> "problem.tn's digest is " + actual
+                + "; write it as TsonProblemSchema.SHA256");
+    }
+
+    /** The library binds the wire records, under the names they declare, and nothing else. */
+    @Test
+    void theLibraryBindsTheWireRecords() {
+        assertEquals(TsonProblemSchema.ID, TsonProblemSchema.LIBRARY.id());
+        assertEquals(List.of(TsonProblem.class, TsonProblemDiagnostic.class), TsonProblemSchema.LIBRARY.bound());
+        assertEquals(List.of(TsonProblemSchema.LIBRARY), TsonProblemSchema.LIBRARIES);
     }
 
     /** On a clean instance -- {@link TsonProblemSchema#tson()} has already registered it, and registering twice is an error. */

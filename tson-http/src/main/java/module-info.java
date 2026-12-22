@@ -31,6 +31,9 @@ module io.ltr8.tson.http {
     // consumer needs it.
     requires transitive io.ltr8.bind;
     // transitive: http.tn imports service.tn, so its records name service.tn's (Protocol, Exchange), the description
-    // names TsonExchangeName, and TsonHttpSchema's bindings include TsonServiceSchema's.
+    // names TsonExchangeName, and TsonHttpSchema.LIBRARIES holds TsonServiceSchema.LIBRARY.
     requires transitive io.ltr8.tson.service;
+    // transitive: each schema holder's LIBRARY is a TsonLibrary. It resolves through io.ltr8.tson either way; naming
+    // it says a consumer needs it.
+    requires transitive io.ltr8.tson.schema;
 }

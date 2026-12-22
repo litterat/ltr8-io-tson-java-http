@@ -34,14 +34,14 @@ Prose inside a live entry follows the same rule: say what is left to do and what
 ## Integration surface
 
 - [ ] **A startup facade in `tson-http`** — Each demo's `start` repeats the same page of ceremony, in an order that matters:
-  the schema map, `TsonBindings.of` over `TsonHttpSchema.bindingsWith`, resolving the application schema and then
-  the description, `TsonHttpSchema.describedBy`, `prepareToWrite` over `boundClasses`, `TsonServiceCoverage.of`.
-  One builder taking the description source, the application schemas and the bindings, and handing back the codec, the
-  description, the coverage and the catalog, makes the startup rule (`CLAUDE.md`, "The startup rule") impossible to get
-  wrong and reduces an adapter demo to its handlers. The facade spans the split ("The module split", below): the
-  service side (schemas, bindings, the description, the join) and the HTTP side (the codec, the catalog), so a projection
-  other than HTTP reuses the first half. The catalog helper and the resource-loading helper each demo carries belong in
-  it. The facade must not require a `!service.protocol`; a `!http.projection` of operations alone is complete.
+  the schema map, `TsonBindings.of` over the application's types and `TsonHttpSchema.tson`, resolving the application schema
+  and then the description, `TsonHttpSchema.describedBy`, `prepareToWrite` over `boundClasses`, `TsonServiceCoverage.of`. One
+  builder taking the description source, the application schemas and the bindings, and handing back the codec, the
+  description, the coverage and the catalog, makes the startup rule (`CLAUDE.md`, "The startup rule") impossible to get wrong
+  and reduces an adapter demo to its handlers. The facade spans the split ("The module split", below): the service side
+  (schemas, bindings, the description, the join) and the HTTP side (the codec, the catalog), so a projection other than HTTP
+  reuses the first half. The catalog helper and the resource-loading helper each demo carries belong in it. The facade must
+  not require a `!service.protocol`; a `!http.projection` of operations alone is complete.
 - [ ] **Read a request by its route** — A handler chooses between `readObject` and `readObjectAs(schema, type)` by
   sniffing `Content-Type` for JSON, with the route's declared request type as the JSON binding. The route already knows
   its request type and its media types, so an exchange-level `read(route, Class)` makes that one call and removes the
@@ -148,7 +148,7 @@ The entries are in build order.
   admit an endpoint shape declared in the description itself (`paged_get => http.operation & { … }`, fixing what every
   paged list shares, its endpoints then written `!paged_get { … }`). Without it a CRUD family is written out operation
   by operation. Measure what the resolver does with such an entry, then decide whether the reader accepts an endpoint
-  whose type composes `http.operation` and what `TsonHttpSchema.bindings()` binds it to. Constraint: an edit in place
+  whose type composes `http.operation` and what `TsonHttpSchema.LIBRARY` binds it to. Constraint: an edit in place
   until `http.tn` is published, a new identity after; and `http.resource` keeps its one bare required field.
   The measurement is `proposal/operation-refinement.md` (measured, its verdict for review), and the alternative aimed
   at Revision 41 is `proposal/value-references.md`.

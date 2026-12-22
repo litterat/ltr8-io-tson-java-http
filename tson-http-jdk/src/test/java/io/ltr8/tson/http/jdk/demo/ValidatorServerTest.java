@@ -4,11 +4,13 @@ import io.ltr8.tson.Tson;
 import io.ltr8.tson.base.Diagnostic;
 import io.ltr8.tson.base.ProcessorConfig;
 import io.ltr8.tson.base.source.SchemaAccess;
+import io.ltr8.tson.base.source.SchemaSource;
 import io.ltr8.tson.http.TsonDeploymentSchema;
 import io.ltr8.tson.http.TsonHttpSchema;
 import io.ltr8.tson.http.TsonProblemSchema;
 import io.ltr8.tson.http.jdk.demo.ValidatorServer.Outcome;
 import io.ltr8.tson.http.jdk.demo.ValidatorServer.ValidationResult;
+import io.ltr8.tson.http.schema.deployment.TsonDeployment;
 import io.ltr8.tson.http.schema.problem.TsonProblemDiagnostic;
 import io.ltr8.tson.service.TsonBindings;
 import io.ltr8.tson.service.TsonServiceSchema;
@@ -67,15 +69,16 @@ class ValidatorServerTest {
         server = ValidatorServer.start(0, ValidatorServer.deployment());
         base = "http://127.0.0.1:" + server.getAddress().getPort();
         client = HttpClient.newHttpClient();
-        // A reader for the reply, wired the way a real client would wire one: the envelope and the problem
-        // schema it imports, both fetched from the server under test rather than held as local copies.
-        Map<String, String> schemas = Map.of(
-                ValidatorServer.VALIDATE_ID, ValidatorServer.VALIDATE,
-                TsonProblemSchema.ID, TsonProblemSchema.source());
-        tson = Tson.of(ProcessorConfig.defaults()
-                .withSchemaAccess(SchemaAccess.of(schemas::get))
-                .withDataBindContext(TsonBindings.of(Map.of("validation_result", ValidationResult.class,
-                        "problem.diagnostic", TsonProblemDiagnostic.class))));
+        // A reader for the reply: the envelope, and the problem schema it imports loaded as its library, which binds
+        // problem.diagnostic.
+        tson = Tson.builder()
+                .libraries(TsonServiceSchema.STANDARD)
+                .libraries(TsonProblemSchema.LIBRARIES)
+                .config(ProcessorConfig.defaults()
+                        .withSchemaAccess(SchemaAccess.of(SchemaSource.ofMap(
+                                Map.of(ValidatorServer.VALIDATE_ID, ValidatorServer.VALIDATE))))
+                        .withDataBindContext(TsonBindings.of(Map.of("validation_result", ValidationResult.class))))
+                .build();
         tson.resolve(ValidatorServer.VALIDATE);
     }
 
@@ -387,8 +390,23 @@ class ValidatorServerTest {
     }
 
     /**
+     * <b>The warm-up reaches a type a library binds.</b> {@code deployment.acceptance_profile}, the well-known
+     * route's response, binds through deployment.tn's library and appears in no map the application configures, so
+     * only the form asking the server's own {@code Tson} finds it among what {@code start} warms.
+     */
+    @Test
+    void theWarmUpReachesTheAcceptanceProfileALibraryBinds() {
+        List<Class<?>> warmed = TsonHttpSchema.describedBy(ValidatorServer.tson(), ValidatorServer.API_ID)
+                .boundClasses();
+
+        assertTrue(warmed.contains(TsonDeployment.AcceptanceProfile.class), () -> "" + warmed);
+        assertTrue(warmed.contains(ValidationResult.class), () -> "" + warmed);
+    }
+
+    /**
      * The validator's description imports {@code http.tn}, which imports {@code service.tn}, so a client resolving it
-     * fetches both: each is published at its own identity path.
+     * fetches both, and {@code problem.tn}, which every error body names: each is published at its own identity
+     * path, though the server loads all three as libraries.
      */
     @Test
     void publishesBothServiceLayersAtTheirIdentityPaths() throws Exception {
@@ -399,7 +417,8 @@ class ValidatorServerTest {
             assertEquals(200, schema.statusCode(), layer.getKey());
             assertEquals(layer.getValue(), schema.body(), layer.getKey());
         }
-        assertEquals(Set.of(TsonHttpSchema.ID, TsonServiceSchema.ID), TsonHttpSchema.publishedById().keySet());
+        assertEquals(Set.of(TsonHttpSchema.ID, TsonServiceSchema.ID, TsonProblemSchema.ID),
+                TsonHttpSchema.publishedById().keySet());
     }
 
     /** The descriptor governs the demo but is not itself served -- deployment.tn's rule 2. */

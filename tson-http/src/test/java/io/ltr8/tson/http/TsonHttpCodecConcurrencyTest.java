@@ -6,7 +6,6 @@ import io.ltr8.bind.DataNameBinder;
 import io.ltr8.tson.Tson;
 import io.ltr8.tson.base.Diagnostic;
 import io.ltr8.tson.base.ProcessorConfig;
-import io.ltr8.tson.base.bind.AtomContext;
 import io.ltr8.tson.base.source.HttpSchemaSource;
 import io.ltr8.tson.base.source.SchemaAccess;
 import io.ltr8.tson.compiler.config.SchemaModelNameBinder;
@@ -83,7 +82,7 @@ class TsonHttpCodecConcurrencyTest {
         DataNameBinder binder = name -> "order".equals(name) ? Order.class
                 : SchemaModelNameBinder.INSTANCE.resolve(name);
         DataBindContext bind =
-                DataBindContext.builder().nameBinder(binder).registerAtoms(AtomContext.hostTypes()).build();
+                DataBindContext.builder().nameBinder(binder).build();
         Tson tson = Tson.of(ProcessorConfig.defaults()
                 .withSchemaAccess(SchemaAccess.of(uri -> SCHEMA))
                 .withDataBindContext(bind));

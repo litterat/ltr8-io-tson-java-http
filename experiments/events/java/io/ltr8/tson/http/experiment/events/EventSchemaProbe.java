@@ -262,9 +262,8 @@ class EventSchemaProbe {
                 + "service.protocol", assertThrows(IllegalArgumentException.class,
                 () -> TsonServiceProtocol.join(tson, httpId, "lamp", Lamp.class)).getMessage());
         assertEquals("'lamp_http' binds 'lamp', whose value is not a bound " + Protocol.class.getName() + " but is "
-                + "held as TsonRecord -- likely service.tn's records bind to no class here: bind them through "
-                + "TsonHttpSchema.bindingsWith, or key TsonServiceSchema.bindings under service.tn's identity in "
-                + "TsonBindings.bySchema", assertThrows(IllegalArgumentException.class,
+                + "held as TsonRecord -- likely service.tn's records bind to no class here: build the Tson over "
+                + "TsonHttpSchema.LIBRARIES, which binds them", assertThrows(IllegalArgumentException.class,
                 () -> TsonHttpSchema.describedBy(tson, httpId)).getMessage());
     }
 

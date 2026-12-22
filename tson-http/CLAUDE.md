@@ -40,9 +40,11 @@ Rules that bite here:
   is reserved only against a root that is no schema map; another schema's `problem => !schema { … }` is open to it.
 - `HttpSchemaSource` is upstream's. What stays here is the mapping of its failures to statuses and
   `TsonHttpSchemaSourceIntegrationTest`; do not retest upstream's policy.
-- A class in `schema` binds only by being named in its schema's holder (`TsonHttpSchema`, `TsonProblemSchema` or
-  `TsonDeploymentSchema`), an explicit map keyed by qualified name; `TsonHttpSchema.bindingsWith` merges an application's
-  map and refuses a name both bind.
+- A class in `schema` binds only by being in its schema's holder's `LIBRARY` (`TsonHttpSchema`, `TsonProblemSchema` or
+  `TsonDeploymentSchema`), by its `@Typename`; the library's binder is asked first, so an application's map naming the
+  same name is overridden silently and a second library binding it is refused at `Tson.Builder.build()`. Each holder's
+  `SHA256` is the digest of its `.tn`, held by a test that names the digest to write (`design/schema-authoring.md`).
+  `policy.tn`'s names are no library's, so `TsonDeploymentSchema.policyBindings()` stays a consumer map.
 - The description's tests and fixtures are in this module's own package: `OrdersExamples`, `ExternExamples`,
   `TsonServiceDescriptionTest`, `TsonServiceDescriptionExternTest`, `TsonHttpSchemaTest` and the rest, with fixtures under
   `src/test/resources/io/ltr8/tson/http/orders/`. The fixtures import `problem.tn` and one test uses `TsonHttpCodec`.

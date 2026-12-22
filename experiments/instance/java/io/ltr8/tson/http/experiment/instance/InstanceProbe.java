@@ -504,8 +504,8 @@ class InstanceProbe {
     // ── 10: what TsonDeploymentSchema's Tson would meet ─────────────────────────────────────────────────────────
 
     /**
-     * <b>A schema access answering one source for every URI, as {@code TsonDeploymentSchema.tson()} builds, cannot
-     * resolve {@code instance.tn}</b>: its import of {@code http.tn} is answered with {@code instance.tn}'s own text,
+     * <b>A schema access answering one source for every URI cannot resolve {@code instance.tn}</b> where the layers
+     * are not loaded as libraries: its import of {@code http.tn} is answered with {@code instance.tn}'s own text,
      * whose {@code !!id} is not the identity asked, and the resolver refuses it. A listing is read with the
      * application's {@code Tson}, which resolves the description.
      */

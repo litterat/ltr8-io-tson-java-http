@@ -1,11 +1,11 @@
 package io.ltr8.tson.http.probe;
 
+import io.ltr8.bind.DataBindContext;
 import io.ltr8.bind.DataNameBinder;
 import io.ltr8.tson.Tson;
 import io.ltr8.tson.base.Diagnostic;
 import io.ltr8.tson.base.DiagnosticsReceiver;
 import io.ltr8.tson.base.ProcessorConfig;
-import io.ltr8.tson.base.bind.AtomContext;
 import io.ltr8.tson.base.source.SchemaAccess;
 import io.ltr8.tson.base.source.SchemaSource;
 import io.ltr8.tson.http.probe.affordance.Binding;
@@ -201,7 +201,7 @@ class AffordanceProbeTest {
         bound.put("instance", Instance.class);
         return Tson.of(ProcessorConfig.defaults()
                 .withSchemaAccess(SchemaAccess.of(SchemaSource.ofMap(documents)))
-                .withDataBindContext(AtomContext.defaultContext().toBuilder()
+                .withDataBindContext(DataBindContext.builder()
                         .nameBinder(DataNameBinder.ofMap(bound)).build()));
     }
 

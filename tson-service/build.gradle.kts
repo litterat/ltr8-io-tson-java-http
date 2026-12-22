@@ -14,8 +14,9 @@ dependencies {
     // DataBindContext, the join a DataExchange, and the bound records carry its @Typename. tson-java's own module, so
     // the no-external-dependency rule holds.
     api("io.ltr8:ltr8-bind:${property("tson.version")}")
-    // The atom families, named directly: the join asks AtomParsers for an atom's family and AtomType.boundTo whether
-    // it produces a method's class. In no signature here, so implementation; tson-java's own module.
+    // The atom families and the standard libraries, named directly: the join asks AtomParsers for an atom's family and
+    // AtomType.boundTo whether it produces a method's class, and TsonServiceSchema.STANDARD lists StandardLibraries.
+    // In no signature here, so implementation; tson-java's own module.
     implementation("io.ltr8:tson-atom:${property("tson.version")}")
 }
 
