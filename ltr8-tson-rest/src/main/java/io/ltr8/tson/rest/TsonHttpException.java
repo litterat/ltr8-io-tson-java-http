@@ -115,8 +115,14 @@ import java.util.UUID;
  * none is a client's to act on. What tells them apart is the detail, the diagnostics and the cause, which {@link
  * #problem()} withholds and the adapter boundary logs under {@link #logMessage}, a line carrying the same instance.
  * A client reports the instance it was sent, and an operator finds the cause by it; nothing about the cause reaches
- * the wire. The instance belongs to the status, not to the builder: an application's own 500 through a public
- * constructor carries one too, beside the type and title it states.
+ * the wire.
+ *
+ * <p><b>The instance accompanies a withheld account</b>, not a status or a builder. Every failure whose account
+ * {@link #problem()} withholds carries one, minted by the constructor: every 5xx but 501, so a 500, a 502 or 504
+ * whose message names the origin that failed, and an application's own server fault through a public constructor,
+ * beside the type and title it states. A 501 discloses its account and carries none, as no 4xx does. One predicate
+ * decides both the withholding and the minting, so a body cannot lose its account without gaining the id that leads
+ * to it.
  */
 public final class TsonHttpException extends RuntimeException {
 
@@ -190,8 +196,9 @@ public final class TsonHttpException extends RuntimeException {
     }
 
     /**
-     * A failure of the class {@code type} names. A {@code status} of 500 mints this occurrence's {@link #instance()}
-     * here, whoever builds it, so an application's own 500 is found in the log as the layer's are.
+     * A failure of the class {@code type} names. A {@code status} whose account {@link #problem()} withholds, every
+     * 5xx but 501, mints this occurrence's {@link #instance()} here, whoever builds it, so an application's own server
+     * fault is found in the log as the layer's are.
      *
      * @param type a URI reference identifying the class of failure (RFC 9457 {@code type}) -- stable, unlike
      *             {@code title}, which is prose
@@ -203,7 +210,7 @@ public final class TsonHttpException extends RuntimeException {
         this.type = type;
         this.title = title;
         this.diagnostics = List.copyOf(diagnostics);
-        this.instance = status == INTERNAL_SERVER_ERROR ? "urn:uuid:" + UUID.randomUUID() : null;
+        this.instance = describesThisDeployment() ? "urn:uuid:" + UUID.randomUUID() : null;
     }
 
     /** The class of failure, as a URI reference. See {@link #TYPES}. */
@@ -228,9 +235,10 @@ public final class TsonHttpException extends RuntimeException {
 
     /**
      * The identity of this one occurrence (RFC 9457 {@code instance}), a {@code urn:uuid:} minted afresh for every
-     * 500, whichever factory or constructor built it, and absent at every other status. A 500's body carries it in
-     * place of the account it withholds, and the boundary's log line carries it beside that account, so the id a
-     * client reports leads an operator to the cause.
+     * failure whose account {@link #problem()} withholds -- every 5xx but 501, whichever factory or constructor built
+     * it -- and absent wherever the account is disclosed, a 501 and every 4xx. The body carries it in place of the
+     * account it withholds, and the boundary's log line carries it beside that account, so the id a client reports
+     * leads an operator to the cause.
      */
     public Optional<String> instance() {
         return Optional.ofNullable(instance);
@@ -238,7 +246,7 @@ public final class TsonHttpException extends RuntimeException {
 
     /**
      * The line an adapter boundary logs this failure under, the cause beside it: the status, what was being handled,
-     * and the {@link #instance()} where there is one, as {@code 500 handling /orders, instance urn:uuid:…}.
+     * and the {@link #instance()} where there is one, as {@code 502 handling /orders, instance urn:uuid:…}.
      *
      * @param handling what the boundary was answering, as the request's path
      */
@@ -261,11 +269,11 @@ public final class TsonHttpException extends RuntimeException {
      *
      * <p><b>The filter runs at two levels</b>, because a failure and the diagnostics under it can differ.
      * {@link #describesThisDeployment} asks whether this failure's own account is about the deployment -- a
-     * 500 is our wiring and a 502/504 is our dependency, so both answer with status, type and title alone, a
-     * 500 adding its {@link #instance()} -- and {@link #disclosable} then drops the individual diagnostics that
-     * describe the deployment from whatever is left. Both are needed: a 501 outranks a fetch failure, so a gap's
-     * diagnostics can carry a {@code SCHEMA_UNREACHABLE} naming a host beside the violations that are the
-     * client's to fix.
+     * 500 is our wiring and a 502/504 is our dependency, so both answer with status, type and title alone, and
+     * the {@link #instance()} that stands in for the account -- and {@link #disclosable} then drops the individual
+     * diagnostics that describe the deployment from whatever is left. Both are needed: a 501 outranks a fetch
+     * failure, so a gap's diagnostics can carry a {@code SCHEMA_UNREACHABLE} naming a host beside the violations
+     * that are the client's to fix.
      *
      * <p><b>A 501 is the case this exists for.</b> It says the request was fine and this server could not
      * check it, and it carries the violations the read did find, so the sender's next request need not be the
@@ -286,6 +294,9 @@ public final class TsonHttpException extends RuntimeException {
      * the host -- which under a {@code mapHost} is not even the identity the sender wrote. A 501 is the one
      * 5xx that is not: it describes a construct in the request body that this library cannot handle, and
      * saying which is the whole use a client has for it.
+     *
+     * <p>The same answer decides whether the constructor mints an {@link #instance()}, so the withheld account and
+     * the id that leads to it cannot drift apart. It reads only {@code status}, which the constructor assigns first.
      */
     private boolean describesThisDeployment() {
         return status >= INTERNAL_SERVER_ERROR && status != NOT_IMPLEMENTED;
@@ -725,9 +736,9 @@ public final class TsonHttpException extends RuntimeException {
 
     /**
      * A failure {@link #from} declines to classify, or a checked exception a handler let escape: a fault in this
-     * server, answered as every 500 is, type {@code internal-error}, title "Internal server error" and a fresh
-     * {@link #instance()}. It carries no detail, so its body is status, type, title and instance alone, and {@code
-     * cause} is kept for the boundary's log, which names the same instance.
+     * server, answered as every 500 is, type {@code internal-error}, title "Internal server error" and the fresh
+     * {@link #instance()} every withheld account carries. It carries no detail, so its body is status, type, title
+     * and instance alone, and {@code cause} is kept for the boundary's log, which names the same instance.
      */
     public static TsonHttpException internalError(Throwable cause) {
         return serverFault(null, List.of(), cause);
@@ -735,8 +746,8 @@ public final class TsonHttpException extends RuntimeException {
 
     /**
      * The one 500 this class builds, whatever the fault: type {@code internal-error}, title "Internal server error",
-     * and the {@link #instance()} every 500 is minted. {@code detail} and {@code diagnostics} are for the boundary's
-     * log; {@link #problem()} keeps both off the wire and writes the instance.
+     * and the {@link #instance()} minted for every withheld account. {@code detail} and {@code diagnostics} are for
+     * the boundary's log; {@link #problem()} keeps both off the wire and writes the instance.
      */
     private static TsonHttpException serverFault(String detail, List<Diagnostic> diagnostics, Throwable cause) {
         return new TsonHttpException(INTERNAL_SERVER_ERROR, TYPES + "internal-error", "Internal server error",

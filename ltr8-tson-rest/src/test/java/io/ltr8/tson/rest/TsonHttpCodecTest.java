@@ -844,29 +844,46 @@ class TsonHttpCodecTest {
     }
 
     /**
-     * <b>Only a 500 names its occurrence, and every 500 does, whoever builds it.</b> An application's own 500 through
-     * a public constructor carries a {@code urn:uuid:} instance in the exception, the body and the log line, as the
-     * layer's do. A 4xx carries its detail and diagnostics, which is everything a sender acts on; a 501 carries the
-     * violations the read found; a 502 or 504 withholds the account of a dependency but is not a fault in this
-     * server. None of them carries an {@code instance}, and the line the boundary logs for one is the status and the
-     * path alone.
+     * <b>Every withheld account names its occurrence, and nothing else does.</b> A failure whose account {@link
+     * TsonHttpException#problem()} withholds -- a 500, a 502 or 504 from a fetch thrown or collected, and an
+     * application's own 503 through a public constructor -- carries a fresh {@code urn:uuid:} instance in the
+     * exception, the body and the log line, whoever builds it. A 4xx carries its detail and diagnostics, which is
+     * everything a sender acts on, and a 501 the violations the read found; neither withholds, so neither carries an
+     * {@code instance}, and the line the boundary logs for one is the status and the path alone.
      */
     @Test
-    void everyFiveHundredAndNothingElseCarriesAnInstance() {
-        TsonHttpException own = new TsonHttpException(500, "Ledger unavailable", "ledger db-primary.internal refused",
-                List.of(), null);
-        String instance = own.instance().orElseThrow();
-        assertTrue(instance.startsWith("urn:uuid:") && own.logMessage("/orders").contains(instance),
-                own.logMessage("/orders"));
-        assertEquals(Optional.of(instance), own.problem().instance());
+    void everyWithheldAccountAndNothingElseCarriesAnInstance() {
+        List<TsonHttpException> withheld = List.of(
+                new TsonHttpException(500, "Ledger unavailable", "ledger db-primary.internal refused", List.of(), null),
+                TsonHttpException.from(new SchemaFetchException("https://example.com/x.tn",
+                        SchemaFetchException.Reason.TRANSPORT, "test", null)),
+                TsonHttpException.from(new SchemaFetchException("https://example.com/x.tn",
+                        SchemaFetchException.Reason.TIMEOUT, "test", null)),
+                TsonHttpException.invalidDocument(List.of(withCode(aGap(), Diagnostic.Code.SCHEMA_UNREACHABLE))),
+                TsonHttpException.invalidDocument(List.of(withCode(aGap(), Diagnostic.Code.SCHEMA_TIMEOUT))),
+                new TsonHttpException(503, "Ledger draining", "ledger db-primary.internal is in maintenance",
+                        List.of(), null));
+        assertEquals(List.of(500, 502, 504, 502, 504, 503), withheld.stream().map(TsonHttpException::status).toList());
+        for (TsonHttpException each : withheld) {
+            String instance = each.instance().orElseThrow(() -> new AssertionError(each.status() + " has no instance"));
+            assertTrue(instance.startsWith("urn:uuid:"), instance);
+            assertDoesNotThrow(() -> UUID.fromString(instance.substring("urn:uuid:".length())), instance);
+            TsonProblem sent = each.problem();
+            assertEquals(Optional.of(instance), sent.instance(), each::title);
+            assertEquals(Optional.empty(), sent.detail(), "the instance stands in for the account: " + each.title());
+            assertEquals(each.status() + " handling /orders, instance " + instance, each.logMessage("/orders"));
+        }
+        assertEquals(withheld.size(), withheld.stream().map(e -> e.instance().orElseThrow()).distinct().count(),
+                "each failure is its own occurrence");
 
-        List<TsonHttpException> others = List.of(
+        List<TsonHttpException> disclosed = List.of(
                 TsonHttpException.methodNotAllowed("POST", List.of("GET")),
                 TsonHttpException.from(new UnsupportedOperationException("not yet")),
                 TsonHttpException.from(new SchemaFetchException("https://example.com/x.tn",
-                        SchemaFetchException.Reason.TRANSPORT, "test", null)),
+                        SchemaFetchException.Reason.NOT_FOUND, "test", null)),
                 new TsonHttpException(409, "Conflict", "order ABC-1 already exists", List.of(), null));
-        for (TsonHttpException each : others) {
+        assertEquals(List.of(405, 501, 400, 409), disclosed.stream().map(TsonHttpException::status).toList());
+        for (TsonHttpException each : disclosed) {
             assertEquals(Optional.empty(), each.instance(), each::title);
             assertEquals(Optional.empty(), each.problem().instance(), each::title);
             assertEquals(each.status() + " handling /orders", each.logMessage("/orders"));

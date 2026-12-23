@@ -122,11 +122,15 @@ into the body. `TsonSchemaHeaderTest.aRefusalEchoesABoundedPrefixOfWhatTheReques
 no detail and no diagnostics on the wire.** A bind mismatch, collected or thrown, `from`'s `IllegalStateException` row and
 `TsonHttpException.internalError`, which an adapter answers for an unclassified failure at its boundary, are all built
 by one private builder, and `problem()` drops a 500's detail and diagnostics, so a client learns nothing of the fault.
-The `instance` is a fresh `urn:uuid:` (RFC 9457) minted by `TsonHttpException` for each exception, including a 500 an
+The `instance` is a fresh `urn:uuid:` (RFC 9457) minted by `TsonHttpException` for each exception, including one an
 application builds through a public constructor. The cause and detail go to the adapter boundary's log, on a line
 from `TsonHttpException.logMessage` carrying the same id, so a client quotes the id and an operator finds the cause.
-No other status carries an instance, 502 and 504 included. `TsonHttpCodecTest.everyServerFaultIsOneInternalError`
-pins the shape and `TsonHttpCodecTest.everyFiveHundredAndNothingElseCarriesAnInstance` the statuses that carry none.
+The instance stands in for the account the body withholds, so it is minted wherever `problem()` withholds the account:
+one predicate, `describesThisDeployment()`, decides both the stripping and the minting. That is every 5xx except 501,
+so a 502, a 504 and an application-built 503 carry a fresh instance too, and the boundary's log line names it. A 501
+discloses its detail and carries none, and a 4xx carries none. `TsonHttpCodecTest.everyServerFaultIsOneInternalError`
+pins the 500 shape and `TsonHttpCodecTest.everyWithheldAccountAndNothingElseCarriesAnInstance` the statuses that carry
+one.
 `methodNotAllowed` (405) is the other factory an adapter calls, and the application's own business errors, a 409 for
 example, use the public constructors. The demo `ValidatorServer`'s 413 is that demo's own policy.
 
