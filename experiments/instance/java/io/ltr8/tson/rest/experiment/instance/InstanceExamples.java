@@ -29,6 +29,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 final class InstanceExamples {
 
     static final String INSTANCE_ID = "https://tson.io/2027/41/io/ltr8/rest/instance.tn";
+    static final String META_ID = "https://tson.io/2027/41/m/meta.tn";
     static final String ORDERS_API_ID = OrdersExamples.id("orders-api-1.tn");
     static final String DEPLOYMENT_BASE = "https://schemas.example.com/2027/41/experiment/instance/";
 

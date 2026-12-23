@@ -156,7 +156,7 @@ class SchemaSplitProbeTest {
               }
             }""";
 
-    static final String DOMAIN = header(DOMAIN_ID, NUMERIC) + """
+    static final String DOMAIN = header(DOMAIN_ID, META, NUMERIC) + """
             !schema {
               order_ref       => { id: text }
               new_order       => { sku: text }

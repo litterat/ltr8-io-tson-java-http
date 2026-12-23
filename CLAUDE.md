@@ -219,9 +219,8 @@ One line each; the note carries the why. Read the note before touching the code 
   not. (`schema-sources.md`)
 - `name?: T` is optional; `name: T?` is required and admits `_`. A `text` field accepts any token. A `pattern` is
   I-Regexp, whole-token, and `^`/`$` are literals. (`schema-authoring.md`)
-- A schema reserves every root name of each library it imports, so an application type is never named `int64`, `bytes`,
-  `schema`, `host`, `uri`, `uuid_type`, `http` or `media_type` where its library is imported; `date` is temporal.tn's,
-  and `title` is docs.tn's. (`schema-authoring.md`)
+- A schema reserves every root name of its import closure: each library it imports or reaches through another schema
+  (`problem.tn` brings `net.tn`'s, so `order-1.tn` cannot declare `uri` or `host`). (`schema-authoring.md`)
 - `problem.tn`'s `problem.diagnostic_code` is a hand-written copy of `Diagnostic.Code`; `TsonProblemSchemaTest` is the
   only check. (`schema-authoring.md`)
 - Every name `service.tn` declares sits in its root map `service` and every name `rest.tn` declares in `rest`, each

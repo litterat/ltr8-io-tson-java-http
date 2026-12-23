@@ -97,9 +97,13 @@ class OperationRefinementProbeTest {
     /** The paged shape every case declares unless it says otherwise: the status and the query record pinned. */
     static final String PAGED = "  paged_get => operation & { status?: = 200  request?: = order_query }";
 
-    /** A description importing the layer and {@code numeric.tn}, declaring the orders records, then {@code entries}. */
+    /**
+     * A description importing the kernel, the layer and {@code numeric.tn}, declaring the orders records, then {@code
+     * entries}.
+     */
     static String schema(String... entries) {
-        return "!!id:\"" + ID + "\"\n!!import:\"" + LAYER_ID + "\"\n!!import:\"" + NUMERIC + "\"\n!schema {\n"
+        return "!!id:\"" + ID + "\"\n!!import:\"" + META + "\"\n!!import:\"" + LAYER_ID + "\"\n!!import:\"" + NUMERIC
+                + "\"\n!schema {\n"
                 + "  order       => { sku: text }\n"
                 + "  order_query => { status?: text  page?: int32 ~ 1 }\n"
                 + "  order_page  => { items: [order]  next_page?: int32 }\n"

@@ -27,7 +27,8 @@ tasks.named<ProcessResources>("processDemoResources") {
 
 configurations["demoImplementation"].extendsFrom(configurations["api"], configurations["implementation"])
 // The library of every document a demo file imports is declared here: numeric.tn's, which the shared order-1.tn
-// imports. tson-java's own module.
+// imports. tson-java's own module. It covers the test source set too, through sourceSets["test"].runtimeClasspath +=
+// demo.runtimeClasspath below.
 dependencies {
     "demoImplementation"("io.ltr8:ltr8-tson-numeric:${property("tson.version")}")
 }

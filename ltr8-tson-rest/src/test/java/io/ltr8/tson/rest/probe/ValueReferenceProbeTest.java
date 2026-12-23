@@ -78,9 +78,13 @@ class ValueReferenceProbeTest {
     /** The incomplete entry over a constructor of types that Revision 41 admits. */
     static final String NONEMPTY = "  nonempty => !meta.array ^ { min_items: 1 }";
 
-    /** A description importing the layer and {@code numeric.tn}, declaring the orders records, then {@code entries}. */
+    /**
+     * A description importing the kernel, the layer and {@code numeric.tn}, declaring the orders records, then {@code
+     * entries}.
+     */
     static String schema(String... entries) {
-        return "!!id:\"" + ID + "\"\n!!import:\"" + LAYER_ID + "\"\n!!import:\"" + NUMERIC + "\"\n!schema {\n"
+        return "!!id:\"" + ID + "\"\n!!import:\"" + META + "\"\n!!import:\"" + LAYER_ID + "\"\n!!import:\"" + NUMERIC
+                + "\"\n!schema {\n"
                 + "  order       => { sku: text }\n"
                 + "  order_query => { status?: text  page?: int32 ~ 1 }\n"
                 + "  order_page  => { items: [order]  next_page?: int32 }\n"

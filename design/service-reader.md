@@ -138,9 +138,10 @@ them, and the error boundary answers each with a `problem.details`.
 These types belong in the **application's** schema, importing `problem.tn`: `ltr8-tson-rest` owns the transport envelope,
 the service owns "SKU not found".
 
-- **Imports are transitive, but name what you use anyway.** `order-1.tn` would get `text` through `problem.tn`; name
-  `numeric.tn` and `net.tn` too. A collision is judged by the *declaring schema's identity*, so naming a dependency
-  twice is no error.
+- **Imports are transitive, but name what you use anyway.** `order-1.tn` would get `int32` through `problem.tn`, so it
+  names `numeric.tn` itself, and `meta.tn` for its kernel names (`design/schema-authoring.md`, "The header, and the
+  bundled documents"). A collision is judged by the *declaring schema's identity*, so naming a dependency twice is no
+  error.
 - **`errors` stays data-level.** `problem.details` declares it optional, and a business failure omits it and carries
   its own fields; the boundary writes it on every problem it renders. They never co-occur: validation is a gate. A
   bound business error still has an `errors` component, since a class bound for reading has one per field: the demos'

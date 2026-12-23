@@ -46,9 +46,9 @@ which is §3.4's "expected production route". Pinned by `UpstreamGapsTest.aJsonD
 
 **Hit:** a schema naming `date` while importing `numeric.tn` and not `temporal.tn` gets *"'shift' field 'starts' has an
 unresolved reference 'date'"*, under a processor composing the temporal library too. It reads like a typo, and the fix
-is an import: `numeric.tn` does not import `temporal.tn`, so a schema
-that wrote `date` through numeric alone meets exactly this. A schema sees exactly the documents its imports reach, and
-every name a document moves or a schema forgets surfaces as this message. The sharpest case is a schema importing
+is an import: `numeric.tn` does not import `temporal.tn`, so a schema importing `numeric.tn` and not `temporal.tn` meets
+exactly this. A schema sees exactly the documents its imports reach, and every name a document moves or a schema forgets
+surfaces as this message. The sharpest case is a schema importing
 nothing, which is valid and sees only its own entries: `a => { b: text  c: integer }` there gets *"'a' field 'b' has
 an unresolved reference 'text'"*, one diagnostic for the record's first such field, with no word that `text` is `meta.tn`'s.
 

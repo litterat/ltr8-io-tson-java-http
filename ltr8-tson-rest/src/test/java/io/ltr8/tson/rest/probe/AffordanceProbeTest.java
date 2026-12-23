@@ -142,11 +142,12 @@ class AffordanceProbeTest {
             + "\"\n!!import:\"" + LAYER_ID + "\"\n!schema {\n  " + CONCRETE + "\n" + INSTANCE + "\n}";
 
     /**
-     * A description importing the layer and {@code numeric.tn}, declaring {@code order} and {@code heat}, then {@code
-     * entries}.
+     * A description importing the kernel, the layer and {@code numeric.tn}, declaring {@code order} and {@code heat},
+     * then {@code entries}.
      */
     static String schema(String... entries) {
-        return "!!id:\"" + ID + "\"\n!!import:\"" + LAYER_ID + "\"\n!!import:\"" + NUMERIC + "\"\n!schema {\n"
+        return "!!id:\"" + ID + "\"\n!!import:\"" + META + "\"\n!!import:\"" + LAYER_ID + "\"\n!!import:\"" + NUMERIC
+                + "\"\n!schema {\n"
                 + "  order => { sku: text }\n  heat => { celsius: int32 }\n" + String.join("\n", entries) + "\n}";
     }
 

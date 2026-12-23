@@ -11,6 +11,8 @@ import io.ltr8.tson.base.source.SchemaSource;
 import io.ltr8.tson.compiler.TsonContentHash;
 import io.ltr8.tson.schema.TsonLibrary;
 import io.ltr8.tson.schema.meta.RecordBody;
+import io.ltr8.tson.schema.meta.RecordField;
+import io.ltr8.tson.schema.meta.TypeRef;
 import io.ltr8.tson.schema.meta.ValueEntry;
 import io.ltr8.tson.service.schema.Exchange;
 import io.ltr8.tson.service.schema.Protocol;
@@ -37,10 +39,11 @@ class TsonServiceSchemaTest {
 
     private static final String API_ID = "https://schemas.example.com/2027/41/app/orders-protocol-1.tn";
 
-    /** A protocol-only description: {@code service.tn}, a protocol, and {@code extra} beside it. */
+    /** A protocol-only description: the kernel, {@code service.tn}, a protocol, and {@code extra} beside it. */
     private static String api(String extra) {
         return """
                 !!id:"%s"
+                !!import:"https://tson.io/2027/41/m/meta.tn"
                 !!import:"%s"
                 !schema {
                   order_ref => { id: text }
@@ -102,10 +105,13 @@ class TsonServiceSchemaTest {
     }
 
     /**
-     * <b>A payload type's field carries {@code @service.read_only} or {@code @service.write_only}</b>, written bare
-     * before the field's key in a schema importing {@code service.tn}, and each is read through upstream's {@code
-     * Annotations} by its qualified name. Before the key is the field's own annotation position, so the marker lands on
-     * the field, {@code RecordField.annotations()}, and not on the field's type. Nothing enforces either marker.
+     * <b>A payload type's field carries {@code @service.read_only} or {@code @service.write_only} before its key, and
+     * nowhere else.</b> Written bare before the field's key in a schema importing {@code service.tn}, the marker lands
+     * on the field, {@code RecordField.annotations()}, the field's type reference carrying none, and each is read
+     * through upstream's {@code Annotations} by its qualified name. Written before the field's type instead, {@code
+     * id: @service.read_only text}, it is refused: the schema reports a {@code VALIDATION_ERROR} expecting a type
+     * reference at the {@code @}, so a type's annotation position is no place a field's marker can stand. Nothing
+     * enforces either marker.
      */
     @Test
     void aFieldCarriesWhichWayItCrossesAnExchange() {
@@ -114,12 +120,21 @@ class TsonServiceSchemaTest {
         assertEquals(List.of(), tson.validateSchema(api));
         RecordBody account = assertInstanceOf(RecordBody.class,
                 tson.schemaRegistry().get(API_ID).orElseThrow().entries().get("account"));
-        Annotations id = account.fields().get("id").annotations();
+        RecordField idField = account.fields().get("id");
+        Annotations id = idField.annotations();
         Annotations name = account.fields().get("name").annotations();
         Annotations password = account.fields().get("password").annotations();
         assertTrue(id.has("service.read_only") && !id.has("service.write_only"), "" + id);
         assertTrue(password.has("service.write_only") && !password.has("service.read_only"), "" + password);
         assertTrue(name.isEmpty(), "" + name);
+        Annotations idType = assertInstanceOf(TypeRef.class, idField.type()).annotations();
+        assertTrue(idType.isEmpty(), "" + idType);
+
+        String typed = api("  account => { id: @service.read_only text }\n");
+        List<Diagnostic> refused = tson(typed).validateSchema(typed);
+        assertEquals(List.of(Diagnostic.Code.VALIDATION_ERROR), refused.stream().map(Diagnostic::code).toList(),
+                () -> "" + refused);
+        assertEquals("expected a type reference, found '@'", refused.getFirst().message());
     }
 
     /**

@@ -102,14 +102,19 @@ class UpstreamGapsTest {
                 }""".formatted(META_ID, more, declarations);
     }
 
-    private static String governed(String declarations) {
+    /** A schema importing the kernel, the meta layer and each of {@code imports}, declaring {@code declarations}. */
+    private static String governed(String declarations, String... imports) {
+        StringBuilder more = new StringBuilder();
+        for (String one : imports) {
+            more.append("!!import:\"").append(one).append("\"\n");
+        }
         return """
                 !!id:"%s"
+                !!import:"https://tson.io/2027/41/m/meta.tn"
                 !!import:"%s"
-                !!import:"https://tson.io/2027/41/m/numeric.tn"
-                !schema {
+                %s!schema {
                 %s
-                }""".formatted(API_ID, META_ID, declarations);
+                }""".formatted(API_ID, META_ID, more, declarations);
     }
 
     private static Tson tson(String metaSource, String doc, String... packages) {
@@ -142,6 +147,7 @@ class UpstreamGapsTest {
     void anApplicationInsideAChoiceIsDeclaredOrTheChoiceIsDisjoint() {
         String schema = """
                 !!id:"https://s.example.com/2027/41/p-1.tn"
+                !!import:"https://tson.io/2027/41/m/meta.tn"
                 !!import:"https://tson.io/2027/41/m/numeric.tn"
                 !schema {
                     order   => { sku: text }
@@ -196,6 +202,7 @@ class UpstreamGapsTest {
     void aValueDifferingPerApplicationIsPinnedWhereTheApplicationIsDeclared() {
         String valueParameter = """
                 !!id:"https://s.example.com/2027/41/p-1.tn"
+                !!import:"https://tson.io/2027/41/m/meta.tn"
                 !!import:"https://tson.io/2027/41/m/numeric.tn"
                 !schema {
                     order    => { sku: text }
@@ -211,6 +218,7 @@ class UpstreamGapsTest {
 
         String schema = """
                 !!id:"https://s.example.com/2027/41/p-1.tn"
+                !!import:"https://tson.io/2027/41/m/meta.tn"
                 !!import:"https://tson.io/2027/41/m/numeric.tn"
                 !schema {
                     order    => { sku: text }
@@ -375,8 +383,8 @@ class UpstreamGapsTest {
     }
 
     /**
-     * Resolves {@code declarations} as a schema governed by this project's own {@code rest.tn}. The probe
-     * meta the other tests use would do for the parse, but not past it: once these declarations resolve far enough
+     * Resolves {@code declarations} as a schema governed by this project's own {@code service.tn} and {@code rest.tn}.
+     * The probe meta the other tests use would do for the parse, but not past it: once these declarations resolve far enough
      * to bind, its minimal records disagree with this project's bound classes. The real meta is also the one whose
      * payoff this is.
      */
@@ -384,10 +392,11 @@ class UpstreamGapsTest {
         String doc = """
                 !!id:"%s"
                 !!import:"%s"
+                !!import:"%s"
                 !!import:"https://tson.io/2027/41/m/meta.tn"
                 !schema {
                 %s
-                }""".formatted(API_ID, TsonRestSchema.ID, declarations);
+                }""".formatted(API_ID, TsonServiceSchema.ID, TsonRestSchema.ID, declarations);
         Tson tson = TsonRestSchema.tson(ProcessorConfig.defaults());
         tson.resolve(doc);
         return tson;
@@ -1318,18 +1327,15 @@ class UpstreamGapsTest {
     void aParametricRecordsBareNameAsAFieldTypeIsRefused() {
         String local = """
                 !!id:"https://example.com/2027/41/app/bare-parametric.tn"
-                !!import:"https://tson.io/2027/41/m/meta.tn"
                 !schema {
                   box => <T> { v: T }
                   x   => { s: box }
                 }""";
         String library = """
                 !!id:"https://example.com/2027/41/app/bare-parametric-lib.tn"
-                !!import:"https://tson.io/2027/41/m/meta.tn"
                 !schema { box => <T> { v: T } }""";
         String importer = """
                 !!id:"https://example.com/2027/41/app/bare-parametric-importer.tn"
-                !!import:"https://tson.io/2027/41/m/meta.tn"
                 !!import:"https://example.com/2027/41/app/bare-parametric-lib.tn"
                 !schema { x => { s: box } }""";
         Tson tson = Tson.of(ProcessorConfig.defaults().withSchemaAccess(SchemaAccess.of(SchemaSource.ofMap(
@@ -1395,13 +1401,14 @@ class UpstreamGapsTest {
      *
      * <ul>
      *   <li>a layer declaring a namespace type imports an ordinary library and uses its atom in a record the
-     *       namespace holds -- how {@code service.tn} takes {@code net.tn}'s {@code media_type};</li>
+     *       namespace holds -- how {@code rest.tn} takes {@code http.tn}'s {@code media_type};</li>
      *   <li>an ordinary schema imports a library applying {@code numeric.tn}'s integer constructor and uses the
      *       type it builds.</li>
      * </ul>
      *
-     * A kernel or a standard library's name reaches a schema only by import, so each library imports {@code meta.tn}
-     * itself, and the second {@code numeric.tn} too.
+     * A kernel or a standard library's name reaches a schema only by import, so each schema imports the documents
+     * whose names it writes and nothing else: the first library and the layer import {@code meta.tn} for its kernel
+     * names, the second library {@code numeric.tn}, and the application only the library it names.
      */
     @Test
     void anImportCrossesNoLevel() {
@@ -1423,12 +1430,10 @@ class UpstreamGapsTest {
 
         String kernelLibrary = """
                 !!id:"https://example.com/2027/41/app/levels-kernel-lib.tn"
-                !!import:"https://tson.io/2027/41/m/meta.tn"
                 !!import:"https://tson.io/2027/41/m/numeric.tn"
                 !schema { status_code => !numeric.integer_type { min: 100  max: 599 } }""";
         String application = """
                 !!id:"https://example.com/2027/41/app/levels-app.tn"
-                !!import:"https://tson.io/2027/41/m/meta.tn"
                 !!import:"https://example.com/2027/41/app/levels-kernel-lib.tn"
                 !schema { reply => { status: status_code } }""";
         Tson schemaOverLibrary = Tson.of(ProcessorConfig.defaults().withSchemaAccess(SchemaAccess.of(
@@ -1836,6 +1841,7 @@ class UpstreamGapsTest {
     /** A record reached by a plain alias and by an alias of it, and a foreign record by an extern and an alias of it. */
     private static final String LANDING = """
             !!id:"https://schemas.example.com/2027/41/app/landing-1.tn"
+            !!import:"https://tson.io/2027/41/m/meta.tn"
             !!import:"https://tson.io/2027/41/m/numeric.tn"
             !schema {
                 item        => { sku: text  quantity: int32 }
@@ -2058,7 +2064,7 @@ class UpstreamGapsTest {
         String doc = governed("""
                   point   => { x: int32  y: int32 }
                   orders  => !protocol { place_order => { request: point } }
-                  by_type => { request: meta.type_ref  body: request! }""");
+                  by_type => { request: meta.type_ref  body: request! }""", "https://tson.io/2027/41/m/numeric.tn");
         Tson tson = tson(EXCHANGES, doc);
         tson.resolve(doc);
 
@@ -2307,7 +2313,8 @@ class UpstreamGapsTest {
         assertEquals(io.ltr8.tson.http.TsonHttp.SHA256,
                 io.ltr8.tson.compiler.TsonContentHash.sha256(genuine.getBytes(StandardCharsets.UTF_8)));
 
-        String shadow = "!!id:\"https://tson.io/2027/41/m/http.tn\"\n!schema { shadow => text }\n";
+        String shadow = "!!id:\"https://tson.io/2027/41/m/http.tn\"\n!!import:\"https://tson.io/2027/41/m/meta.tn\"\n"
+                + "!schema { shadow => text }\n";
         java.nio.file.Files.writeString(ahead.resolve("http.tn"), shadow);
         List<java.net.URL> path = new java.util.ArrayList<>(List.of(ahead.toUri().toURL()));
         for (String entry : System.getProperty("java.class.path").split(java.io.File.pathSeparator)) {

@@ -46,11 +46,10 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * The shipping rest layer: protocols and rest projections declared in a schema importing {@code rest.tn} alone, which
- * sees {@code service.tn}'s names through its import, with payload types and exchange references the compiler
- * resolves, read back by {@link TsonServiceDescription} and held to a server by {@link TsonServiceCoverage}. The
- * reader's relational checks are {@link TsonServiceDescriptionTest}'s; {@code service.tn} on its own is {@code
- * TsonServiceSchemaTest}'s.
+ * The shipping rest layer: protocols and rest projections declared side by side in a schema importing {@code
+ * service.tn} and {@code rest.tn}, with payload types and exchange references the compiler resolves, read back by
+ * {@link TsonServiceDescription} and held to a server by {@link TsonServiceCoverage}. The reader's relational checks
+ * are {@link TsonServiceDescriptionTest}'s; {@code service.tn} on its own is {@code TsonServiceSchemaTest}'s.
  */
 class TsonRestSchemaTest {
 
@@ -59,6 +58,7 @@ class TsonRestSchemaTest {
 
     private static final String ORDER = """
             !!id:"https://schemas.example.com/2027/41/app/order-1.tn"
+            !!import:"https://tson.io/2027/41/m/meta.tn"
             !!import:"https://tson.io/2027/41/m/numeric.tn"
             !!import:"https://tson.io/2027/41/io/ltr8/rest/problem.tn"
             !schema {
@@ -70,9 +70,9 @@ class TsonRestSchemaTest {
     /** A protocol, a rest projection binding it, and the schema route as a document. */
     private static final String API = """
             !!id:"https://schemas.example.com/2027/41/app/orders-api-1.tn"
+            !!import:"https://tson.io/2027/41/io/ltr8/service/service.tn"
             !!import:"https://tson.io/2027/41/io/ltr8/rest/rest.tn"
             !!import:"https://schemas.example.com/2027/41/app/order-1.tn"
-            !!import:"https://tson.io/2027/41/io/ltr8/rest/problem.tn"
             !!import:"https://tson.io/2027/41/m/meta.tn"
             !schema {
               schema_ref => { schemaPath: text }
@@ -428,7 +428,8 @@ class TsonRestSchemaTest {
                 () -> TsonRestSchema.describedBy(tson, API_ID)).getMessage();
         assertTrue(message.contains("'sku_not_found', which fixes no status"), message);
 
-        String twice = assertThrows(IllegalArgumentException.class, () -> described(API.replace(
+        String ownError = API.replace("!schema {", "!!import:\"" + TsonProblemSchema.ID + "\"\n!schema {");
+        String twice = assertThrows(IllegalArgumentException.class, () -> described(ownError.replace(
                 "errors: [sku_not_found]", "errors: [sku_not_found problem_404]").replace(
                 "schema_ref => { schemaPath: text }",
                 "schema_ref => { schemaPath: text }\n  problem_404 => problem.details & { status: = 404 }"))).getMessage();
@@ -460,6 +461,7 @@ class TsonRestSchemaTest {
 
     private static final String PAGED = """
             !!id:"https://schemas.example.com/2027/41/app/orders-api-1.tn"
+            !!import:"https://tson.io/2027/41/io/ltr8/service/service.tn"
             !!import:"https://tson.io/2027/41/io/ltr8/rest/rest.tn"
             !!import:"https://schemas.example.com/2027/41/app/order-1.tn"
             !!import:"https://tson.io/2027/41/m/numeric.tn"

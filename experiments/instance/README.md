@@ -16,8 +16,8 @@ description, as a schema of its own? And where does such a listing come from, an
 
 ## The design
 
-[`instance.tn`](instance.tn), at `https://tson.io/2027/41/io/ltr8/rest/instance.tn`, imports `rest.tn` (and so
-`service.tn`) and declares one root map, `instance`:
+[`instance.tn`](instance.tn), at `https://tson.io/2027/41/io/ltr8/rest/instance.tn`, imports `service.tn` and `rest.tn`, and declares one root map,
+`instance`:
 
 ```
 instance => !schema {
@@ -93,9 +93,9 @@ Each choice, with its reason:
 checker), with the bound records beside them: `Listing`, `SequencedListing`, `LinkedListing`, the sealed
 `ListedObject`, `ListedResource`, `ListedDocument` and `UntaggedResource`.
 
-**The vocabulary.** `instance.tn` resolves importing `rest.tn` alone, and a reference to a name `service.tn` does not
+**The vocabulary.** `instance.tn` imports `service.tn` beside `rest.tn`, and a reference to a name `service.tn` does not
 declare is a `SCHEMA_ERROR` at `/instance.resource`: *'meta.ref<service.nope>' of has an unresolved reference
-'service.nope'* (`InstanceProbe.theVocabularyResolvesImportingHttpTnAlone`; the stray "of" is the library's wording).
+'service.nope'* (`InstanceProbe.theVocabularyResolvesImportingBothLayers`; the stray "of" is the library's wording).
 
 **Two imports, with the real schemas.** A listing importing `orders-api-1.tn` and `instance.tn` reads: `validate`, the
 tree reader and the object reader accept it, and a reference such as `orders.exchanges.get_order`, through the field

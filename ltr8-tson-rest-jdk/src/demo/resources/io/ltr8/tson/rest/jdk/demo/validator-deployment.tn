@@ -1,3 +1,4 @@
+!!import:"https://tson.io/2027/41/m/meta.tn"
 !!import:"https://tson.io/2027/41/io/ltr8/rest/deployment.tn"
 @doc:"""
   The validator demo's own deployment descriptor.

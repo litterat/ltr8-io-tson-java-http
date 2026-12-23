@@ -19,7 +19,7 @@ import java.util.Map;
  * The shop examples under {@code shop/} beside this class, protocol only: {@code shop-types.tn} the records,
  * {@code catalog.tn} a schema the protocols name one type of by extern, and {@code shop.tn} the protocols. Nothing
  * here needs {@code ltr8-tson-rest}: the types compose no {@code problem.details}. Nor does anything need {@code rest.tn}:
- * {@code shop.tn} imports {@code service.tn} alone, so the {@code Tson} is built over {@link
+ * of the layers, {@code shop.tn} imports {@code service.tn} alone, so the {@code Tson} is built over {@link
  * TsonServiceSchema#LIBRARIES}, and no HTTP name or class is in reach.
  */
 final class ShopExamples {

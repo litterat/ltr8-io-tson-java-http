@@ -16,8 +16,8 @@ touches, and the schema-language rules that read like bugs when they bite. Curre
 - Nothing here is published yet, so a schema is edited in place. Once published, a shape change is a new identity.
 - `problem.tn`'s `problem.diagnostic_code` is a hand-written copy of `Diagnostic.Code`; `TsonProblemSchemaTest` is the
   only thing that catches it going stale. Keep it.
-- A schema reserves every root name of each library it imports, so an application type is never named `int64`,
-  `schema`, `host`, `uri`, `uuid_type`, `http`, `media_type` or the like where that library is imported.
+- A schema reserves every root name of its import closure: each library it imports or reaches through another schema
+  (`problem.tn` brings `net.tn`'s, so `order-1.tn` cannot declare `uri` or `host`).
 - A vocabulary this project publishes declares its entries under one map named for itself, so it costs an importer one root
   name: every root name of a closure is reserved and a clash is unfixable by the importer ([TSON-SCHEMA] §2.2.3), though a
   schema map of the same name is open to every importer and only a member path two schemas declare collides
@@ -62,6 +62,12 @@ level: any schema may declare a constructor or a namespace type, and an import c
 entries, so `text` there is an unresolved reference with no word about where `text` lives (`UPSTREAM.md` carries the
 message).
 
+**A document imports every document whose names it writes, the kernel included.** `meta.tn` is imported wherever the
+document writes a kernel name (`text`, `boolean`, `@doc`, `enum`, `set`, or a `meta.`, `unicode.` or `atom.` path), even
+when another import already brings it. Each library is imported for the names it declares, and nothing is named through
+a transitive import. It pairs with the dependency rule: every library a document of ours imports is declared by the
+module that owns the file (`ltr8-tson-rest/CLAUDE.md`).
+
 **The bundled documents** live under `https://tson.io/2027/41/m/`:
 
 | Document | Imports | Its root |
@@ -69,7 +75,7 @@ message).
 | `meta.tn` | nothing; pre-loaded | the kernel: `void`, `boolean`, `text`, `regex`, `doc`, `enum`, `set`, `schema`, and the maps `unicode`, `atom`, `meta` |
 | `numeric.tn`, `binary.tn`, `net.tn`, `uuid.tn`, `http.tn` | `meta.tn` | `integer`, `int64`, `int32`, `uint64`, `number` and kin; `bytes`; `iri`, `iri_reference`, `host`, `uri`, `uri_reference`, `email` and kin; `uuid_type`, `uuid`; the map `http` and `media_type` |
 | `docs.tn` | `meta.tn` | the author annotations `deprecated`, `title`, `comment`, `examples`; no project document imports it |
-| `core.tn` | the documents above except `meta.tn` and `docs.tn` | nothing: a bundle no document here imports, slated for removal upstream |
+| `core.tn` | every document above except `meta.tn` | nothing: a bundle that declares nothing; no document here imports it |
 | `temporal.tn`, not standard | `meta.tn` | the map `temporal`, `date`, `time`, `datetime`, `duration`, `period` |
 | `policy.tn`, not standard | `meta.tn` | the schema map `policy`, the processor policy's vocabulary, from `policy.processor` down |
 
@@ -180,8 +186,9 @@ skills in use are the new revision's.
   makes a type contract operate on the token's *text*, not on how it was written. A handler that needs
   string-ness says so with a `pattern`, not by assuming `text` means it. Pinned by
   `TsonHttpCodecTest.aTextFieldAcceptsAnyTokenButNotAContainer`.
-- **A schema reserves every root name of each library it imports.** Every root name of a closure is reserved: a name two
-  documents of one closure declare is a collision wherever it is declared, whether or not anything names it, and the importer
+- **A schema reserves every root name of its import closure:** each library it imports or reaches through another schema
+  (`problem.tn` brings `net.tn`'s, so `order-1.tn` cannot declare `uri` or `host`). A name two
+  documents of one closure declare is a collision wherever declared, named or not, and the importer
   cannot fix it ([TSON-SCHEMA] §2.2.3). The closure holds the roots of `meta.tn` and of each library imported: `text`,
   `schema`, `int64`, `bytes`, `uuid_type`, `uuid`, `email`, `host`, `uri`, `uri_reference`, `media_type`, and `title` and
   `comment` under `docs.tn`, and the map names `meta`, `atom`, `unicode`, `numeric`, `net`, `binary`, `http`; `date` and

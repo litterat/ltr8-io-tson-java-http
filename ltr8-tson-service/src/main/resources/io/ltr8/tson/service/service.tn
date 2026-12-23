@@ -4,7 +4,7 @@
   A vocabulary for describing what a service can be asked to do: exchanges, grouped into protocols, and the
   facts each exchange states about itself. A schema importing this one is a service description. Nothing
   here names a transport: how HTTP exposes a protocol is `rest.tn`, which imports this schema, and a
-  description using HTTP imports that one alone and sees this one's names through its import closure.
+  description using HTTP imports both, since a document imports every document whose names it writes.
 
   ONE ROOT NAME. Every entry of this layer, its annotations included, is a member of the schema map
   `service` nested in its root, and is named by its path from the root: `service.protocol`,
@@ -149,11 +149,16 @@
       transport, as a bare marker before the field's key: `{ @service.read_only id: text  sku: text }`. A
       `read_only` field is one the service writes and a client reads, and a client never sends it in an exchange's
       input: an order's `id`, which the service assigns. A `write_only` field is one a client sends in an input and
-      the service never returns in an output: a password. A field marked neither crosses both ways.
+      the service never returns in an output: a password. A field marked neither crosses both ways. `read_only`
+      and `write_only` exclude each other, since a field marked both would cross no exchange at all, so a field
+      carries at most one of the two; nothing checks it.
       """
     read_only   => @meta.annotation void
 
-    @doc:"A field a client sends in an exchange's input and the service never returns in an output; see `read_only`."
+    @doc:"""
+      A field a client sends in an exchange's input and the service never returns in an output; see `read_only`.
+      It excludes `@service.read_only`.
+      """
     write_only  => @meta.annotation void
   }
 }

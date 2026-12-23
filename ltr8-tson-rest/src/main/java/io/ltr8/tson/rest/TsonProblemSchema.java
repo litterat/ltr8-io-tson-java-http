@@ -45,7 +45,7 @@ public final class TsonProblemSchema {
      * the text against where it loads {@link #LIBRARY}. An edit to the document changes it; {@code
      * TsonProblemSchemaTest} names the digest to write.
      */
-    public static final String SHA256 = "cd02282384ca7c5f10456f933c119ea73c2969f7adb435722cb92dbae5f4eb02";
+    public static final String SHA256 = "5ddd0950462343c2e76aba4aa0b0e4d437eb6c6cbba86fda67c304c8a0d5f2f6";
 
     /**
      * {@code problem.tn} as a library: its packaged text, and the wire records its entries bind to, {@code

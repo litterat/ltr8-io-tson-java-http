@@ -28,9 +28,11 @@ the protocol belongs to the projection.
 
 - A document that exports a namespace is a schema; a document with at most a local scope is data; any document may
   refer to a type or a value in the namespace it names. Anything others refer into is a schema.
-- The description is a schema importing `rest.tn`, or `service.tn` alone when it declares protocols only, resolved at
-  startup (`tson.resolve(API)` then `TsonRestSchema.describedBy`); an unsound description fails startup. `rest.tn`
-  imports `service.tn`, so a description importing `rest.tn` alone sees every `service.*` name through its import closure.
+- The description is a schema importing `rest.tn` and `service.tn`, or `service.tn` alone when it declares protocols
+  only, resolved at startup (`tson.resolve(API)` then `TsonRestSchema.describedBy`); an unsound description fails
+  startup. A document imports every document whose names it writes and nothing comes through a transitive import, so a
+  description writing `service.*` names imports `service.tn` itself. The reservation still follows the closure, so it
+  reserves `service`'s roots either way.
 - Every entry of `service.tn`, its annotations included, is a member of the one schema map `service` at its root, and
   every entry of `rest.tn` a member of `rest`, so each costs an importer one root name, reserved only against a root that
   is no schema map. A description writes `!service.protocol`, `@service.safe`, `!rest.projection`; a schema refers
@@ -171,9 +173,13 @@ A projection checks its verb against these facts and never derives them (`design
 
 `@service.read_only` and `@service.write_only` mark which way a field crosses an exchange, from the client's side. A
 `read_only` field is written by the service and read by a client, and is never sent in an exchange's input; a `write_only`
-field is sent by a client in an input and is never returned in an output. Written before a field's key, the marker lands on
-the field (`RecordField.annotations()`), not on the record; `TsonServiceSchemaTest.aFieldCarriesWhichWayItCrossesAnExchange`
-reads them back. Nothing enforces them: the reader, the codec and the adapters ignore them (`BACKLOG.md`).
+field is sent by a client in an input and is never returned in an output. A field carries at most one of the two.
+Written before a field's key (`@service.read_only id: text`), the marker lands on the field
+(`RecordField.annotations()`), not on the record, and the field's `TypeRef.annotations()` stays empty. Written in the
+type position (`id: @service.read_only text`), upstream refuses the schema with a `VALIDATION_ERROR`, "expected a type
+reference, found '@'". The reader asks the field's own annotations and only those;
+`TsonServiceSchemaTest.aFieldCarriesWhichWayItCrossesAnExchange` holds both. Nothing enforces the markers: the reader,
+the codec and the adapters ignore them (`BACKLOG.md`).
 
 ## Documentation, and the two annotation positions
 

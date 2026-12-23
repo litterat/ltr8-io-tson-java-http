@@ -31,12 +31,13 @@ import java.util.Map;
  *
  * <p>A schema importing this one declares rest projections whose endpoints bind a protocol's exchanges, carry a
  * signature inline, or answer a document. {@code rest.tn} imports {@code service.tn} ({@link TsonServiceSchema}),
- * and a schema's namespace is its own entries and its whole import closure's, so a description importing this schema
- * alone declares its protocols with {@code service.tn}'s names too. Every name {@code rest.tn} declares sits under its
- * one root map, {@code rest}, as every name {@code service.tn} declares sits under {@code service}, so a description
- * writes each tag and annotation qualified, the exchange facts under {@code service} even before a verb key:
+ * and a description declaring its protocols beside its projections imports both, since a document imports every
+ * document whose names it writes. Every name {@code rest.tn} declares sits under its one root map, {@code rest}, as
+ * every name {@code service.tn} declares sits under {@code service}, so a description writes each tag and annotation
+ * qualified, the exchange facts under {@code service} even before a verb key:
  *
  * <pre>{@code
+ * !!import:"https://tson.io/2027/41/io/ltr8/service/service.tn"
  * !!import:"https://tson.io/2027/41/io/ltr8/rest/rest.tn"
  * !!import:"https://schemas.example.com/2027/41/app/order-1.tn"
  * !schema {
@@ -88,7 +89,7 @@ public final class TsonRestSchema {
      * text against where it loads {@link #LIBRARY}. An edit to the document changes it; {@code TsonRestSchemaTest}
      * names the digest to write.
      */
-    public static final String SHA256 = "de597f469e4e11c5bc7706493a798cd97311e7332b02042797fc05f590f23f86";
+    public static final String SHA256 = "e1e417f089e3e760db099c50d9847672988ab87039ec1552ab6953ee018d8f4c";
 
     /**
      * {@code rest.tn} as a library: its packaged text, and the classes in {@code io.ltr8.tson.rest.schema} its

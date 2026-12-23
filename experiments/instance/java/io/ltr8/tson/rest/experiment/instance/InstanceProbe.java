@@ -14,6 +14,7 @@ import io.ltr8.tson.rest.schema.HttpProjection;
 import io.ltr8.tson.schema.TsonSchema;
 import io.ltr8.tson.schema.meta.ValueRef;
 import io.ltr8.tson.service.TsonBindings;
+import io.ltr8.tson.service.TsonServiceSchema;
 import io.ltr8.tson.service.schema.Exchange;
 import io.ltr8.tson.service.schema.Protocol;
 import io.ltr8.tson.tree.TsonAtom;
@@ -34,6 +35,7 @@ import static io.ltr8.tson.rest.experiment.instance.InstanceExamples.BUNDLE_ID;
 import static io.ltr8.tson.rest.experiment.instance.InstanceExamples.DEPLOYMENT_BASE;
 import static io.ltr8.tson.rest.experiment.instance.InstanceExamples.INSTANCE;
 import static io.ltr8.tson.rest.experiment.instance.InstanceExamples.INSTANCE_ID;
+import static io.ltr8.tson.rest.experiment.instance.InstanceExamples.META_ID;
 import static io.ltr8.tson.rest.experiment.instance.InstanceExamples.OBJECTS;
 import static io.ltr8.tson.rest.experiment.instance.InstanceExamples.ORDERS_API_ID;
 import static io.ltr8.tson.rest.experiment.instance.InstanceExamples.SELF_LISTING_API_ID;
@@ -57,7 +59,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
  * orders examples ({@link OrdersExamples}). Every test pins Revision 41's outcome, and one failing after a library
  * change means the answer has moved.
  *
- * <p>Measured: the vocabulary resolves importing {@code rest.tn} alone. A listing reaches the description and the
+ * <p>Measured: the vocabulary resolves importing both layers. A listing reaches the description and the
  * vocabulary as two imports, through a schema of the deployment's own, or through a description that imports the
  * vocabulary itself, and each reads cold and warm, every reference delivered. Either of the last two routes costs a
  * description's closure {@code instance.tn} and the root name {@code instance}, where {@code deployment.tn} would cost
@@ -113,12 +115,12 @@ class InstanceProbe {
     // ── 1: the vocabulary ───────────────────────────────────────────────────────────────────────────────────────
 
     /**
-     * <b>{@code instance.tn} resolves importing the real {@code rest.tn}</b>, its {@code meta.ref<service.exchange>}
-     * judged through {@code rest.tn}'s import of {@code service.tn}: a reference to a name {@code service.tn} does not
-     * declare is refused at the entry declaring it.
+     * <b>{@code instance.tn} resolves importing the real {@code service.tn} and {@code rest.tn}</b>, the layers whose
+     * names it writes, its {@code meta.ref<service.exchange>} judged against {@code service.tn}: a reference to a name
+     * {@code service.tn} does not declare is refused at the entry declaring it.
      */
     @Test
-    void theVocabularyResolvesImportingHttpTnAlone() {
+    void theVocabularyResolvesImportingBothLayers() {
         assertEquals(List.of(), tson().validateSchema(INSTANCE));
 
         Diagnostic problem = only(tson().validateSchema(INSTANCE.replace("meta.ref<service.exchange>",
@@ -177,7 +179,7 @@ class InstanceProbe {
                 routes(warm, BUNDLE_ID));
         assertEquals(routes(warm, ORDERS_API_ID), routes(warm, BUNDLE_ID));
         Set<String> published = TsonRestSchema.describedBy(warm, BUNDLE_ID).referencedSchemas();
-        assertEquals(List.of(BUNDLE_ID, ORDERS_API_ID, TsonRestSchema.ID, "https://tson.io/2027/41/io/ltr8/service/service.tn",
+        assertEquals(List.of(BUNDLE_ID, ORDERS_API_ID, TsonServiceSchema.ID, TsonRestSchema.ID,
                 OrdersExamples.id("orders-1.tn"), OrdersExamples.id("orders-types-1.tn"),
                 OrdersExamples.id("orders-errors-1.tn"), "https://tson.io/2027/41/io/ltr8/rest/problem.tn", INSTANCE_ID),
                 List.copyOf(published));
@@ -230,7 +232,7 @@ class InstanceProbe {
         Map<String, String> lib = library();
         lib.put(TsonDeploymentSchema.ID, TsonDeploymentSchema.source());
         lib.put(TsonPolicy.ID, TsonPolicy.LIBRARY.text());
-        String minimal = header(MINIMAL_ID, TsonRestSchema.ID, vocabulary) + "!schema {\n  " + entry + "\n}";
+        String minimal = header(MINIMAL_ID, META_ID, TsonRestSchema.ID, vocabulary) + "!schema {\n  " + entry + "\n}";
         lib.put(MINIMAL_ID, minimal);
         return tson(lib).validateSchema(minimal).stream().map(d -> d.code() + ": " + d.message()).toList();
     }
@@ -424,7 +426,8 @@ class InstanceProbe {
     // ── 8: what an object can refer back to ─────────────────────────────────────────────────────────────────────
 
     static final String REFERENTS_ID = DEPLOYMENT_BASE + "referents-1.tn";
-    static final String REFERENTS = header(REFERENTS_ID, ORDERS_API_ID, INSTANCE_ID) + """
+    static final String REFERENTS = header(REFERENTS_ID, META_ID, TsonServiceSchema.ID, TsonRestSchema.ID, ORDERS_API_ID,
+            INSTANCE_ID) + """
             !schema {
               by_projection => { projection: meta.ref<rest.projection> }
               by_protocol   => { protocol: meta.ref<service.protocol> }
@@ -509,14 +512,14 @@ class InstanceProbe {
 
     /**
      * <b>A schema access answering one source for every URI cannot resolve {@code instance.tn}</b> where the layers
-     * are not loaded as libraries: its import of {@code rest.tn} is answered with {@code instance.tn}'s own text,
+     * are not loaded as libraries: its import of {@code service.tn} is answered with {@code instance.tn}'s own text,
      * whose {@code !!id} is not the identity asked, and the resolver refuses it. A listing is read with the
      * application's {@code Tson}, which resolves the description.
      */
     @Test
     void aSchemaAccessAnsweringOneSourceForEveryUriCannotResolveTheVocabulary() {
-        String mismatch = "identity mismatch: reference \"" + TsonRestSchema.ID + "\" (identity "
-                + "\"tson.io/2027/41/io/ltr8/rest/rest.tn\") resolved to a document whose own !!id is \"" + INSTANCE_ID
+        String mismatch = "identity mismatch: reference \"" + TsonServiceSchema.ID + "\" (identity "
+                + "\"tson.io/2027/41/io/ltr8/service/service.tn\") resolved to a document whose own !!id is \"" + INSTANCE_ID
                 + "\" (identity \"tson.io/2027/41/io/ltr8/rest/instance.tn\") -- refusing content obtained under the "
                 + "wrong identity ([TSON-DATA] §2.2.1)";
         Tson oneSource = Tson.of(ProcessorConfig.defaults().withSchemaAccess(SchemaAccess.of(uri -> INSTANCE))

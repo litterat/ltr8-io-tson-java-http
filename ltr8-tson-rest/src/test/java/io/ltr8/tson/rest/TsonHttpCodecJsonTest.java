@@ -39,6 +39,7 @@ class TsonHttpCodecJsonTest {
     private static final String SCHEMA_ID = "https://s.example.com/2027/41/app/note-1.tn";
     private static final String SCHEMA = """
             !!id:"https://s.example.com/2027/41/app/note-1.tn"
+            !!import:"https://tson.io/2027/41/m/meta.tn"
             !!import:"https://tson.io/2027/41/m/numeric.tn"
             !schema {
                 note => { title: text  body?: text  subtitle?: text?  count: int32 }

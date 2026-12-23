@@ -30,7 +30,8 @@ configurations["demoImplementation"].extendsFrom(configurations["api"], configur
 // schema importing temporal.tn, and a schemaless !date, are judged as the page's examples expect. The library of every
 // other document a demo file imports is declared here too: numeric.tn's, which the shared order-1.tn and validate-1.tn
 // import, and net.tn's and uuid.tn's, which the page's example schema imports beside numeric.tn and temporal.tn.
-// tson-java's own modules.
+// tson-java's own modules. They cover the test source set too, through sourceSets["test"].runtimeClasspath +=
+// demo.runtimeClasspath below.
 dependencies {
     "demoImplementation"("io.ltr8:ltr8-tson-temporal:${property("tson.version")}")
     "demoImplementation"("io.ltr8:ltr8-tson-numeric:${property("tson.version")}")
