@@ -68,9 +68,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * here as a <em>failing test</em> rather than as nothing happening.
  *
  * <p><b>This class outlives {@code UPSTREAM.md}'s entries.</b> That file holds only what is still open and
- * deletes an item once it closes, so most of what is pinned here has no entry any more — which is the point:
- * a fixed gap is exactly the thing that regresses unnoticed. Only a still-open gap names its number, because
- * only a number that can go stale is worth checking. Two rules learned the hard way and worth restating:
+ * deletes an item once it closes, so most of what is pinned here has no entry: a fixed gap is exactly the thing
+ * that regresses unnoticed. A still-open gap's pin cites its entry by title. Two rules hold every pin:
  *
  * <ul>
  *   <li><b>Pin the gap, not the way it is delivered.</b> A pin asserting that resolution <em>throws</em> passes
@@ -85,14 +84,21 @@ class UpstreamGapsTest {
     private static final String META_ID = "https://tson.io/2027/41/io/ltr8/rest/meta-probe.tn";
     private static final String API_ID = "https://schemas.example.com/2027/41/app/probe-1.tn";
 
-    /** A meta layer declaring namespace types of its own, standing in for service.tn without depending on its shape. */
-    private static String meta(String declarations) {
+    /**
+     * A meta layer declaring namespace types of its own, standing in for service.tn without depending on its shape. It
+     * imports the kernel, then each of {@code imports}.
+     */
+    private static String meta(String declarations, String... imports) {
+        StringBuilder more = new StringBuilder();
+        for (String one : imports) {
+            more.append("!!import:\"").append(one).append("\"\n");
+        }
         return """
                 !!id:"%s"
                 !!import:"https://tson.io/2027/41/m/meta.tn"
-                !schema {
+                %s!schema {
                 %s
-                }""".formatted(META_ID, declarations);
+                }""".formatted(META_ID, more, declarations);
     }
 
     private static String governed(String declarations) {
@@ -235,6 +241,7 @@ class UpstreamGapsTest {
      * layer's vocabulary ([TSON-SCHEMA] §2.2.3, §3.4), so an atom, a record, a namespace type and a parametric
      * record's application, each declared by the imported layer, all resolve where the importer names them. A
      * parametric record named bare is no type in either place, {@link #aParametricRecordsBareNameAsAFieldTypeIsRefused}.
+     * The layer imports {@code numeric.tn} beside the kernel for the atom's {@code integer}.
      */
     @Test
     void everyNameAnImportedLayerDeclaresResolvesInTheImporter() {
@@ -243,7 +250,8 @@ class UpstreamGapsTest {
                   plain  => { a: text }
                   box    => <T> { v: T }
                   item   => { a: text }
-                  ctor   => !meta.namespace { key_type: meta.identifier  value_type: item }""");
+                  ctor   => !meta.namespace { key_type: meta.identifier  value_type: item }""",
+                "https://tson.io/2027/41/m/numeric.tn");
 
         record Case(String label, String declaration) {
         }
@@ -1160,7 +1168,7 @@ class UpstreamGapsTest {
     /**
      * <b>{@code Json} over a {@code Tson}'s schema registry binds under the context {@code Tson} composed</b>, the
      * kernel's own vocabulary answered with the schema model's classes, as the TSON registry does: a closure holds the
-     * kernel, and its records are no longer checked against a document's classes and refused. {@code
+     * kernel, and its records are not checked against a document's classes and refused. {@code
      * TsonHttpCodec.acceptingJson} builds its JSON reader this way, with no filter over the context.
      */
     @Test
@@ -1387,10 +1395,12 @@ class UpstreamGapsTest {
      * <ul>
      *   <li>a layer declaring a namespace type imports an ordinary library and uses its atom in a record the
      *       namespace holds -- how {@code service.tn} takes {@code net.tn}'s {@code media_type};</li>
-     *   <li>an ordinary schema imports a library applying a kernel constructor and uses the type it builds.</li>
+     *   <li>an ordinary schema imports a library applying {@code numeric.tn}'s integer constructor and uses the
+     *       type it builds.</li>
      * </ul>
      *
-     * A kernel name reaches a schema only by import, so each library imports {@code meta.tn} itself.
+     * A kernel or a standard library's name reaches a schema only by import, so each library imports {@code meta.tn}
+     * itself, and the second {@code numeric.tn} too.
      */
     @Test
     void anImportCrossesNoLevel() {
@@ -1413,6 +1423,7 @@ class UpstreamGapsTest {
         String kernelLibrary = """
                 !!id:"https://example.com/2027/41/app/levels-kernel-lib.tn"
                 !!import:"https://tson.io/2027/41/m/meta.tn"
+                !!import:"https://tson.io/2027/41/m/numeric.tn"
                 !schema { status_code => !numeric.integer_type { min: 100  max: 599 } }""";
         String application = """
                 !!id:"https://example.com/2027/41/app/levels-app.tn"

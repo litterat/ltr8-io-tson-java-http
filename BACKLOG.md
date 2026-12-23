@@ -20,9 +20,10 @@ Prose inside a live entry follows the same rule: say what is left to do and what
 
 ## Distribution
 
-- [ ] **Return CI to the sibling's `main`** — `.github/workflows/ci.yml` checks tson-java out at `ref:
-  r2027-41-proposal`, the branch carrying Revision 41. Drop the `ref` line when that branch merges to tson-java's `main`,
-  and before the branch is deleted: once it is gone, the checkout fails and every CI run with it.
+- [ ] **Return CI to the sibling's `main`** — `.github/workflows/ci.yml` checks tson-java out at a pinned commit of
+  `r2027-41-proposal`, the branch carrying Revision 41, and the pin is bumped with each alignment. Point `ref` at `main`
+  once that branch merges to tson-java's `main`, and before the branch is deleted: once it is gone, a pin on it may stop
+  resolving and every CI run with it.
 - [ ] **Publish resolvable artifacts** — `ltr8-tson-rest`, `ltr8-tson-rest-jdk`, `ltr8-tson-rest-javalin` and
   `ltr8-tson-rest-helidon` publish to mavenLocal only, behind the sibling's own mavenLocal-only publication, so a consumer
   needs a checkout of both. Publish tson-java to Maven Central (or an interim package registry) first, then this repo. The

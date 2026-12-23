@@ -50,7 +50,7 @@ responses, and serving and fetching schema documents over HTTP. It is a **consum
 it. The library is the sibling repo [ltr8-io-tson-java](https://github.com/litterat/ltr8-io-tson-java), checked out at
 `../ltr8-io-tson-java` and consumed as a Gradle included build (below). Destination remote: `https://github.com/litterat/`.
 
-**Built against Revision 41**, as proposed on the sibling's `r2027-41-proposal` branch, which CI checks out.
+**Built against Revision 41**, as proposed on the sibling's `r2027-41-proposal` branch, on which CI pins a commit.
 Every identity in this repo carries `/2027/41/` and `tson.version` names `0.41.0-SNAPSHOT`. The revision series changes
 without compatibility guarantees, so a `git pull` of the sibling can move the whole identity space;
 `design/schema-authoring.md` says what a bump touches.
@@ -70,11 +70,13 @@ what it can do (`design/service-description.md`).
 - Java 25 only (matches tson-java).
 - `ltr8-tson-service`, `ltr8-tson-rest` and `ltr8-tson-rest-jdk` take **no external runtime dependencies**. tson-java's own
   modules (`io.ltr8:tson`, `io.ltr8:tson-json`, `io.ltr8:ltr8-bind`, `io.ltr8:tson-atom`, and the schema libraries
-  `io.ltr8:ltr8-tson-http`, `io.ltr8:ltr8-tson-policy` and `io.ltr8:ltr8-tson-temporal`, the last in the demo only) and the
-  ltr8 libraries tson-java depends on and re-exports (`ltr8-internet`, `ltr8-http`, `ltr8-number` and the like) are not
-  external. An adapter's framework dependency stops at that adapter and never leaks back into `ltr8-tson-rest`.
+  `io.ltr8:ltr8-tson-numeric`, `io.ltr8:ltr8-tson-binary`, `io.ltr8:ltr8-tson-http`, `io.ltr8:ltr8-tson-policy` and
+  `io.ltr8:ltr8-tson-temporal`, the last in the demo only) and the ltr8 libraries tson-java depends on and re-exports
+  (`ltr8-internet`, `ltr8-http`, `ltr8-number` and the like) are not external. An adapter's framework dependency stops
+  at that adapter and never leaks back into `ltr8-tson-rest`.
 - Every module has a real `module-info.java`; module names mirror each module's root exported package. Only the main
-  source sets are named modules; the `demo` and `test` source sets have no `module-info.java` and run on the class path.
+  source sets are named modules; the `demo` and `test` source sets have no `module-info.java` and run on the class path, and
+  `ltr8-tson-rest`'s `modulePath` source set has none and loads the main modules on the module path.
 
 ## Modules and dependency direction
 
@@ -157,7 +159,8 @@ Matching tson-java's conventions is what keeps the two repos readable as one bod
   library names in their own code; internal machinery is bare.
 - **Wrap comments and code to 125 characters.** Characters, not bytes: `scripts/check-line-length.sh`, which the
   pre-commit hook runs over the lines a change adds.
-- **Status policy lives in `TsonHttpException.from`** and nowhere else. An adapter never re-decides a status, and never
+- **Status policy lives in `TsonHttpException`** (`from`, plus `headerLimitExceeded` for a header-borne limit) and
+  nowhere else. An adapter never re-decides a status, and never
   filters a problem body: that rule is content policy and it lives in `ltr8-tson-rest`, once.
 - **Test the adapters over real HTTP**: start the server on an ephemeral port and drive it with `java.net.http.HttpClient`.
   Only a real request exercises each framework's own body and negotiation handling.
@@ -214,9 +217,9 @@ One line each; the note carries the why. Read the note before touching the code 
   not. (`schema-sources.md`)
 - `name?: T` is optional; `name: T?` is required and admits `_`. A `text` field accepts any token. A `pattern` is
   I-Regexp, whole-token, and `^`/`$` are literals. (`schema-authoring.md`)
-- A schema importing core reserves every root name of the kernel, numeric, net, uuid, http and core, so an application
-  type is never named `int64`, `schema`, `host`, `uri`, `uuid_type`, `http`, `media_type` or `title`; `date` is
-  temporal.tn's, which core does not import. (`schema-authoring.md`)
+- A schema importing core reserves every root name of the kernel, numeric, binary, net, uuid, http and core, so an
+  application type is never named `int64`, `bytes`, `schema`, `host`, `uri`, `uuid_type`, `http`, `media_type` or
+  `title`; `date` is temporal.tn's, which core does not import. (`schema-authoring.md`)
 - `problem.tn`'s `problem.diagnostic_code` is a hand-written copy of `Diagnostic.Code`; `TsonProblemSchemaTest` is the
   only check. (`schema-authoring.md`)
 - Every name `service.tn` declares sits in its root map `service` and every name `rest.tn` declares in `rest`, each

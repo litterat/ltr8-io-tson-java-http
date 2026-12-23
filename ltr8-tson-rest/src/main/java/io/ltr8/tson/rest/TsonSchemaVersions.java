@@ -85,6 +85,9 @@ import java.util.Set;
  */
 public final class TsonSchemaVersions {
 
+    /** The most code points of a caller's reference {@link #unknownSchema} echoes. */
+    private static final int ECHOED = 200;
+
     private final Map<String, TsonHttpCodec> byIdentity;
     private final Map<String, String> declaredIds;
     private final Optional<String> defaultSchemaId;
@@ -241,11 +244,24 @@ public final class TsonSchemaVersions {
      * The codec for {@code schemaId}, matched by canonical identity (§2.2.1 -- scheme and any {@code ?sha256=}
      * pin do not count).
      *
-     * @throws TsonHttpException 400 if this endpoint serves no such schema; what {@link TsonHttpException#from}
-     *                           answers a limit for a reference longer than this processor reads one
+     * <p>A reference longer than this processor reads one is a schema this endpoint does not serve: every version
+     * served was parsed within that limit when it was registered, so none is longer. It is answered as any other
+     * unserved schema, with no body involved to be called unread.
+     *
+     * @throws TsonHttpException 400 {@code unsupported-schema-version} if this endpoint serves no such schema, a
+     *                           reference longer than this processor reads one included; 400 of the same type if
+     *                           {@code schemaId} is no schema identity
      */
     public TsonHttpCodec codecFor(String schemaId) {
-        TsonHttpCodec codec = byIdentity.get(identityOf(schemaId));
+        String identity;
+        try {
+            identity = SchemaReference.parse(schemaId).identity();
+        } catch (LimitExceededException overlong) {
+            throw unknownSchema(schemaId);
+        } catch (SchemaValidationException notAnIdentity) {
+            throw notAnIdentity(schemaId, notAnIdentity);
+        }
+        TsonHttpCodec codec = byIdentity.get(identity);
         if (codec == null) {
             throw unknownSchema(schemaId);
         }
@@ -362,10 +378,29 @@ public final class TsonSchemaVersions {
         }
     }
 
+    /**
+     * The 400 for a schema this endpoint does not serve. The detail echoes at most {@link #ECHOED} code points of
+     * {@code schemaId}, since a caller's reference may be as long as it likes.
+     */
     private TsonHttpException unknownSchema(String schemaId) {
         return new TsonHttpException(TsonHttpException.BAD_REQUEST,
                 TsonHttpException.TYPES + "unsupported-schema-version", "Unsupported schema version",
-                "this endpoint does not serve '" + schemaId + "'; it serves " + schemaIds(), List.of(), null);
+                "this endpoint does not serve '" + echoed(schemaId) + "'; it serves " + schemaIds(), List.of(), null);
+    }
+
+    /** {@code reference} whole, or its first {@link #ECHOED} code points and an ellipsis. */
+    private static String echoed(String reference) {
+        if (reference.codePointCount(0, reference.length()) <= ECHOED) {
+            return reference;
+        }
+        return reference.substring(0, reference.offsetByCodePoints(0, ECHOED)) + "\u2026";
+    }
+
+    private static TsonHttpException notAnIdentity(String schemaId, SchemaValidationException notAnIdentity) {
+        return new TsonHttpException(TsonHttpException.BAD_REQUEST,
+                TsonHttpException.TYPES + "unsupported-schema-version", "Unsupported schema version",
+                "'" + schemaId + "' is not a schema identity: " + notAnIdentity.getMessage(), List.of(),
+                notAnIdentity);
     }
 
     /**
@@ -379,10 +414,7 @@ public final class TsonSchemaVersions {
         } catch (LimitExceededException limit) {
             throw TsonHttpException.from(limit);
         } catch (SchemaValidationException notAnIdentity) {
-            throw new TsonHttpException(TsonHttpException.BAD_REQUEST,
-                    TsonHttpException.TYPES + "unsupported-schema-version", "Unsupported schema version",
-                    "'" + schemaId + "' is not a schema identity: " + notAnIdentity.getMessage(), List.of(),
-                    notAnIdentity);
+            throw notAnIdentity(schemaId, notAnIdentity);
         }
     }
 

@@ -100,7 +100,7 @@ here; one that does not is a bad test.
 **Javalin's request header size bounds the TSON 431.** Jetty's default `requestHeaderSize` is 8 KiB, below the
 [TSON-DATA] §9.1 reference bound, so by default Jetty answers an overlong `TSON-Schema` header with its own 431 and no
 problem body before the adapter's error boundary runs. An operator raises it above the bound for the problem body to be
-reachable; `TsonJavalinAdapterTest.startServer` does so with `config.jetty.modifyHttpConfiguration`. The JDK and Helidon
+reachable; `TsonJavalinAdapterTest.start` does so with `config.jetty.modifyHttpConfiguration`. The JDK and Helidon
 defaults pass.
 
 

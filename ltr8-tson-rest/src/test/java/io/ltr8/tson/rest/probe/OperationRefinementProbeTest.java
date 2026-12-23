@@ -64,6 +64,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class OperationRefinementProbeTest {
 
     static final String META = "https://tson.io/2027/41/m/meta.tn";
+    static final String NUMERIC = "https://tson.io/2027/41/m/numeric.tn";
     static final String CORE = "https://tson.io/2027/41/m/core.tn";
     static final String HTTP_TN = "https://tson.io/2027/41/m/http.tn";
     static final String LAYER_ID = "https://schemas.example.com/2027/41/refinement/layer-1.tn";
@@ -74,8 +75,8 @@ class OperationRefinementProbeTest {
      * bound to a sealed interface; {@code operation}, {@code binding} and {@code document} composing it; a
      * resource holding {@code {http_verb => endpoint}}; and a projection whose resources are a map keyed by path.
      */
-    static final String LAYER = "!!id:\"" + LAYER_ID + "\"\n!!import:\"" + META + "\"\n!!import:\"" + HTTP_TN + "\"\n"
-            + """
+    static final String LAYER = "!!id:\"" + LAYER_ID + "\"\n!!import:\"" + META + "\"\n!!import:\"" + NUMERIC + "\"\n"
+            + "!!import:\"" + HTTP_TN + "\"\n" + """
             !schema {
               signature     => { request?: meta.type_ref  response?: meta.type_ref  errors?: [meta.type_ref] }
               exchange      => signature & {}

@@ -105,8 +105,10 @@ A `TSON-Schema` request header member past that length is the one exception: `Ts
 `TsonSchemaVersions`' JSON route call `TsonHttpException.headerLimitExceeded(field, e)`, which answers 431 (RFC 6585
 §5: a request header field too large) with the same problem type and code, the title "Request header field exceeds a
 read limit", and a detail naming the field. The status follows where the reference came from, and a caller catching a
-`LimitExceededException` never decides it. In `TSON-Accept-Schema` an overlong member matches no version: alone it is
-406, and beside a served version that version is chosen.
+`LimitExceededException` never decides it. `TsonSchemaVersions.codecFor` is the exception to the 413: a schema id past
+the length one may be is an id this endpoint does not serve, so it answers the 400 `unsupported-schema-version` as an
+unknown one does, echoing at most 200 code points of it. In `TSON-Accept-Schema` an overlong member matches no
+version: alone it is 406, and beside a served version that version is chosen.
 
 **`SCHEMA_TOO_LARGE` is a 400 and reads like a 502.** Retrying shrinks a schema no more than it conjures a
 missing one, so a 502 there would advertise a retry that cannot help. It goes with `SCHEMA_NOT_PERMITTED` and

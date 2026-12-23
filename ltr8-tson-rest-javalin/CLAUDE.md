@@ -14,6 +14,6 @@ Rules that bite here:
 - Jetty holds a short response in its buffer and sends a `Content-Length` after all; a test asserting chunking or a
   length is asserting a framework habit, not HTTP.
 - Jetty's default `requestHeaderSize` (8 KiB) is below the reference-length bound, so an overlong `TSON-Schema` header gets
-  Jetty's own 431 with no TSON problem body. Raise it above the bound (16 KiB in `TsonJavalinAdapterTest.startServer`) for
+  Jetty's own 431 with no TSON problem body. Raise it above the bound (16 KiB in `TsonJavalinAdapterTest.start`) for
   the TSON 431 to be reachable.
 - The suite is a near-copy of `TsonJdkAdapterTest`; a case added here is added to the JDK and Helidon suites too.

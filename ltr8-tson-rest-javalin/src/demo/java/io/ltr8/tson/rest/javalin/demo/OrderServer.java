@@ -143,7 +143,9 @@ public final class OrderServer {
         // descriptor, so this buys latency rather than safety.
         codec.prepareToWrite(described.boundClasses().toArray(Class<?>[]::new));
 
-        Javalin app = Javalin.create(config -> config.showJavalinBanner = false).start(port);
+        // Started only once every route is registered: Javalin does not promise that a route added to a running
+        // server is live by the time the call returns.
+        Javalin app = Javalin.create(config -> config.showJavalinBanner = false);
 
         // So a TsonHttpException escaping any route -- not only the ones written as a TsonHandler -- still
         // becomes a TSON problem body rather than Javalin's own error page.
@@ -190,6 +192,7 @@ public final class OrderServer {
                 schemaRoute(getSchema, catalog(described, schemas, TsonRestSchema.publishedById()))));
 
         coverage.requireComplete();
+        app.start(port);
         return app;
     }
 

@@ -25,6 +25,7 @@ import java.util.Locale;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -139,13 +140,13 @@ class TsonSchemaVersionsTest {
     }
 
     /**
-     * <b>The reason routing exists, and it is no longer silent.</b> A v1 codec handed a v2 document used to
-     * bind it to a class with no {@code currency} component and return {@code OrderV1[sku=A, quantity=1]}
-     * with the field gone — no exception, no diagnostic. For an order that is the wrong currency rather than
-     * a rejected request.
+     * <b>The reason routing exists: a codec from the wrong version is refused, not silent.</b> A v1 codec
+     * handed a v2 document would otherwise bind it to a class with no {@code currency} component and return
+     * {@code OrderV1[sku=A, quantity=1]} with the field gone. For an order that is the wrong currency rather
+     * than a rejected request.
      *
-     * <p>Strict binding refuses it instead. Routing is still the guard — this codec should never have seen
-     * this document — but the library no longer quietly does the wrong thing when the guard is bypassed.
+     * <p>Strict binding refuses it. Routing is the guard -- this codec should never have seen this document --
+     * and strict binding keeps the library from quietly doing the wrong thing when the guard is bypassed.
      */
     @Test
     void aCodecFromTheWrongVersionIsRefusedRatherThanDroppingFieldsSilently() {
@@ -189,7 +190,7 @@ class TsonSchemaVersionsTest {
      * TsonSchemaVersions.Routed#readObjectAs}, which states the version's schema. Reading the body by its own
      * binding reads it schemaless, since it names no schema, and a schemaless read refuses a tag outside the
      * built-in vocabulary: the second half pins that, so a handler taking that path gets a 400 rather than an
-     * unchecked document. It used to pass silently, a schemaless bind accepting a tag naming the bound class.
+     * unchecked document, rather than a schemaless bind accepting a tag naming the bound class.
      */
     @Test
     void anExplicitDefaultVersionIsUsedWhenADocumentNamesNone() {
@@ -275,27 +276,31 @@ class TsonSchemaVersionsTest {
     }
 
     /**
-     * A reference longer than this processor reads one names no version and is no verdict on the reference either:
-     * a §9.1 refusal of type {@code limit-exceeded}, answered by where the reference came from. A caller asking for
-     * its codec, and a TSON body's own {@code !!import}, are answered as {@link TsonHttpException#from} answers the
-     * limit, a 413; a {@code TSON-Schema} header naming it, on a JSON body or a TSON one, as {@link
-     * TsonHttpException#headerLimitExceeded} does, a 431.
+     * A reference longer than this processor reads one names no version, answered by where the reference came from.
+     * A TSON body's own {@code !!import} is a §9.1 refusal of type {@code limit-exceeded}, answered as {@link
+     * TsonHttpException#from} answers the limit, a 413; a {@code TSON-Schema} header naming it, on a JSON body or a
+     * TSON one, as {@link TsonHttpException#headerLimitExceeded} does, a 431. A caller asking for its codec has sent
+     * no body, and every version served was parsed within the limit, so the reference is one this endpoint does not
+     * serve: the 400 {@code unsupported-schema-version}, echoing a prefix of it.
      */
     @Test
     void aReferencePastTheLimitIsAnsweredAsTheLimit() {
         String overlong = "https://schemas.example.com/2027/41/app/" + "a".repeat(9_000) + ".tn";
-        List<TsonHttpException> bodyOrCaller = List.of(
-                assertThrows(TsonHttpException.class, () -> versions.codecFor(overlong)),
-                assertThrows(TsonHttpException.class, () -> versions.route(
-                        body("!!import:\"" + overlong + "\"\n!order { sku: \"A\" quantity: 1 }"))));
-        for (TsonHttpException refused : bodyOrCaller) {
-            LimitExceededException limit = assertInstanceOf(LimitExceededException.class, refused.getCause());
-            assertEquals(TsonHttpException.from(limit).status(), refused.status());
-            assertEquals(TsonHttpException.CONTENT_TOO_LARGE, refused.status());
-            assertEquals(TsonHttpException.TYPES + "limit-exceeded", refused.problem().type().orElseThrow());
-            assertEquals(List.of(Diagnostic.Code.LIMIT_EXCEEDED),
-                    refused.diagnostics().stream().map(Diagnostic::code).toList());
-        }
+        TsonHttpException unserved = assertThrows(TsonHttpException.class, () -> versions.codecFor(overlong));
+        assertEquals(TsonHttpException.BAD_REQUEST, unserved.status());
+        assertEquals(TsonHttpException.TYPES + "unsupported-schema-version", unserved.problem().type().orElseThrow());
+        assertEquals(List.of(), unserved.diagnostics());
+        assertTrue(unserved.getMessage().contains(overlong.substring(0, 200) + "\u2026"), unserved.getMessage());
+        assertFalse(unserved.getMessage().contains(overlong), "the reference is echoed whole");
+
+        TsonHttpException body = assertThrows(TsonHttpException.class, () -> versions.route(
+                body("!!import:\"" + overlong + "\"\n!order { sku: \"A\" quantity: 1 }")));
+        LimitExceededException bodyLimit = assertInstanceOf(LimitExceededException.class, body.getCause());
+        assertEquals(TsonHttpException.from(bodyLimit).status(), body.status());
+        assertEquals(TsonHttpException.CONTENT_TOO_LARGE, body.status());
+        assertEquals(TsonHttpException.TYPES + "limit-exceeded", body.problem().type().orElseThrow());
+        assertEquals(List.of(Diagnostic.Code.LIMIT_EXCEEDED),
+                body.diagnostics().stream().map(Diagnostic::code).toList());
         List<TsonHttpException> header = List.of(
                 assertThrows(TsonHttpException.class, () -> versions.route(body("{}"),
                         TsonSchemaHeader.format(overlong), "application/json")),

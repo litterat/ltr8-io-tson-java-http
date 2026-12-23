@@ -88,7 +88,7 @@ public final class TsonRestSchema {
      * text against where it loads {@link #LIBRARY}. An edit to the document changes it; {@code TsonRestSchemaTest}
      * names the digest to write.
      */
-    public static final String SHA256 = "7aa0ad2e4744909fadc58bad292c443d476d37515615bd285f33d1f60cad0d6f";
+    public static final String SHA256 = "de597f469e4e11c5bc7706493a798cd97311e7332b02042797fc05f590f23f86";
 
     /**
      * {@code rest.tn} as a library: its packaged text, and the classes in {@code io.ltr8.tson.rest.schema} its

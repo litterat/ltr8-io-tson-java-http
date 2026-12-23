@@ -52,8 +52,8 @@ of `!!import`s, and a document is a schema exactly when its root is tagged `!sch
 ```
 
 A data document imports the schemas it is read under — several are one namespace over their closures, a name two of
-them declare differently being a collision — and its root names its type (`!problem.details { … }`). `!!meta` and `!!schema`
-are parse errors naming their replacement, and a directive anywhere past the header is a parse error too.
+them declare differently being a collision — and its root names its type (`!problem.details { … }`). A directive past
+the header is a parse error.
 
 **A schema's namespace is its own entries and its import closure's, and nothing else.** There is no ladder and no
 level: any schema may declare a constructor or a namespace type, and an import crosses no level
@@ -65,16 +65,16 @@ message).
 
 | Document | Imports | Its root |
 |---|---|---|
-| `meta.tn` | nothing; pre-loaded | the kernel: `void`, `boolean`, `integer`, `int64`, `text`, `bytes`, `iri`, `iri_reference`, `regex`, `doc`, `enum`, `set`, `schema` |
-| `numeric.tn`, `net.tn`, `uuid.tn`, `http.tn` | `meta.tn` | `int32`, `uint64`, `number` and kin; `host`, `uri`, `uri_reference`, `email` and kin; `uuid_type`, `uuid`; the map `http` and `media_type` |
-| `core.tn` | `numeric.tn`, `net.tn`, `uuid.tn`, `http.tn` | the author annotations `deprecated`, `title`, `comment`, `examples`, `read_only`, `write_only` |
+| `meta.tn` | nothing; pre-loaded | the kernel: `void`, `boolean`, `text`, `regex`, `doc`, `enum`, `set`, `schema`, and the maps `unicode`, `atom`, `meta` |
+| `numeric.tn`, `binary.tn`, `net.tn`, `uuid.tn`, `http.tn` | `meta.tn` | `integer`, `int64`, `int32`, `uint64`, `number` and kin; `bytes`; `iri`, `iri_reference`, `host`, `uri`, `uri_reference`, `email` and kin; `uuid_type`, `uuid`; the map `http` and `media_type` |
+| `core.tn` | `numeric.tn`, `binary.tn`, `net.tn`, `uuid.tn`, `http.tn` | the author annotations `deprecated`, `title`, `comment`, `examples`, `read_only`, `write_only` |
 | `temporal.tn`, not standard | `meta.tn` | the map `temporal`, `date`, `time`, `datetime`, `duration`, `period` |
 | `policy.tn`, not standard | `meta.tn` | the schema map `policy`, the processor policy's vocabulary, from `policy.processor` down |
 
 **Root names are the common vocabulary; machinery is path-qualified.** An author writes `text`, `int32`, `date`,
 `uuid`, `media_type`, `!enum [A B]` and `@doc` bare, and `meta.record`, `meta.identifier`, `meta.type_ref`,
 `meta.identifier_ref`, `meta.ref<T>`, `!meta.namespace { key_type: K  value_type: V }`, `!unicode.text_type { … }`,
-`!numeric.integer_type { … }`, `numeric.count` and `http.media_type_type` by path. A path's first segment is a schema
+`!numeric.integer_type { … }`, `meta.count` and `http.media_type_type` by path. A path's first segment is a schema
 map nested in its document's root as an entry, `meta => !schema { … }`, which is how a library has a namespace of its
 own; `policy.tn` declares `policy => !schema { … }` the same way, and this project's `service.tn` and `rest.tn`
 declare `service => !schema { … }` and `rest => !schema { … }`. `meta.ref<T>` is the one reference spelling, sugar for
@@ -92,16 +92,14 @@ the construction `!meta.ref { of: T }`: over a constructor it names the types bu
 annotations and its root's tag, never the root's value — so a handler can classify from the opening of a document
 without a full parse, past a schema's document-level `@doc` where it has one.
 
-**Use the `.tn` extension, not `.tn1`**, matching tson-java. By §7.1, `.tn` is the extension of the 2026 revision series and
-makes no stability claim, while `.tn1` is a positive claim of TSON version 1 stability that **MUST NOT** be used before that
-freeze. The rule has a sting in its tail for this repo — renaming a document to `.tn1` at the freeze changes its identifying
-URI and so its canonical identity, and references pinned during the revision series do not carry over. So the eventual freeze
-is a re-pinning exercise across every `!!id`, `!!import` and constant here, not a rename.
+**Use the `.tn` extension, not `.tn1`**, matching tson-java. By §7.1, `.tn` makes no stability claim, while `.tn1`
+claims TSON version 1 stability and **MUST NOT** be used before that freeze. Renaming a document to `.tn1` at the freeze
+changes its identity, and references pinned during the series do not carry over, so the freeze is a re-pinning of every
+`!!id`, `!!import` and constant here, not a rename.
 
 **Immutability binds a *published* schema, and nothing here is published yet.** §3.5 makes a schema immutable
 once it is available for someone else to pin, so a document that named it goes on resolving. Until this project is
-released, **edit the file in place**: a project-owned name carries no version (below). A release fixes each document
-under its identity.
+released, **edit the file in place**; a release fixes each document under its identity.
 
 **Editing a `.tn` file this project owns changes its holder's `SHA256`**, the content-hash digest ([TSON-SCHEMA] §10.2)
 a `Tson` checks against the text when it loads the holder's `LIBRARY`. Each holder's test asserts
@@ -113,16 +111,10 @@ publishing the layers and for a caller wiring a schema source by hand. Two traps
 
 - **A hand-wired source serving the current text at a superseded URI fails as an "identity mismatch"** from
   the loader — a long way from the map that was actually wrong. Use `publishedById()` even at one version.
-- **Don't restate an identity in a document that could interpolate it.** The demos' own error schemas build
-  their `!!import` from `TsonProblemSchema.ID`, so the next identity change is one constant rather than a file
-  per demo.
+- **Don't restate an identity in a document that could interpolate it:** the demos' error schemas build their
+  `!!import` from `TsonProblemSchema.ID`.
 
-**`TsonProblemSchemaTest` is what catches a stale `problem.diagnostic_code`**, and it is the only thing that does: an
-upstream revision adding a code is otherwise invisible here until an error body emits one its own schema
-rejects. Keep it.
-
-**Project-owned schema `!!id`** follows tson-java's convention with this repo's own group:
-`https://tson.io/2027/41/io/ltr8/<layer>/<name>.tn` — `/2027/41` the spec revision, `io/ltr8` the publisher, `<layer>` the
+**Project-owned schema `!!id`**: `/2027/41` is the spec revision, `io/ltr8` the publisher, `<layer>` the
 subsystem, `<name>` the schema, and **no version in the name**. That covers `problem.tn`, `deployment.tn`, `service.tn`
 (`ltr8-tson-service`'s alone), `rest.tn` (`ltr8-tson-rest`'s, importing it) and the experiments' schemas. The demos' example
 application (`schemas.example.com/…/app/`) is not project-owned and keeps its numbered names, deliberately: `order-1.tn`
@@ -137,7 +129,8 @@ complete is that no `2026/<previous>` string survives anywhere, and then a green
 move at the same time, so a missed one fails to resolve rather than resolving to something stale. The problem `type`
 URIs under `https://ltr8.io/2026/<revision>/rest/problems/` move with them. **A revision can move more than
 identities** — the header's directives, the path a bundled name is written by — so the substitution is the floor and
-the build is the check. A changed identity is a changed document, so each holder's `SHA256` moves with it (above).
+the build is the check. The CI pin of the sibling (`.github/workflows/ci.yml`) moves with a bump too, to the commit
+the new revision is built against. A changed identity is a changed document, so each holder's `SHA256` moves with it (above).
 
 The survivor search misses some things. The substitution reaches the orientation files too: the root and module
 `CLAUDE.md`s and `.claude/agents/code-editor.md` carry the identity prefix. Two things carry the revision without a
@@ -154,8 +147,7 @@ skills in use are the new revision's.
 
 - **`problem.tn`'s `problem.diagnostic_code` is a hand-written copy of `Diagnostic.Code`.** Nothing but
   `TsonProblemSchemaTest` checks it is current, and an error body emitting a code its own schema rejects would
-  not otherwise be caught, since no fixture produces a code that is new. The Java enum is the source of truth —
-  never check this schema against tson-cli's, which would only prove they drifted together.
+  not otherwise be caught. The Java enum is the source of truth, never tson-cli's schema.
 - **An optional field is `name?: T`, and `name: T?` is not one.** [TSON-SCHEMA] §5.2 gives a field three slots: `?` on the
   *name* says the key may be omitted, `?` on the *type* says a written `_` is admitted, and `~`/`=` say what a value may be.
   So `detail: text?` is a field the document **must write** (as `_` if it has nothing). It reads like an optional field, and
@@ -189,8 +181,9 @@ skills in use are the new revision's.
 - **A schema importing core reserves every root name of the documents core imports.** Every root name of a closure is
   reserved: a name two documents of one closure declare is a collision wherever it is declared, whether or not
   anything names it, and the importer cannot fix it ([TSON-SCHEMA] §2.2.3). Core's closure holds the roots of
-  `meta.tn`, `numeric.tn`, `net.tn`, `uuid.tn` and `http.tn` and core's own annotations — `text`, `int64`, `schema`,
-  `uuid_type`, `uuid`, `email`, `host`, `hostname`, `uri`, `uri_reference`, `media_type`, `title`, `comment` among
+  `meta.tn`, `numeric.tn`, `binary.tn`, `net.tn`, `uuid.tn` and `http.tn` and core's own annotations — `text`,
+  `int64`, `bytes`, `schema`, `uuid_type`, `uuid`, `email`, `host`, `hostname`, `uri`, `uri_reference`,
+  `media_type`, `title`, `comment` among
   them — and the map names `meta`, `atom`, `numeric`, `unicode`, `net`, `binary`, `http`; `date` and `temporal` only
   where `temporal.tn` is imported. A schema
   importing `policy.tn`, as `deployment.tn` does, reserves the map name `policy` too. So an application type is

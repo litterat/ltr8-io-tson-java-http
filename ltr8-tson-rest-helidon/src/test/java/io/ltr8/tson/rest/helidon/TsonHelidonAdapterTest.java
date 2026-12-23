@@ -223,9 +223,9 @@ class TsonHelidonAdapterTest {
 
     /**
      * <b>A 501 carries the violations the read did find.</b> The status says this server could not check the
-     * body; it does not say nothing was learned about it. Dropping the real problems left a sender with
-     * nothing to act on, so the next request was byte-for-byte the same one -- a loop that cannot terminate,
-     * which is the failure a 501 exists to prevent rather than cause.
+     * body; it does not say nothing was learned about it. Dropping the real problems would leave a sender
+     * with nothing to act on, so the next request would be byte-for-byte the same one -- a loop that cannot
+     * terminate, which is the failure a 501 exists to prevent rather than cause.
      *
      * <p><b>And the {@code SCHEMA_UNREACHABLE} beside them is still withheld</b>, host and all. That is the
      * pair that shows the rule is about content: three diagnostics, one status, and what reaches the client is

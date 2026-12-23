@@ -44,11 +44,13 @@ class TsonJavalinSchemaHandlerTest {
     @BeforeEach
     void startServer() {
         TsonHttpCodec codec = new TsonHttpCodec(Tson.of(ProcessorConfig.defaults()));
-        app = Javalin.create(config -> config.showJavalinBanner = false).start(0);
+        app = Javalin.create(config -> config.showJavalinBanner = false);
         // `<path>` rather than `{path}`: an identity path has slashes in it, and only the angle form matches
-        // across them.
+        // across them. Registered before start: Javalin does not promise a route added to a running server is live
+        // by the time the call returns.
         app.get("/<path>", TsonHandler.asHandler(codec,
                 TsonSchemaHandler.of(SCHEMA, TsonProblemSchema.source())));
+        app.start(0);
         base = "http://127.0.0.1:" + app.port();
         client = HttpClient.newHttpClient();
     }

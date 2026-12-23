@@ -59,6 +59,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class NamespaceFieldProbeTest {
 
     static final String META = "https://tson.io/2027/41/m/meta.tn";
+    static final String NUMERIC = "https://tson.io/2027/41/m/numeric.tn";
     static final String CORE = "https://tson.io/2027/41/m/core.tn";
     static final String NET = "https://tson.io/2027/41/m/net.tn";
     static final String LAYER_ID = "https://schemas.example.com/2027/41/field/layer-1.tn";
@@ -69,8 +70,8 @@ class NamespaceFieldProbeTest {
      * marks an exchange's key; {@code claims} is the annotation form of {@code binds}, kept for the comparison. {@code
      * path_template} leaves out {@code .}, which no namespace's key type admits ([TSON-SCHEMA] §5.12).
      */
-    static final String LAYER = "!!id:\"" + LAYER_ID + "\"\n!!import:\"" + META + "\"\n!!import:\"" + NET + "\"\n"
-            + """
+    static final String LAYER = "!!id:\"" + LAYER_ID + "\"\n!!import:\"" + META + "\"\n!!import:\"" + NUMERIC + "\"\n"
+            + "!!import:\"" + NET + "\"\n" + """
             !schema {
               exchange      => { request?: meta.type_ref  response?: meta.type_ref }
               exchange_name => meta.identifier
