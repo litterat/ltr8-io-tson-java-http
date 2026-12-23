@@ -14,6 +14,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 
 /**
  * A request that cannot be fulfilled, carrying the status it earns and the diagnostics that produced it. An
@@ -106,6 +107,16 @@ import java.util.Set;
  * <p>Anything not in the table is not classified here at all -- {@link #from} rethrows it, so an unexpected fault
  * reaches the adapter's own handler with its stack trace intact rather than being laundered into a false verdict
  * about the request.
+ *
+ * <p><b>Every 500 this layer builds has one shape</b>: type {@code internal-error} under {@link #TYPES}, title
+ * "Internal server error", an {@link #instance()} naming the occurrence, and no detail or diagnostics on the wire. A
+ * bind mismatch, collected or thrown, an {@link IllegalStateException} through {@link #from}, and {@link
+ * #internalError} all build it in one place, so a client cannot tell one server fault from another, and need not:
+ * none is a client's to act on. What tells them apart is the detail, the diagnostics and the cause, which {@link
+ * #problem()} withholds and the adapter boundary logs under {@link #logMessage}, a line carrying the same instance.
+ * A client reports the instance it was sent, and an operator finds the cause by it; nothing about the cause reaches
+ * the wire. The instance belongs to the status, not to the builder: an application's own 500 through a public
+ * constructor carries one too, beside the type and title it states.
  */
 public final class TsonHttpException extends RuntimeException {
 
@@ -168,6 +179,7 @@ public final class TsonHttpException extends RuntimeException {
     private final String type;
     private final String title;
     private final transient List<Diagnostic> diagnostics;
+    private final String instance;
 
     /**
      * A failure with no more specific type than its status code. Prefer the overload naming one: {@code type}
@@ -178,6 +190,9 @@ public final class TsonHttpException extends RuntimeException {
     }
 
     /**
+     * A failure of the class {@code type} names. A {@code status} of 500 mints this occurrence's {@link #instance()}
+     * here, whoever builds it, so an application's own 500 is found in the log as the layer's are.
+     *
      * @param type a URI reference identifying the class of failure (RFC 9457 {@code type}) -- stable, unlike
      *             {@code title}, which is prose
      */
@@ -188,6 +203,7 @@ public final class TsonHttpException extends RuntimeException {
         this.type = type;
         this.title = title;
         this.diagnostics = List.copyOf(diagnostics);
+        this.instance = status == INTERNAL_SERVER_ERROR ? "urn:uuid:" + UUID.randomUUID() : null;
     }
 
     /** The class of failure, as a URI reference. See {@link #TYPES}. */
@@ -211,6 +227,26 @@ public final class TsonHttpException extends RuntimeException {
     }
 
     /**
+     * The identity of this one occurrence (RFC 9457 {@code instance}), a {@code urn:uuid:} minted afresh for every
+     * 500, whichever factory or constructor built it, and absent at every other status. A 500's body carries it in
+     * place of the account it withholds, and the boundary's log line carries it beside that account, so the id a
+     * client reports leads an operator to the cause.
+     */
+    public Optional<String> instance() {
+        return Optional.ofNullable(instance);
+    }
+
+    /**
+     * The line an adapter boundary logs this failure under, the cause beside it: the status, what was being handled,
+     * and the {@link #instance()} where there is one, as {@code 500 handling /orders, instance urn:uuid:…}.
+     *
+     * @param handling what the boundary was answering, as the request's path
+     */
+    public String logMessage(String handling) {
+        return status + " handling " + handling + (instance == null ? "" : ", instance " + instance);
+    }
+
+    /**
      * <b>This failure as the body a client may see</b>, which is not always all of it. There is no unredacted
      * overload on purpose: an adapter that had a choice here is an adapter that can make the wrong one, and
      * this filter would then be three near-copies of one security decision. What a boundary logs it takes from
@@ -225,10 +261,11 @@ public final class TsonHttpException extends RuntimeException {
      *
      * <p><b>The filter runs at two levels</b>, because a failure and the diagnostics under it can differ.
      * {@link #describesThisDeployment} asks whether this failure's own account is about the deployment -- a
-     * 500 is our wiring and a 502/504 is our dependency, so both answer with status, type and title alone --
-     * and {@link #disclosable} then drops the individual diagnostics that describe the deployment from
-     * whatever is left. Both are needed: a 501 outranks a fetch failure, so a gap's diagnostics can carry a
-     * {@code SCHEMA_UNREACHABLE} naming a host beside the violations that are the client's to fix.
+     * 500 is our wiring and a 502/504 is our dependency, so both answer with status, type and title alone, a
+     * 500 adding its {@link #instance()} -- and {@link #disclosable} then drops the individual diagnostics that
+     * describe the deployment from whatever is left. Both are needed: a 501 outranks a fetch failure, so a gap's
+     * diagnostics can carry a {@code SCHEMA_UNREACHABLE} naming a host beside the violations that are the
+     * client's to fix.
      *
      * <p><b>A 501 is the case this exists for.</b> It says the request was fine and this server could not
      * check it, and it carries the violations the read did find, so the sender's next request need not be the
@@ -236,9 +273,10 @@ public final class TsonHttpException extends RuntimeException {
      * means the list is incomplete, which is what the status and the detail say.
      */
     public TsonProblem problem() {
-        return describesThisDeployment()
+        TsonProblem body = describesThisDeployment()
                 ? TsonProblem.of(type, status, title, null, List.of())
                 : TsonProblem.of(type, status, title, getMessage(), disclosable(diagnostics));
+        return instance == null ? body : body.at(instance);
     }
 
     /**
@@ -340,19 +378,18 @@ public final class TsonHttpException extends RuntimeException {
      * one rule serve both -- the exception type does not distinguish a gap from a verdict, because a read gap
      * travels as a {@code NOT_IMPLEMENTED} diagnostic whichever receiver is in use.
      *
-     * @param detail what to say for the 400 case; the two 5xx cases write their own, since theirs is for a log
+     * @param detail what to say for the 400 case; the 500 and the 501 write their own
      * @param cause  the exception this came from, or {@code null} when the diagnostics were collected
      */
     private static TsonHttpException invalidDocument(List<Diagnostic> diagnostics, String detail, Throwable cause) {
         // This server's own wiring, and the most serious of the three for whoever runs it. Its message names
-        // a server class, so the detail here exists to be logged: the adapter boundary drops both detail and
-        // diagnostics from any 5xx body, which is what keeps it off the wire.
+        // a server class, so the detail here exists to be logged: problem() drops both detail and diagnostics
+        // from a 500's body, which is what keeps it off the wire.
         List<Diagnostic> mismatches = diagnostics.stream()
                 .filter(d -> d.code() == Diagnostic.Code.BIND_MISMATCH).toList();
         if (!mismatches.isEmpty()) {
-            return new TsonHttpException(INTERNAL_SERVER_ERROR, TYPES + "internal-error",
-                    "Internal server error", "a schema and the class bound to it disagree: " + mismatches
-                            .stream().map(Diagnostic::message).toList(), diagnostics, cause);
+            return serverFault("a schema and the class bound to it disagree: " + mismatches.stream()
+                    .map(Diagnostic::message).toList(), diagnostics, cause);
         }
         long gaps = diagnostics.stream().filter(d -> d.code() == Diagnostic.Code.NOT_IMPLEMENTED).count();
         if (gaps > 0) {
@@ -688,11 +725,22 @@ public final class TsonHttpException extends RuntimeException {
 
     /**
      * A failure {@link #from} declines to classify, or a checked exception a handler let escape: a fault in this
-     * server, answered 500 with no more specific type than the status. It carries no detail, so its body is status,
-     * type and title alone, and {@code cause} is kept for the boundary's log.
+     * server, answered as every 500 is, type {@code internal-error}, title "Internal server error" and a fresh
+     * {@link #instance()}. It carries no detail, so its body is status, type, title and instance alone, and {@code
+     * cause} is kept for the boundary's log, which names the same instance.
      */
     public static TsonHttpException internalError(Throwable cause) {
-        return new TsonHttpException(INTERNAL_SERVER_ERROR, "Internal error", null, List.of(), cause);
+        return serverFault(null, List.of(), cause);
+    }
+
+    /**
+     * The one 500 this class builds, whatever the fault: type {@code internal-error}, title "Internal server error",
+     * and the {@link #instance()} every 500 is minted. {@code detail} and {@code diagnostics} are for the boundary's
+     * log; {@link #problem()} keeps both off the wire and writes the instance.
+     */
+    private static TsonHttpException serverFault(String detail, List<Diagnostic> diagnostics, Throwable cause) {
+        return new TsonHttpException(INTERNAL_SERVER_ERROR, TYPES + "internal-error", "Internal server error",
+                detail, diagnostics, cause);
     }
 
     /** {@link TsonSchemaHeader#quoted} over each reference {@link #echoed}. */
@@ -739,9 +787,8 @@ public final class TsonHttpException extends RuntimeException {
             // A misconfiguration of this server, not a fault in the request: the schema is fine and the class
             // is fine, and they have been pointed at each other by mistake. The client's document may be
             // perfectly valid, so 400 would send them to fix something that is not wrong -- and the message
-            // names a server class, which is not a client's business. 5xx carries no detail for that reason.
-            case BindMismatchException mismatch -> new TsonHttpException(INTERNAL_SERVER_ERROR,
-                    TYPES + "internal-error", "Internal server error", null, List.of(), mismatch);
+            // names a server class, which is not a client's business. A 500 carries no detail for that reason.
+            case BindMismatchException mismatch -> serverFault(null, List.of(), mismatch);
             // Not unconditionally a 400: a fail-fast read reports a library gap through this same type, with
             // the code as the only thing telling the two apart. Routing on it is what keeps the two channels
             // answering alike -- see invalidDocument.
@@ -764,8 +811,7 @@ public final class TsonHttpException extends RuntimeException {
                     TYPES + "invalid-schema", "Invalid TSON schema", schema.getMessage(), List.of(), schema);
             case UnsupportedOperationException gap -> new TsonHttpException(NOT_IMPLEMENTED,
                     TYPES + "not-implemented", "Not implemented", gap.getMessage(), List.of(), gap);
-            case IllegalStateException fault -> new TsonHttpException(INTERNAL_SERVER_ERROR,
-                    TYPES + "internal-error", "Internal error", fault.getMessage(), List.of(), fault);
+            case IllegalStateException fault -> serverFault(fault.getMessage(), List.of(), fault);
             // Not a fallthrough: ofBaseSyntaxError classifies the three base-syntax failures and rethrows
             // anything else, so an unclassified fault still leaves here as itself.
             default -> {

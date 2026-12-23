@@ -87,9 +87,11 @@ from the specification's `tson.io`, where schema identities live.
 | `schema-origin-failed` | 502 | the schema could not be obtained, so the body went unchecked |
 | `schema-origin-timeout` | 504 | the origin holding the schema did not answer in time |
 
-A 5xx body carries `status` and `title` and no `detail`, and no `errors` either — an internal message can name
-a class or an internal host, and a client is not the audience. A 4xx is the opposite: its detail and
-diagnostics are the point.
+A 500, 502 or 504 body carries `status` and `title` and no `detail`, and no `errors` either — an internal message
+can name a class or an internal host, and a client is not the audience. A 500 also carries an `instance`, a
+`urn:uuid:` minted for that occurrence, which a client quotes to the operator, who finds the cause in the server's
+log by it. A 501 carries a detail and the violations the read found, since those are the client's to act on. A 4xx
+is the opposite: its detail and diagnostics are the point.
 
 Both replies name the schema that governs them, and the server publishes both documents, so a client can
 validate what it received with nothing told out of band:

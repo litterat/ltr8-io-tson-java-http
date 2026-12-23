@@ -25,11 +25,14 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -363,7 +366,7 @@ class TsonHttpCodecTest {
     }
 
     /**
-     * <b>A gap is a 501 even when it arrives as a diagnostic rather than an exception.</b> A gap now travels
+     * <b>A gap is a 501 even when it arrives as a diagnostic rather than an exception.</b> A gap travels
      * in the same list as ordinary problems -- so that one unimplemented construct does not cost every other
      * declaration its verdict -- which means a list reaching the status policy may contain one. Answering 400
      * would tell a client its request was invalid when the truth is that this server could not check it.
@@ -493,25 +496,8 @@ class TsonHttpCodecTest {
     }
 
     /**
-     * <b>And the class name never reaches the wire.</b> The detail exists to be logged; the adapter boundary
-     * drops both it and the diagnostics from any 5xx body, which is the leak this whole classification was
-     * asked for. Asserted against the body the boundary would actually send.
-     */
-    @Test
-    void aFiveHundredBodyCarriesNeitherTheDetailNorTheDiagnostics() {
-        TsonHttpException thrown = TsonHttpException.invalidDocument(
-                List.of(withCode(aBindMismatch(), Diagnostic.Code.BIND_MISMATCH)));
-
-        assertTrue(thrown.getMessage().contains("OrderV1"), "the log gets it: " + thrown.getMessage());
-
-        TsonProblem sent = TsonProblem.of(thrown.type(), thrown.status(), thrown.title(), null, List.of());
-        assertEquals(Optional.empty(), sent.detail());
-        assertEquals(List.of(), sent.errors());
-    }
-
-    /**
      * <b>The same rule reaches a gap that arrives fail-fast, not only one collected into a list.</b> A read
-     * gap is now reported rather than thrown, so it reaches a fail-fast caller as a {@code ReadException}
+     * gap is reported rather than thrown, so it reaches a fail-fast caller as a {@code ReadException}
      * carrying {@code NOT_IMPLEMENTED} -- the very type a schema violation arrives as. Classifying by
      * exception type therefore answers 400 for a gap, which is the one verdict this policy may never give.
      * Only the code separates them, so {@code from} routes on it.
@@ -778,7 +764,7 @@ class TsonHttpCodecTest {
 
     /**
      * Rebuilds a diagnostic under {@code code} -- the factories fix theirs, and these tests need codes no
-     * fixture produces. It is the whole of what a status turns on now: a fetch failure carries its reason as
+     * fixture produces. It is the whole of what a status turns on: a fetch failure carries its reason as
      * its code, so there is no second component to set.
      */
     private static Diagnostic withCode(Diagnostic d, Diagnostic.Code code) {
@@ -809,17 +795,81 @@ class TsonHttpCodecTest {
     }
 
     /**
-     * A failure nothing classifies is a 500 with no more specific type than its status and no detail, so its body
-     * is status, type and title alone, and the cause is kept for the boundary's log.
+     * <b>Every 500 has one shape</b>: a collected bind mismatch, an {@code IllegalStateException} through {@code
+     * from}, and a failure nothing classifies each answer type {@code internal-error} and title "Internal server
+     * error", with no detail or diagnostics in the body. The cause, and the detail where there is one, are kept for
+     * the boundary's log.
+     *
+     * <p><b>So a bound class's name never reaches the wire.</b> A bind mismatch's detail names one, and exists to be
+     * logged; {@link TsonHttpException#problem()} is what drops a 500's detail and diagnostics, so it is asserted
+     * here as the body the boundary sends.
+     *
+     * <p><b>What the body carries instead is the occurrence.</b> Each 500 has an {@code instance} that is a {@code
+     * urn:uuid:} of its own, written into the body and into the line the boundary logs, so the id a client reports
+     * finds the cause in the log.
      */
     @Test
-    void anUnclassifiedFailureIsABareInternalError() {
-        IllegalArgumentException cause = new IllegalArgumentException("names a server class");
-        TsonHttpException internal = TsonHttpException.internalError(cause);
-        assertEquals(TsonHttpException.INTERNAL_SERVER_ERROR, internal.status());
-        assertEquals(TsonHttpException.ABOUT_BLANK, internal.type());
-        assertEquals("Internal error", internal.getMessage());
-        assertSame(cause, internal.getCause());
-        assertEquals(Optional.empty(), internal.problem().detail());
+    void everyServerFaultIsOneInternalError() {
+        IllegalStateException broken = new IllegalStateException("an invariant broke in com.example.Thing");
+        IllegalArgumentException unclassified = new IllegalArgumentException("names a server class");
+        TsonHttpException mismatch = TsonHttpException.invalidDocument(
+                List.of(withCode(aBindMismatch(), Diagnostic.Code.BIND_MISMATCH)));
+        TsonHttpException fault = TsonHttpException.from(broken);
+        TsonHttpException internal = TsonHttpException.internalError(unclassified);
+
+        for (TsonHttpException each : List.of(mismatch, fault, internal)) {
+            assertEquals(TsonHttpException.INTERNAL_SERVER_ERROR, each.status());
+            assertEquals(TsonHttpException.TYPES + "internal-error", each.type());
+            assertEquals("Internal server error", each.title());
+            TsonProblem sent = each.problem();
+            assertEquals(TsonHttpException.TYPES + "internal-error", sent.type().orElseThrow());
+            assertEquals("Internal server error", sent.title());
+            assertEquals(Optional.empty(), sent.detail(), "a 500 carries no detail");
+            assertEquals(List.of(), sent.errors(), "a 500 carries no diagnostics");
+            String instance = each.instance().orElseThrow();
+            assertTrue(instance.startsWith("urn:uuid:"), instance);
+            assertDoesNotThrow(() -> UUID.fromString(instance.substring("urn:uuid:".length())), instance);
+            assertEquals(Optional.of(instance), sent.instance(), "the body carries the occurrence");
+            assertTrue(each.logMessage("/orders").contains(instance), "the log line carries it too");
+        }
+        assertEquals(3, Set.of(mismatch.instance().orElseThrow(), fault.instance().orElseThrow(),
+                internal.instance().orElseThrow()).size(), "each fault is its own occurrence");
+        assertNotEquals(TsonHttpException.internalError(unclassified).instance(), internal.instance(),
+                "one cause twice is two occurrences");
+        assertTrue(mismatch.getMessage().contains("OrderV1"), "the log gets it: " + mismatch.getMessage());
+        assertEquals(broken.getMessage(), fault.getMessage());
+        assertSame(broken, fault.getCause());
+        assertEquals("Internal server error", internal.getMessage());
+        assertSame(unclassified, internal.getCause());
+    }
+
+    /**
+     * <b>Only a 500 names its occurrence, and every 500 does, whoever builds it.</b> An application's own 500 through
+     * a public constructor carries a {@code urn:uuid:} instance in the exception, the body and the log line, as the
+     * layer's do. A 4xx carries its detail and diagnostics, which is everything a sender acts on; a 501 carries the
+     * violations the read found; a 502 or 504 withholds the account of a dependency but is not a fault in this
+     * server. None of them carries an {@code instance}, and the line the boundary logs for one is the status and the
+     * path alone.
+     */
+    @Test
+    void everyFiveHundredAndNothingElseCarriesAnInstance() {
+        TsonHttpException own = new TsonHttpException(500, "Ledger unavailable", "ledger db-primary.internal refused",
+                List.of(), null);
+        String instance = own.instance().orElseThrow();
+        assertTrue(instance.startsWith("urn:uuid:") && own.logMessage("/orders").contains(instance),
+                own.logMessage("/orders"));
+        assertEquals(Optional.of(instance), own.problem().instance());
+
+        List<TsonHttpException> others = List.of(
+                TsonHttpException.methodNotAllowed("POST", List.of("GET")),
+                TsonHttpException.from(new UnsupportedOperationException("not yet")),
+                TsonHttpException.from(new SchemaFetchException("https://example.com/x.tn",
+                        SchemaFetchException.Reason.TRANSPORT, "test", null)),
+                new TsonHttpException(409, "Conflict", "order ABC-1 already exists", List.of(), null));
+        for (TsonHttpException each : others) {
+            assertEquals(Optional.empty(), each.instance(), each::title);
+            assertEquals(Optional.empty(), each.problem().instance(), each::title);
+            assertEquals(each.status() + " handling /orders", each.logMessage("/orders"));
+        }
     }
 }

@@ -19,13 +19,17 @@ import java.lang.System.Logger.Level;
  * }));
  * }</pre>
  *
- * <p>The boundary does the same four things as {@code ltr8-tson-rest-jdk}'s, and for the same reasons: it negotiates {@code
- * Accept} <b>before</b> the handler runs, writing the response and any problem in what it chose, maps a failure through
- * {@link TsonHttpException#from} and nowhere else, never overwrites a response the handler has already sent, and writes
- * whatever {@link TsonHttpException#problem()} returns -- which withholds what describes this deployment rather than what
- * carries a 5xx status, so a 500 and a 502/504 answer with status, type and title alone while a 501 still carries the
- * violations the read found. The exception goes to a {@link System.Logger}, so this module needs no logging dependency of
- * its own beyond the one Javalin already brings.
+ * <p>The boundary does the same four things as {@code ltr8-tson-rest-jdk}'s, and for the same reasons: it negotiates
+ * {@code Accept} <b>before</b> the handler runs, writing the response and any problem in what it chose, maps a failure
+ * through {@link TsonHttpException#from} and nowhere else, never overwrites a response the handler has already sent,
+ * and writes whatever {@link TsonHttpException#problem()} returns -- which withholds what describes this deployment
+ * rather than what carries a 5xx status, so a 500 and a 502/504 answer with status, type and title alone, a 500
+ * adding the {@link TsonHttpException#instance()} that names its occurrence, while a 501 still carries the violations
+ * the read found. The exception of every 5xx goes to a {@link System.Logger} named after this class, under {@link
+ * TsonHttpException#logMessage}'s line, which carries a 500's instance too, so the id a client reports is what an
+ * operator searches the log for; a failure after the response was sent is logged with no instance, since no body
+ * carried one. {@code System.Logger} means this module needs no logging dependency of its own beyond the one
+ * Javalin already brings.
  *
  * <p><b>{@link #install} is for the routes that are not written this way.</b> A real application mixes TSON
  * routes with plain Javalin ones, and a {@link TsonHttpException} thrown from a service layer inside a plain
@@ -83,7 +87,7 @@ public interface TsonHandler {
                 return;
             }
             if (mapped.status() >= 500) {
-                LOG.log(Level.ERROR, mapped.status() + " handling " + tson.path(), failure);
+                LOG.log(Level.ERROR, mapped.logMessage(tson.path()), failure);
             }
             tson.respondProblem(mapped.status(), codec.writeProblem(mapped.problem(), tson.representation()));
         }

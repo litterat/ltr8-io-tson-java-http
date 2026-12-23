@@ -32,8 +32,13 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Optional;
+import java.util.Queue;
+import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
+import java.util.logging.Handler;
+import java.util.logging.LogRecord;
+import java.util.logging.Logger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -229,7 +234,57 @@ class TsonJavalinAdapterTest {
 
         assertEquals(500, response.statusCode());
         assertFalse(response.body().contains("db-primary.internal"), response.body());
-        assertEquals(Optional.empty(), problemFrom(response).detail(), "a 5xx carries no detail");
+        TsonProblem problem = problemFrom(response);
+        assertEquals(TsonHttpException.TYPES + "internal-error", problem.type().orElseThrow());
+        assertEquals("Internal server error", problem.title());
+        assertEquals(Optional.empty(), problem.detail(), "a 5xx carries no detail");
+        assertEquals(java.util.List.of(), problem.errors());
+    }
+
+    /**
+     * <b>A 500 names its occurrence, and the boundary's log line names the same one.</b> The body carries a {@code
+     * urn:uuid:} {@code instance} in place of the cause it withholds, and the record the boundary writes carries the
+     * cause beside that id, so the id a client reports finds it. Captured on the {@code java.util.logging} logger
+     * named after {@link TsonHandler}, where {@code System.Logger} lands when no other {@code LoggerFinder} is
+     * present.
+     */
+    @Test
+    void aServerErrorsInstanceIsTheOneItsLogLineCarries() throws Exception {
+        start(javalin -> javalin.post("/boom", TsonHandler.asHandler(codec, tson -> {
+            throw new IllegalArgumentException("connection to db-primary.internal:5432 refused");
+        })));
+        Queue<LogRecord> records = new ConcurrentLinkedQueue<>();
+        Handler capture = new Handler() {
+            @Override
+            public void publish(LogRecord record) {
+                records.add(record);
+            }
+
+            @Override
+            public void flush() {
+            }
+
+            @Override
+            public void close() {
+            }
+        };
+        Logger log = Logger.getLogger(TsonHandler.class.getName());
+        log.addHandler(capture);
+        try {
+            HttpResponse<String> response = post("/boom", "{ a: 1 }");
+
+            assertEquals(500, response.statusCode());
+            String instance = problemFrom(response).instance().orElseThrow();
+            assertTrue(instance.startsWith("urn:uuid:"), instance);
+            List<LogRecord> logged = records.stream().filter(r -> r.getMessage().contains(instance)).toList();
+            assertEquals(1, logged.size(), "one record names the occurrence: " + records.stream()
+                    .map(LogRecord::getMessage).toList());
+            LogRecord record = logged.getFirst();
+            assertTrue(record.getMessage().contains("/boom"), record.getMessage());
+            assertEquals("connection to db-primary.internal:5432 refused", record.getThrown().getMessage());
+        } finally {
+            log.removeHandler(capture);
+        }
     }
 
     /**
