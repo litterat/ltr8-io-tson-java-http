@@ -1,15 +1,15 @@
-# A protocol and an http projection as records with a namespace field
+# A protocol and a rest projection as records with a namespace field
 
-**Status:** adopted. `service.tn` declares `service.protocol` and `http.tn` declares `http.projection` as records, the
+**Status:** adopted. `service.tn` declares `service.protocol` and `rest.tn` declares `rest.projection` as records, the
 protocol's field a namespace and the projection's a plain map, read by `TsonServiceDescription` through `Protocol` and
 `HttpProjection` (`design/service-description.md`, `design/http-projection.md`), without `version` and `base` and with
 every document in the full form. Measured by
-`tson-http/src/test/java/io/ltr8/tson/http/probe/NamespaceFieldProbeTest.java`; what follows is the record of the
+`ltr8-tson-rest/src/test/java/io/ltr8/tson/rest/probe/NamespaceFieldProbeTest.java`; what follows is the record of the
 measurement, which spells the HTTP half under the `service` root as the probe's one layer wrote it. That half is
-`http.tn` under the root `http` (`proposal/schema-split.md`). It concerns this project's own vocabulary and asks nothing
+`rest.tn` under the root `rest` (`proposal/schema-split.md`). It concerns this project's own vocabulary and asks nothing
 of tson-java or the spec.
 
-**Since adopted:** `http.resources` is a plain map keyed by a text family, `{http.path_template => http.resource}`,
+**Since adopted:** `rest.resources` is a plain map keyed by a text family, `{rest.path_template => rest.resource}`,
 rather than a namespace, since nothing references a path (`design/http-projection.md`); `service.exchanges` stays a
 namespace. Below, `resources` as a namespace is the shape measured.
 
@@ -17,11 +17,11 @@ namespace. Below, `resources` as a namespace is the shape measured.
 
 `service.protocol` and `service.http` stop being namespace types and become ordinary records: declared fields, plus one
 field typed by a namespace (`exchanges`, `resources`) that holds the keyed map they are today. A qualified name walks
-through that field, `orders.exchanges.place_order`, which the resolver already judges. What an http projection claims
+through that field, `orders.exchanges.place_order`, which the resolver already judges. What a rest projection claims
 about the protocols behind it, `@service.binds` and `@service.not_bound`, become fields, judged at schema load like any
 other reference, where today they are annotations on the projection's entry that the resolver does not judge and
 `TsonServiceDescription` checks by hand. The kernel and the spec are left as they are: the walk through a record value's
-field is Revision 40 as published (`UpstreamGapsTest.aReferenceThroughARecordValuesFieldIsJudged`).
+field is as the spec and library have it (`UpstreamGapsTest.aReferenceThroughARecordValuesFieldIsJudged`).
 
 ## What it changes in `service.tn`
 
@@ -54,7 +54,7 @@ which the layer already imports. `version` and `base` are new facts with no read
 shown because a record is the shape that can hold them, and a namespace value cannot
 (`UpstreamGapsTest.aNamespaceTypeDeclaresOnlyItsFacets`).
 
-`orders-1.tn` (`tson-http/src/test/resources/io/ltr8/tson/http/orders/`), written in full:
+`orders-1.tn` (`ltr8-tson-rest/src/test/resources/io/ltr8/tson/rest/orders/`), written in full:
 
 ```
 !schema {
@@ -220,7 +220,7 @@ an `io.ltr8.net.Iri`.
   unchanged: a binding's or an exemption's exchange belonging to a protocol *this* projection binds, and the claim held
   per `TsonExchangeName`.
 - **`TsonServiceSchema.LIBRARY`** gains `"service.protocol" -> Protocol.class` and `"service.http" -> Http.class`, two
-  new records in `io.ltr8.tson.service.schema` and `io.ltr8.tson.http.schema`, each `@Typename` its qualified name; its
+  new records in `io.ltr8.tson.service.schema` and `io.ltr8.tson.rest.schema`, each `@Typename` its qualified name; its
   Javadoc's "`service.protocol` and `service.http` need no class: a value of a namespace type is a `Namespace`" goes.
   `service.exemption` stays bound. `Exchange`'s Javadoc ("read from the entry's `Namespace`") and `Exemption`'s (held in an
   annotation's value, checked by the reader) are rewritten.
@@ -236,7 +236,7 @@ an `io.ltr8.net.Iri`.
   "An entry applying a namespace type is a value, never a type … A namespace value is the map alone"; the first stays
   true of the library, but no longer explains this layer. The "Naming is the resolver's … except a reference inside an
   annotation's value" invariant loses its exception for this layer. `CLAUDE.md`'s trap "An entry applying a namespace
-  type is a value, never a type, and the map alone: an http projection's `@service.binds` and `@service.not_bound` are
+  type is a value, never a type, and the map alone: a rest projection's `@service.binds` and `@service.not_bound` are
   annotations on its entry, whose names the reader checks" is rewritten to the record form; the trap "An entry has two
   annotation positions that land in different places" stays, since `@doc` on an entry still has two positions, but no
   claim depends on it. `UPSTREAM.md` item 4 loses its "Hit" in this project, and the spec entry "a namespace value with
@@ -254,9 +254,9 @@ an `io.ltr8.net.Iri`.
   required field to `service.protocol` or `service.http` withdraws the form and breaks every document written in it, so
   new fields there are optional or a new type.
 - **Documents to rewrite**: `orders-api-1.tn` in the test resources and `demo/schemas/orders-api-1.tn` (claim and
-  references); `orders-1.tn`, `orders-api-inline-1.tn` and `tson-http-jdk/src/demo/resources/validate-api-1.tn` only if
-  the full form is preferred over the positional one. Nothing is published, so each is edited in place
-  (`design/schema-authoring.md`).
+  references); `orders-1.tn`, `orders-api-inline-1.tn` and
+  `ltr8-tson-rest-jdk/src/demo/resources/io/ltr8/tson/rest/jdk/demo/validate-api-1.tn` only if the full form is preferred
+  over the positional one. Nothing is published, so each is edited in place (`design/schema-authoring.md`).
 - **No referent.** The judged reference arrives as a bare name in a schema value, so the reader still looks a
   protocol up by name. The gain is the refusal at load, nothing more.
 - **Wording.** The resolver reads a value of a record type as "an entry whose body is built by 'http'", a record type
@@ -276,7 +276,7 @@ Nothing measured fails: every shape the proposal needs resolves, binds and is ju
 ## Order of work, if adopted
 
 1. `service.tn`: the four declarations, the two annotation declarations deleted, its `@doc` rewritten.
-2. `Protocol` and `Http` records in `io.ltr8.tson.service.schema` and `io.ltr8.tson.http.schema`, bound in
+2. `Protocol` and `Http` records in `io.ltr8.tson.service.schema` and `io.ltr8.tson.rest.schema`, bound in
    `TsonServiceSchema.LIBRARY`.
 3. `TsonExchangeName.of` over segments; `TsonServiceDescription` reading the records and their fields.
 4. The description documents and their `@doc`s; `OrdersExamples`; `ProtocolMapTest` and `TsonServiceDescriptionTest`.

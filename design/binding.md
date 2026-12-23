@@ -6,17 +6,18 @@ are the server's own. Current form only.
 **Invariants**
 
 - A bound class is public. Bindings come from `TsonBindings.of(map)`, `of(map, profile)` or `bySchema(maps)` (in
-  `io.ltr8.tson.service`, the `tson-service` module), never a hand-rolled `DataBindContext.builder()`.
+  `io.ltr8.tson.service`, the `ltr8-tson-service` module), never a hand-rolled `DataBindContext.builder()`.
 - A reader asks the binder for a type by the canonical identity of the schema declaring it and its name there, and for
   an extern the entry it lands on, never the extern's local name; a TSON read of a root type that is a plain alias asks
   for the entry the alias reaches. A name-only map answers every schema alike;
   `bySchema` keys a map per schema, for two schemas declaring one name. A class bound by an extern's local name is
   refused at startup by `TsonServiceDescription`.
 - One bind context per `Tson` binds a schema's value entries and a data document's values alike, so a vocabulary's
-  records bind through its library, `TsonHttpSchema.LIBRARIES` (`TsonServiceSchema.LIBRARIES` for a description of
-  protocols alone), and the application's `TsonBindings` names its own types only. The library's binder is asked first,
-  so an application binding a name a library fixes is overridden silently; two libraries binding one name are refused
-  at `Tson.Builder.build()`. `Tson.of` answers the kernel's vocabulary ahead of both.
+  records bind through its library, `TsonRestSchema.LIBRARIES` (`TsonServiceSchema.LIBRARIES` for a description of
+  protocols alone), and the application's `TsonBindings` names its own types only. An application binding a name a
+  library fixes to another class is refused at `Tson.Builder.build()`, which asks its binder for each such name, and so
+  are two libraries binding one name; one answering the library's own class is no conflict. `Tson.of` answers the
+  kernel's vocabulary ahead of both.
 - Binding is strict and a mismatch is a startup failure if `prepareToRead(schemaId)` runs at startup; there is no
   lenient mode. `prepareToWrite` is a warm-up, not a correctness measure.
 - A type nothing binds is a 500 (`MissingBindingException`), not a 501. A compact constructor stricter than its schema
@@ -58,8 +59,9 @@ are the server's own. Current form only.
   the keys' order and annotations where a `Map` component loses both. An entry no class binds is held as
   a tree: the schema loads, and the bind registry refuses it with `BIND_MISMATCH` at the entry. So a vocabulary a
   schema imports is a library in the `Tson`'s list: `TsonServiceSchema.LIBRARY` binds `service.tn`'s records and
-  `TsonHttpSchema.LIBRARIES` both layers' and `problem.tn`'s. `policy.tn`'s library binds no class, so its `policy.*`
-  names stay a consumer map, `TsonDeploymentSchema.policyBindings()`. `problem.diagnostic_code` resolves through no
+  `TsonRestSchema.LIBRARIES` both layers' and `problem.tn`'s. `policy.tn`'s library, `TsonPolicy.LIBRARY` of
+  `ltr8-tson-policy`, binds its own records, so `TsonDeploymentSchema.LIBRARIES` holds it before `deployment.tn`'s and
+  no consumer map names a `policy.*` type. `problem.diagnostic_code` resolves through no
   binder, since `Diagnostic.Code` carries no `@Typename`, and a read still delivers `Diagnostic.Code` through the
   component's type. The demos build their one context as `TsonBindings.of(bindings)` over their own types.
 - **The binder is asked the declaring schema and the entry's own name.** The library asks `DataNameBinder.resolve(
@@ -75,7 +77,7 @@ are the server's own. Current form only.
   binding may be for. Two schemas each declaring `order`, two versions of one, bind to two classes
   through `TsonBindings.bySchema(Map.of(order1Id, Map.of("order", OrderV1.class), …))`, `DataNameBinder.byNamespace`
   over a map per schema; every schema whose types bind is keyed there, each layer's vocabulary under
-  `TsonServiceSchema.ID` and `TsonHttpSchema.ID` among them, and a name asked within a schema no map holds is
+  `TsonServiceSchema.ID` and `TsonRestSchema.ID` among them, and a name asked within a schema no map holds is
   refused listing those it does. A protocol an HTTP description binds is held as a tree where `service.tn`'s identity is
   not keyed, and `TsonServiceDescription` refuses it naming the fix.
 - **A type nothing binds is a 500, not a 501.** It is a `MissingBindingException` naming the map, deferred

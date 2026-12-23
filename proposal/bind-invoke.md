@@ -38,7 +38,8 @@ paradigm is `design/invoke.md`; this proposal is where it lands in code.
 The proposal holds wherever bind lives. It is a library that depends on the language and `ltr8-annotation` alone, and
 moving it out of the sibling repo changes where the work is done and nothing in what is asked.
 
-Examples use the orders protocol of `tson-http`'s test fixtures (`orders-1.tn`), written as the interface that serves it:
+Examples use the orders protocol of `ltr8-tson-rest`'s test fixtures (`orders-1.tn`), written as the interface that serves
+it:
 
 ```java
 public interface Orders {
@@ -53,7 +54,7 @@ public interface Orders {
 
 - **No schema.** The descriptor holds `Class`, `Type` and `MethodHandle` and nothing else, and checks nothing against a
   protocol. The join, which compares a resolved `!service.protocol` with this descriptor at startup, stays in this
-  project's `tson-service` (`design/invoke.md`, "The join").
+  project's `ltr8-tson-service` (`design/invoke.md`, "The join").
 - **No naming of exchanges.** A method has a data name; which exchange of which protocol it serves is the join's.
 - **No service facts.** `@service.safe`, `@service.idempotent` and `@service.destructive` have no Java counterpart and are
   not bind's.
@@ -150,7 +151,7 @@ It costs:
 
 ## What this project does with it
 
-`tson-service` requires `io.ltr8.bind` directly and builds the join over a `DataInterface`. This project's main sources
+`ltr8-tson-service` requires `io.ltr8.bind` directly and builds the join over a `DataInterface`. This project's main sources
 already import `io.ltr8.bind.DataBindContext`, `DataNameBinder` and `DataBindException`, reached through `io.ltr8.tson`
 today; a direct requirement states what the layer uses. The change this asks of the library is recorded in
 `UPSTREAM.md`.

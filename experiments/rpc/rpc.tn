@@ -1,6 +1,7 @@
-!!id:"https://tson.io/2026/40/io/ltr8/http/rpc.tn"
-!!import:"https://tson.io/2026/40/m/core.tn"
-!!import:"https://tson.io/2026/40/io/ltr8/http/problem.tn"
+!!id:"https://tson.io/2027/41/io/ltr8/rest/rpc.tn"
+!!import:"https://tson.io/2027/41/m/core.tn"
+!!import:"https://tson.io/2027/41/m/temporal.tn"
+!!import:"https://tson.io/2027/41/io/ltr8/rest/problem.tn"
 @doc:"""
   The wire form of a protocol: one call of an exchange and its return. A packet is DATA, so this is a user
   schema, not part of the meta layer -- the meta layer says what a protocol IS; this says what calling one

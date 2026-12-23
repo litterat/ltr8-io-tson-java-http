@@ -50,7 +50,9 @@ whose meaning depends on the method is worse than two fields.
 `design/codec.md`). A member's `q` is an sf-integer or sf-decimal (RFC 9651 §3.3.1, §3.3.2) from 0 to 1 inclusive.
 Parameters parse per RFC 9651 §4.2.3.2: a key per §3.1.2, a value a bare item, quoted strings honoured. A repeated key
 keeps its last value. A parameter that cannot be read is 400 `malformed-schema-header`; a parameter other than `q` is
-validated and ignored.
+validated and ignored. A member that is no schema reference — a `?sha256=` pin that is not 64 lowercase hex digits, or
+any other query — matches no version: it is skipped, and a header holding nothing else is answered as one naming no
+version served (`TsonSchemaVersionsTest.aMemberWithAMalformedPinOrAnotherQueryMatchesNoVersion`).
 
 **Routing is a safety feature, not a convenience.** A codec built for v1 will read a v2 document and silently
 drop what its class has no component for — `OrderV1[sku=A, quantity=1]`, no error, **no diagnostic even
@@ -66,7 +68,9 @@ reader states one schema. Each refusal is a 400:
 
 - **No version this endpoint serves** — `unsupported-schema-version`, *"this endpoint does not serve '…'; it serves
   [...]"*, the set listed where it has several members. The same type answers a body import that is not a schema
-  identity at all; a header member that is none is `unusable-schema-reference`, from `TsonSchemaHeader`.
+  identity at all; a header member that is none is `unusable-schema-reference`, from `TsonSchemaHeader`. A reference
+  past the length one may be is neither: `TsonHttpException.from` answers it as a limit, a 413 (a header member is a
+  431, from `headerLimitExceeded`) (`TsonSchemaVersionsTest.aReferencePastTheLimitIsAnsweredAsTheLimit`).
 - **No schema named at all** — `no-schema-declared`, *"this endpoint serves several schema versions, so a message must
   name the one that governs it -- in a TSON-Schema header or an !!import directive; it serves [...]"*.
 - **Two versions this endpoint serves** — `conflicting-schema`, *"this message names [...], several versions this

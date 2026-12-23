@@ -17,7 +17,8 @@ it, are `design/name-policy.md`.
 - One fetch status table: a thrown `SchemaFetchException.Reason` maps through `Diagnostic.Code.of(reason)` into it.
   Never add a second switch over `Reason`.
 - Name hygiene (`CONFUSABLE_NAMES`, `RESTRICTED_CHARACTER`, `RESTRICTED_SCRIPT`) and `LIMIT_EXCEEDED` are refusals the
-  sender fixes: 400 and 413, never 5xx, and not verdicts. Ask `isNameRefusal()` and `verdict()` rather than listing codes.
+  sender fixes: 400, 413 or 431, never 5xx, and not verdicts. Ask `isNameRefusal()` and `verdict()` rather than
+  listing codes.
 - A refusal is typed by its code, one problem `type` per code, and the body carries no policy; the policy is published
   once at `/.well-known/tson-deployment`.
 
@@ -45,7 +46,7 @@ reading application, this deployment's own policy and budget, whoever was to ser
 | `BIND_MISMATCH` | this server's own wiring | 500 |
 | `SCHEMA_UNREACHABLE` | the origin could not be reached | 502 |
 | `SCHEMA_TIMEOUT` | the origin did not answer in time | 504 |
-| `LIMIT_EXCEEDED` | the body went past what this deployment reads | 413 |
+| `LIMIT_EXCEEDED` | the body went past what this deployment reads; 431 for a `TSON-Schema` header member | 413, 431 |
 | `CONFUSABLE_NAMES`, `RESTRICTED_CHARACTER`, `RESTRICTED_SCRIPT` | this deployment's name policy declined it | 400 |
 | `SCHEMA_NOT_PERMITTED` | this deployment will not supply it — off the allow-list, or a closed source's miss | 400 |
 | `SCHEMA_NOT_FOUND` | an origin or directory looked and found nothing at the reference | 400 |
@@ -88,8 +89,8 @@ exactly where the exit code does — a rejection beside a gap or a bind mismatch
 `UNDETERMINED` there. Pinned by `TsonHttpCodecTest.aRejectionOutranksAnOriginsFailure` and
 `aReferenceTheSenderMustChangeOutranksAnOriginsFailure`.
 
-**`LIMIT_EXCEEDED` is a 413, and it is the one status here about what reading would *cost* rather than about
-what the body says.** §9.1's resource limits are a policy the library enforces — nesting depth, bounded at
+**`LIMIT_EXCEEDED` is a 413, or a 431 from a header, and it is the one status here about what reading would *cost*
+rather than about what the body says.** §9.1's resource limits are a policy the library enforces — nesting depth, bounded at
 §9.1's own default of 64 — and a body that goes past one is stopped where it stood. So it is not a verdict:
 everything past that point went unread, and the detail says so. It is still a 4xx, on `SCHEMA_TOO_LARGE`'s
 argument: the bound is this deployment's configuration, and the sender is nonetheless who can act. 413 rather
@@ -97,7 +98,15 @@ than 400 because RFC 9110 §15.5.14's subject is exactly this — content larger
 and the diagnostic carries the depth admitted against the depth reached, so a client can act without parsing
 prose. It ranks above a §8.2 refusal, though both are refusals, because a refused name was found by a reader
 that *finished* the document, where this one it did not. The bound is published in the acceptance profile at
-`/.well-known/tson-deployment`, which is the point: a sender that reads it first never writes past it.
+`/.well-known/tson-deployment`, which is the point: a sender that reads it first never writes past it. A limit thrown
+outside a read, a body's own `!!import` or a routed reference past the length one may be, reaches `from` as a
+`LimitExceededException`, which shapes it with `Diagnostic.ofLimitExceeded` into the collected path, and answers 413.
+A `TSON-Schema` request header member past that length is the one exception: `TsonSchemaHeader.distinctMembers` and
+`TsonSchemaVersions`' JSON route call `TsonHttpException.headerLimitExceeded(field, e)`, which answers 431 (RFC 6585
+§5: a request header field too large) with the same problem type and code, the title "Request header field exceeds a
+read limit", and a detail naming the field. The status follows where the reference came from, and a caller catching a
+`LimitExceededException` never decides it. In `TSON-Accept-Schema` an overlong member matches no version: alone it is
+406, and beside a served version that version is chosen.
 
 **`SCHEMA_TOO_LARGE` is a 400 and reads like a 502.** Retrying shrinks a schema no more than it conjures a
 missing one, so a 502 there would advertise a retry that cannot help. It goes with `SCHEMA_NOT_PERMITTED` and
@@ -139,7 +148,7 @@ adds and `problem.tn`'s `problem.diagnostic_code` lacks is the drift `TsonProble
 contract it is — `fetch` names it as the one way a source says "cannot supply this", which is what lets the
 classification route on it at all.
 
-**Name hygiene and `LIMIT_EXCEEDED` are refusals the sender fixes.** They answer 400 and 413, never 5xx, and none is a
+**Name hygiene and `LIMIT_EXCEEDED` are refusals the sender fixes.** They answer 400, 413 or 431, never 5xx, and none is a
 verdict: ask `isNameRefusal()` and `verdict()` rather than listing codes, and see `design/name-policy.md` for the rules
 themselves and why a refusal under this server's own policy is still the client's to fix.
 

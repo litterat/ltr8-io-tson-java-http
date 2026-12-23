@@ -2,17 +2,17 @@
 
 `README.md` here indexes them and states the rule: an experiment is compiled and run, not archived, and is not a
 commitment. Each directory holds its schema, examples and a README stating the question and what was learned; its
-probe tests join `tson-http`'s test source set from `<experiment>/java`.
+probe tests join `ltr8-tson-rest`'s test source set from `<experiment>/java`.
 
 - A probe failing after a library change is information, not a regression. Update the conclusion or delete the
   experiment; do not patch the probe to pass.
-- The orders protocol the experiments call is not an experiment: it is `tson-http`'s `OrdersExamples` test fixture,
+- The orders protocol the experiments call is not an experiment: it is `ltr8-tson-rest`'s `OrdersExamples` test fixture,
   the shipped layer's own examples (`design/service-description.md`). An experiment reads it from the classpath and
   never copies it.
-- `rpc/` is the protocol's wire form, next in the order of work and homed outside `tson-http` when it lands.
+- `rpc/` is the protocol's wire form, next in the order of work and homed outside `ltr8-tson-rest` when it lands.
 - `events/` is `rpc/`'s sibling: its wire schema imports `rpc.tn`, and nothing in it edits `rpc/`. Its `PacketServer` and
-  `PacketClient` are a draft of dispatch from a call document (`BACKLOG.md`, "After the join, in `tson-service`").
-- `instance/` is measured against the real `service.tn`, `http.tn` and the orders fixtures, and depends on no `events`
+  `PacketClient` are a draft of dispatch from a call document (`BACKLOG.md`, "After the join, in `ltr8-tson-service`").
+- `instance/` is measured against the real `service.tn`, `rest.tn` and the orders fixtures, and depends on no `events`
   namespace.
 - **The agent sketches (`agent/`) are the draft of the LLM-facing projection** (`BACKLOG.md`, "An LLM-facing
   projection of a protocol"), which they are built toward. They press on the protocol layer from a direction that is

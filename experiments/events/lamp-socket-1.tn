@@ -1,6 +1,6 @@
-!!id:"https://schemas.example.com/2026/40/experiment/events/lamp-socket-1.tn"
-!!import:"https://tson.io/2026/40/io/ltr8/http/socket.tn"
-!!import:"https://schemas.example.com/2026/40/experiment/events/lamp-types-1.tn"
+!!id:"https://schemas.example.com/2027/41/experiment/events/lamp-socket-1.tn"
+!!import:"https://tson.io/2027/41/io/ltr8/rest/socket.tn"
+!!import:"https://schemas.example.com/2027/41/experiment/events/lamp-types-1.tn"
 @doc:"""
   The lamp described as an event kind would describe it: one protocol whose `events` sit beside its
   `exchanges`, and a streamed exchange tagged as the kind it is. Its projection binds the one protocol, since

@@ -31,8 +31,8 @@ gradle.projectsEvaluated {
     }
 }
 
-include("tson-service")
-include("tson-http")
-include("tson-http-jdk")
-include("tson-http-javalin")
-include("tson-http-helidon")
+include("ltr8-tson-service")
+include("ltr8-tson-rest")
+include("ltr8-tson-rest-jdk")
+include("ltr8-tson-rest-javalin")
+include("ltr8-tson-rest-helidon")

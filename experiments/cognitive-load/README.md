@@ -66,9 +66,9 @@ Phase 3 tool and is not built until a hypothesis calls for it.
 - **The stripped documentation is the answer key.** Stripping `@doc` and `@service.summary` from a layer produces the
   stimulus; what was stripped is the rubric for comprehension items and the target for the unknowns experiment.
 - **The item banks already exist.** The bundled schemas, `meta-kernel.tn`, `meta.tn`, `core.tn` and `net.tn` in the
-  sibling's `spec/m/`, and this repo's `service.tn`, `http.tn`, `deployment.tn`, `problem.tn` and the orders fixtures under
-  `tson-http/src/test/resources/io/ltr8/tson/http/orders/`. The pinned diagnostics in `UpstreamGapsTest` and
-  `MediaTypeKindProbeTest` (`tson-http/src/test/java/io/ltr8/tson/http/`): each is a planted error with its exact
+  sibling's `spec/m/`, and this repo's `service.tn`, `rest.tn`, `deployment.tn`, `problem.tn` and the orders fixtures under
+  `ltr8-tson-rest/src/test/resources/io/ltr8/tson/rest/orders/`. The pinned diagnostics in `UpstreamGapsTest` and
+  `MediaTypeKindProbeTest` (`ltr8-tson-rest/src/test/java/io/ltr8/tson/rest/`): each is a planted error with its exact
   message. Each item is tagged with the inventory features it exercises.
 - **Phase 3 variants are printed mechanically from one resolved form** (the sibling's `spec/m/*-resolved.tn` for the
   bundled layers), so they are semantically identical and a difference in outcome is one the syntax made. No prompt
@@ -85,7 +85,7 @@ Phase 3 tool and is not built until a hypothesis calls for it.
 
 ## Phases
 
-1. **Baseline.** The existing syntax, Revision 40, measured feature by feature over the inventory. The output is the
+1. **Baseline.** The existing syntax, measured feature by feature over the inventory. The output is the
    per-feature profile.
 2. **Hypotheses.** Derived from the profile: which features are hard, and why (an operator overloaded, a convention
    carrying meaning, a distinction the syntax does not mark, an order dependence), naming feature and cause together.
@@ -274,7 +274,7 @@ a field. **The parser note:** the operator tells the parser the body's grammar b
 
 **Syntax variants**, named neutrally in any prompt:
 
-- **V0** -- Revision 40: `!` marks an instance, so `!C { ... }` is a value of `C` (a type when `C` IS-A `meta.type`)
+- **V0** -- the existing syntax: `!` marks an instance, so `!C { ... }` is a value of `C` (a type when `C` IS-A `meta.type`)
   whether `C` is a constructor or an ordinary type; `!I ^ { ... }` refines a type a constructor built by values; `A & B
   & { ... }` composes, the one way to derive a record. This is the baseline itself.
 - **V1** -- `!` removed from every type-producing form (`integer => integer_type { min: 0 }`,

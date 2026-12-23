@@ -1,6 +1,6 @@
 # `TsonHttpCodec` and the types around it
 
-What `tson-http` owns: media types, the codec, the error-body types, the two schema headers and the catalog. Current
+What `ltr8-tson-rest` owns: media types, the codec, the error-body types, the two schema headers and the catalog. Current
 form only; history lives in git. The adapter side of the contract is `design/adapters.md`; the status policy is
 `design/status-classification.md`.
 
@@ -52,7 +52,14 @@ that alone (`ExternProbeTest`). `Governing.schemas()` is the governing set, one 
 
 A header member with a parameter, an empty member, a control character outside a string, whitespace between a
 member's String and its `;`, or a present field holding no member is 400 `malformed-schema-header`; a member that is
-no schema identity is 400 `unusable-schema-reference`. Which member of the
+no schema identity is 400 `unusable-schema-reference`. That includes a reference [TSON-SCHEMA] §2.2.1 refuses as
+written: a `?sha256=` pin that is not 64 lowercase hex digits, or any other query, alone or beside a pin
+(`TsonSchemaHeaderTest.aMemberWithAMalformedPinOrAnotherQueryIsUnusable`; over HTTP,
+`TsonSchemaHeaderRoutingTest.aHeaderWithAMalformedPinIsAnUnusableReference`). A member longer than this processor
+reads a reference is no verdict on it but a [TSON-DATA] §9.1 refusal: `TsonSchemaHeader.distinctMembers` hands the
+`LimitExceededException` to `TsonHttpException.headerLimitExceeded`, which answers it as a `LIMIT_EXCEEDED` 431, and
+`distinct(List)` on a body's own imports hands it to `from`, a 413
+(`TsonSchemaHeaderTest.aMemberPastTheReferenceLimitIsAnsweredAsTheLimit`). Which member of the
 governing set is a contract's version is not `resolve`'s question: `TsonSchemaVersions.route` answers it
 (`design/schema-versions.md`). A JSON body is not peeked, so its set is the header's alone. The adapters write the
 field on a response through `TsonSchemaHeader.format`, a List of one.
@@ -65,7 +72,7 @@ An empty line among others joins to an empty member, which is a 400. Each adapte
 (`design/adapters.md`). Only SP and HTAB are whitespace around a member of either RFC 9651 header, and none is allowed
 between a member's String and its `;`.
 
-## What `tson-http` holds
+## What `ltr8-tson-rest` holds
 
 `TsonHttpCodec` is the type an adapter drives; everything else supports it.
 
@@ -76,10 +83,10 @@ between a member's String and its `;`.
 - `TsonHttpCodec` — reads bodies (tree or bound, self-describing or against a stated schema and type),
   writes bodies, and gates on `Content-Type` and `Accept`.
 - `TsonHttpException` — status plus diagnostics. **`from(RuntimeException)` is the entire status policy**;
-  put nothing status-shaped anywhere else. Problem `type` URIs live under `https://ltr8.io/2026/40/http/problems/`
+  put nothing status-shaped anywhere else. Problem `type` URIs live under `https://ltr8.io/2027/41/rest/problems/`
   — `ltr8.io` is the implementation resource, kept apart from the specification's `tson.io`, where schema
   identities live. The revision rides in it too, so a spec bump moves it with everything else.
-- `TsonProblem` / `TsonProblemDiagnostic` (in `io.ltr8.tson.http.schema.problem`) / `TsonProblemSchema` / `problem.tn` —
+- `TsonProblem` / `TsonProblemDiagnostic` (in `io.ltr8.tson.rest.schema.problem`) / `TsonProblemSchema` / `problem.tn` —
   the error body, its schema, and the reader that proves the two agree. **This project's own schema, maintained here**,
   kept apart from `tson-cli`'s `diagnostics.tn` because a CLI reports on files and a server reports on requests, so the
   two are not shared. Its one root is the schema map `problem`: `problem.details` follows **RFC 9457**;

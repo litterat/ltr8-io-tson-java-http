@@ -42,18 +42,20 @@ which is §3.4's "expected production route". Pinned by `UpstreamGapsTest.aJsonD
 
 ---
 
-## 2. An unresolved name a bundled document declares does not say which document
+## 2. An unresolved name a library declares does not say which library
 
-**Hit:** a schema naming `ipv4` while importing `temporal.tn` and not `net.tn` gets *"'server' field 'addr' has an
-unresolved reference 'ipv4'"*. It reads like a typo, and the fix is an import. The bundled libraries each import the
-kernel alone, so a schema sees exactly the libraries it imports, and every name a library moves or a schema forgets
-surfaces as this message. The sharpest case is a schema importing nothing, which is valid and sees only its own
-entries: `a => { b: text  c: integer }` there gets *"'a' field 'b' has an unresolved reference 'text'"*, one
-diagnostic for the record's first such field, with no word that `text` is `meta.tn`'s.
+**Hit:** a schema naming `date` while importing `core.tn` and not `temporal.tn` gets *"'shift' field 'starts' has an
+unresolved reference 'date'"*, under a processor composing the temporal library too. It reads like a typo, and the fix
+is an import: `core.tn` imports the numeric, net, uuid and http documents and not `temporal.tn`, so a schema that wrote
+`date` through core alone meets exactly this. A schema sees exactly the documents its imports reach, and every name a
+document moves or a schema forgets surfaces as this message. The sharpest case is a schema importing nothing, which is
+valid and sees only its own entries: `a => { b: text  c: integer }` there gets *"'a' field 'b' has an unresolved
+reference 'text'"*, one diagnostic for the record's first such field, with no word that `text` is `meta.tn`'s.
 
-**The change:** the bundled documents are fixed and known (`TsonBundledSchemas`), so where an unresolved reference
-is a name one of them declares, the diagnostic can say so — *"… 'ipv4', which `https://tson.io/2026/40/m/net.tn`
-declares; import it, or core.tn"* — as `expected`, or in the message. No resolution changes; a schema still has to
+**The change:** the standard libraries are fixed and known (`StandardLibraries.ALL`), as are the libraries of
+`ltr8-tson-temporal` and `ltr8-tson-policy`, so where an unresolved reference
+is a name one of them declares, the diagnostic can say so — *"… 'date', which `https://tson.io/2027/41/m/temporal.tn`
+declares; import it"* — as `expected`, or in the message. No resolution changes; a schema still has to
 import what it uses.
 
 **Workaround in place:** none needed here — every schema this project owns imports what it names. Pinned by
@@ -80,8 +82,8 @@ the case the pin measures; the data-document case is not pinned here.
 
 **The change:** the judgement at schema link, which flips the pin's clean load. Work upstream's `BACKLOG.md` holds.
 
-**What this project does meanwhile:** nothing depends on the gap. `http.tn` carries an http projection's claims,
-`binds` and `not_bound`, as fields of `http.projection`, so every name in them is judged at schema load and delivered its
+**What this project does meanwhile:** nothing depends on the gap. `rest.tn` carries a rest projection's claims,
+`binds` and `not_bound`, as fields of `rest.projection`, so every name in them is judged at schema load and delivered its
 referent (`TsonServiceDescriptionTest.aBindsNamingNoProtocolIsRefusedAtLoad`).
 
 ---
@@ -117,7 +119,7 @@ name. Pinned by `UpstreamGapsTest.theJsonReadersStateOneSchema`.
 
 ## 6. A component narrower than its field's value space binds, and fails at the read
 
-**Hit:** found migrating `TsonDeployment.Policy.Limits` to `policy.tn`'s `policy.limit`, an `int64`. Strict binding
+**Hit:** found binding `policy.tn`'s `policy.limits`, whose members are `policy.limit`, an `int64`. Strict binding
 accepts an `int` record component against an `int64` field: the bind registry prepares the schema, so `prepareToRead`
 passes, and a valid document stating a value past `int` range fails at the read with a bare `ArithmeticException:
 BigInteger out of int range`. It is no `ReadException` and carries no `Diagnostic.Code`, so the status policy has
@@ -127,8 +129,9 @@ nothing to classify and a document with nothing wrong with it is answered with a
 **The change:** a component whose Java type cannot hold its field's value space is a `BindMismatchException` when the
 schema is prepared, naming the field, its type and the component, as an undeclared component already is.
 
-**Workaround in place:** none needed now; this project's exposure is gone, because every `Limits` component is a
-`long` and `toLimitsPolicy` caps a count at the library's `int`. Pinned by
+**Workaround in place:** none needed now; this project's exposure is gone, because it binds upstream's own
+`io.ltr8.tson.policy.schema.Limits`, whose every component is a `long`, and `Limits.toPolicy()` caps a count at the
+library's `int`. Pinned by
 `UpstreamGapsTest.aComponentNarrowerThanItsFieldBindsAndFailsAtTheRead`.
 
 ---
@@ -228,7 +231,7 @@ two compiler packages kept from consumers that have no use for them.
 
 ## 11. A tagged application at a kind slot in a value body is refused through an event's `toString`
 
-**Hit:** an http projection whose endpoint lists, at a kind slot (`[meta.ref<net.media_type_type>]`), an application
+**Hit:** a rest projection whose endpoint lists, at a kind slot (`[meta.ref<http.media_type_type>]`), an application
 written as a tagged value, `!meta.apply { head: order  arguments: [order] }`, where a type's name belongs. The refusal
 is right, and its message embeds *"expected a type's name, found TypeRef[name=meta.apply, position=Position[line=0,
 column=0, byteOffset=0]]"*: a Java record's `toString`, the rendering of the tag's stream event
@@ -270,15 +273,15 @@ diagnostics in order and the tag's message and flips when the two become one;
 
 ## 13. An importer's subtype is left out of an untagged refusal at an imported record's slot
 
-**Hit:** a service description declaring its own endpoint shape, `paged_get => http.operation & { status?: = 200
-}`, beside an endpoint written untagged, `GET => { response: order_page }`, at an `http.resource` endpoint slot in
-its own value entry (`proposal/operation-refinement.md`). `http.endpoint` is `abstract`, so the resolver refuses
+**Hit:** a service description declaring its own endpoint shape, `paged_get => rest.operation & { status?: = 200
+}`, beside an endpoint written untagged, `GET => { response: order_page }`, at a `rest.resource` endpoint slot in
+its own value entry (`proposal/operation-refinement.md`). `rest.endpoint` is `abstract`, so the resolver refuses
 the untagged value naming the subtypes it has indexed when it reads it, and in a value entry that depends on where
 the description declares `paged_get`. Declared after the records its pins name, as the probe's description does, the
 refusal names the layer's subtypes alone: *"'endpoint' is abstract and has no direct instances, so a value here must
 name its type -- one of (operation | binding | document)"*. Declared first, as the real-layer probe's is, it names
-`paged_get` beside them, and a data document importing the description always does: *"… one of (http.document |
-http.operation | http.binding | paged_get)"*. A tagged `!paged_get { … }` is admitted at that slot in every case.
+`paged_get` beside them, and a data document importing the description always does: *"… one of (rest.document |
+rest.operation | rest.binding | paged_get)"*. A tagged `!paged_get { … }` is admitted at that slot in every case.
 
 **The change:** name the subtypes of the schema being resolved in that refusal whatever the declaration order, as
 [TSON-SCHEMA] §3.3.4 computes `subtypes` over its namespace, so the hint a value entry gives matches a data
@@ -287,7 +290,7 @@ document's.
 **Workaround in place:** none needed; the refusal is right and only its hint is short. Pinned by
 `OperationRefinementProbeTest.theDescriptionsSubtypeIsAdmittedAtTheLayersSlot`, whose last assertions state the
 message in both orders and flip when the first names `paged_get`; `theRealLayerAdmitsADescriptionsOwnOperation` pins
-the declared-first message through `http.tn`.
+the declared-first message through `rest.tn`.
 
 **Priority:** low.
 
@@ -295,9 +298,9 @@ the declared-first message through `http.tn`.
 
 ## 14. A subtype nothing binds, at an abstract base's slot in a value entry, leaves the value a tree
 
-**Hit:** `http.endpoint` declared `abstract`, and a description writing an endpoint as its own subtype, `!paged_get { … }`,
+**Hit:** `rest.endpoint` declared `abstract`, and a description writing an endpoint as its own subtype, `!paged_get { … }`,
 with `paged_get` bound to no class (the layer's libraries as a server passes them). Under an open base the
-description is refused at load: *"'paged_get' is not a member of the union 'http.endpoint' binds against [Operation, Binding,
+description is refused at load: *"'paged_get' is not a member of the union 'rest.endpoint' binds against [Operation, Binding,
 Document]"*. Marked `abstract`, it loads clean and the entry's whole value is held as a tree rather than the bound
 `HttpProjection`, so a reader looking for the bound class finds no projection at all. In a data document the object reader
 throws `MissingBindingException` for the same value, where an open base gives a `TYPE_MISMATCH`.
@@ -306,7 +309,7 @@ throws `MissingBindingException` for the same value, where an open base gives a 
 entry binds does not turn on a definition mark; or report it, rather than holding a value a bind context was given
 for as a tree.
 
-**Workaround in place:** `TsonServiceDescription` refuses a value entry applying `http.projection` whose value did not bind,
+**Workaround in place:** `TsonServiceDescription` refuses a value entry applying `rest.projection` whose value did not bind,
 naming the application's bindings as the remedy, so the description is a startup failure rather than one served
 with its routes missing. Pinned by `UpstreamGapsTest.aSubtypeNothingBindsAtAnAbstractBasesSlotLeavesAValueEntryATree`, which
 flips when the abstract case is refused, and by `OperationRefinementProbeTest`.
@@ -317,7 +320,7 @@ flips when the abstract case is refused, and by `OperationRefinementProbeTest`.
 
 ## 15. A local declaration colliding with an imported one names neither schema
 
-**Hit:** found measuring the split of the layer into `service.tn` and `http.tn` (`proposal/schema-split.md`). A schema
+**Hit:** found measuring the split of the layer into `service.tn` and `rest.tn` (`proposal/schema-split.md`). A schema
 declaring `service.exchange` inside the open `service` map it imports, or a record `service`, is refused with
 *"'service.exchange' collides with an entry of the same name brought in by !!import"* and a diagnostic whose `schemaId` is
 empty. [TSON-SCHEMA] §2.2.3 says the diagnostic names both declaring schemas, and a collision between two imports does:
@@ -365,19 +368,50 @@ agreement copy.
 
 ---
 
-## 17. No list names the standard libraries after the kernel
+## 17. A library's text is read for its declarations before its digest is checked
 
-**Hit:** `Tson.builder()` seeds `StandardLibraries.META`, so a consumer adding its own libraries to the standard ones
-writes `StandardLibraries.ALL.subList(1, StandardLibraries.ALL.size())`, an index assumption that breaks if the kernel is
-not first. Upstream's own `Tson.of` does the same.
+**Hit:** found porting to Revision 41, when a class-path resource of ours stood in for upstream's `/http.tn` (the entry
+below). `Tson.Builder.build()` composes the libraries' bindings first (`SchemaModelNameBinder.over`), which parses each
+library's text for its declarations, and only then does `TsonCompiledVocabularyRegistry.withLibraries` check the text
+against the library's digest. So a library whose text is not its document, and which binds a class, is refused with
+*"… is bound by the library '…' to '…', which no entry of its document declares, so nothing could ask for it: declare
+the entry, or correct the name"*: the fix it names is in the bindings, where the fault is the text. The same library
+binding nothing reaches the digest check and is told *"… has text hashing to … but states the digest …"*, the real
+fault.
 
-**The change:** a named list, `StandardLibraries.AFTER_KERNEL`, or a builder step such as `Tson.builder().standard()`, or a
-`Tson.of(config, libraries)`.
+**The change:** check each library's text against its digest before anything reads it, so a wrong document is always
+reported as one, whatever the library binds.
 
-**Workaround in place:** `TsonServiceSchema.STANDARD`, the list less its first. Pinned by
-`UpstreamGapsTest.theStandardLibrariesAfterTheKernelAreTheListLessItsFirst`.
+**Workaround in place:** none needed in code; every holder here is restamped from its digest test. Pinned by
+`UpstreamGapsTest.aLibraryHandedAnotherDocumentIsRefusedForItsBindingsNotItsDigest`, which fails the day the digest is
+checked first.
 
-**Priority:** low.
+**Priority:** low. It misleads only when a library's text is already wrong, but that is when a message matters.
+
+---
+
+## 18. A standard library's document is a class-path root resource, so a consumer's resource can shadow it
+
+**Hit:** found porting to Revision 41. Upstream's libraries read their document through `anchor.getResourceAsStream`
+of a root resource: `TsonHttp.LIBRARY` reads `/http.tn`, and the net, uuid, policy and temporal libraries read theirs
+the same way. In a named module that finds the anchor's own module. On the class path, where this project's tests and
+demos run and where many consumers run, it asks the class loader, and the first class-path entry holding the name
+wins: a consumer's own `http.tn` at its resource root, or a jar's, becomes the standard library's text, and no
+processor builds over the standard libraries. The refusal arrives at `Tson.Builder.build()`, far from the resource
+that caused it, and as the entry above describes it can name the wrong fault. Root-level `.tn` names are what a
+consumer is likeliest to choose for its own schemas.
+
+**The change:** read a library's document from a location only its module owns, a path under the module's own
+package opened to `io.ltr8.tson.schema`, or check that the resource found comes from the anchor's own code source.
+
+**Workaround in place:** this project packages every schema it owns under its package path (`io/ltr8/tson/rest/`,
+`io/ltr8/tson/service/`, `io/ltr8/tson/rest/demo/`), never at a resource root. Pinned by
+`UpstreamGapsTest.aRootResourceAheadOnTheClassPathIsAStandardLibrarysText`: in a class loader whose path puts a
+directory holding `/http.tn` ahead of upstream's output, `TsonHttp.LIBRARY.text()` is that directory's file and
+`Tson.standard()` is refused naming `http.tn`. It fails the day the library reads its own document whatever precedes
+it on the class path.
+
+**Priority:** medium. A consumer meets it by naming a schema file as upstream does, with nothing to point at the cause.
 
 ---
 
@@ -454,7 +488,7 @@ day it lands.
 
 **Deliberately not proposed:** `status_code`, `http_verb`, `header_name` and a URI template as bundled types. They are
 HTTP vocabulary rather than formats, and exactly the names converted schemas declare for themselves, so they belong
-with what uses them: here, `http.tn` (below). A URI template in particular builds a URI rather than naming a
+with what uses them: here, `rest.tn` (below). A URI template in particular builds a URI rather than naming a
 host, so it is not `net.tn`'s, and its uses outside describing an API — HAL links, OpenAPI and AsyncAPI paths, JSON
 Hyper-Schema — are all that same use. **Raise it again** if a consumer outside API description needs RFC 6570, or a
 description needs levels 3–4; the shape then is a constructor under `net.tn`'s `net` map beside `net.uri_type`, which
@@ -466,8 +500,8 @@ reserves no root name.
   RFC (§3.1.1, §3.1.5) and `TsonProblem.at` is typically handed a request path. Pinned by
   `TsonProblemSchemaTest.aRelativeTypeAndInstanceAreValid`.
 - `problem.diagnostic`'s `path` and `schema_pointer` stay `text` until 1 exists.
-- The HTTP vocabulary lives in `http.tn`, which uses it — `http.verb`, `http.status_code`,
-  `http.header_name` and `http.path_template` (RFC 6570 levels 1–2, so `{+var}` is expressible) — and `media_type` is
+- The HTTP vocabulary lives in `rest.tn`, which uses it — `rest.verb`, `rest.status_code`,
+  `rest.header_name` and `rest.path_template` (RFC 6570 levels 1–2, so `{+var}` is expressible) — and `media_type` is
   `net.tn`'s. `TsonServiceDescription` places each endpoint's request record over its path, which no pattern can.
   `problem.details`'s `status` stays `int32`.
 

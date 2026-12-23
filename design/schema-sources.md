@@ -32,7 +32,7 @@ non-default port** â€” an ephemeral test port, an internal endpoint, a mirror â€
 an identity. A mapping renames nothing: the loader still cross-checks the fetched document's `!!id`.
 
 Getting this backwards produces a confusing failure a long way from its cause: a port-carrying `!!import`
-fails inside `CanonicalIdentity.canonicalize` during resolution, with a message about identity and a
+fails inside `SchemaReference.parse` during resolution, with a message about identity and a
 stack trace through the resolver.
 
 ## What the boundary does not refuse

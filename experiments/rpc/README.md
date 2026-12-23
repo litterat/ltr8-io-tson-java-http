@@ -1,19 +1,19 @@
 # `rpc.tn` -- the wire form of a protocol
 
 **Status: not landed, and first in the order of work after the descriptor.** `service.tn` describes a
-protocol, `http.tn` a web service over it, and the endpoints of both; this is what calling an exchange of that protocol looks
-like on a wire. The protocol it is measured against is the orders example that ships as `tson-http`'s test fixture
-(`OrdersExamples`, under `tson-http/src/test/resources/io/ltr8/tson/http/orders/`), so this directory holds only
+protocol, `rest.tn` a web service over it, and the endpoints of both; this is what calling an exchange of that protocol looks
+like on a wire. The protocol it is measured against is the orders example that ships as `ltr8-tson-rest`'s test fixture
+(`OrdersExamples`, under `ltr8-tson-rest/src/test/resources/io/ltr8/tson/rest/orders/`), so this directory holds only
 what is its own: the packet schema, the wire schema a generator would emit for that protocol, and the probe.
 
-**Where it lives when it lands: not `tson-http`.** The packet, dispatch and the processor are transport-neutral. A
-protocol + packet + dispatch belong in `tson-service`, with `tson-http`'s adapters becoming the http
-gateway over it -- and the RPC transport over HTTP is then itself one http projection with a single endpoint,
+**Where it lives when it lands: not `ltr8-tson-rest`.** The packet, dispatch and the processor are transport-neutral. A
+protocol + packet + dispatch belong in `ltr8-tson-service`, with `ltr8-tson-rest`'s adapters becoming the http
+gateway over it -- and the RPC transport over HTTP is then itself one rest projection with a single endpoint,
 described in the same vocabulary.
 
 ## The question
 
-A protocol is the canonical, transport-neutral layer, and an http projection is one projection of it. What is the other
+A protocol is the canonical, transport-neutral layer, and a rest projection is one projection of it. What is the other
 projection -- the packet a call is when nothing is translating it -- and can TSON type it end to end with no code
 per service?
 
@@ -37,10 +37,10 @@ types. The wire schema is deterministic in the protocol, so it is generated, pub
 fetched like any other; `RpcProbe.theWireSchemaIsWhatTheProtocolDetermines` derives it from the protocol and
 holds the hand-written file to it, which is the check a generator makes unnecessary.
 
-**Both gateways translate into this.** An http projection describes a translator, not a server: `TsonServiceDescription` is
+**Both gateways translate into this.** A rest projection describes a translator, not a server: `TsonServiceDescription` is
 its table, and `TsonRequestPlacement` run in reverse -- `id` from the path segment, `order_query` from the query string,
 `order` from the body beside `Idempotency-Key` -- is its request path, producing a `call`. Which is why a generic gateway
-process can read an http projection and an RPC address and need no code per service. An agent processor
+process can read a rest projection and an RPC address and need no code per service. An agent processor
 (`experiments/agent/`) does the same for several calls in one request. In-process Java dispatch is the first
 transport: an `Orders` implementation wires to the protocol once, and everything else translates into a call.
 

@@ -1,12 +1,12 @@
-!!id:"https://tson.io/2026/40/io/ltr8/http/socket.tn"
-!!import:"https://tson.io/2026/40/m/meta.tn"
-!!import:"https://tson.io/2026/40/io/ltr8/http/http.tn"
+!!id:"https://tson.io/2027/41/io/ltr8/rest/socket.tn"
+!!import:"https://tson.io/2027/41/m/meta.tn"
+!!import:"https://tson.io/2027/41/io/ltr8/rest/rest.tn"
 @doc:"""
   The experiment's description layer: what a protocol would say about its events and streamed exchanges, and
-  the projection naming a WebSocket endpoint for a protocol. It imports http.tn, and service.tn through it,
+  the projection naming a WebSocket endpoint for a protocol. It imports rest.tn, and service.tn through it,
   edits neither, and adds what it needs by composition, so a description applying it loads beside the shipped
   layers. Were it to land, its halves would land apart: the event declarations and
-  the streamed exchange in service.tn, the projection in a peer of http.tn, a schema of its own.
+  the streamed exchange in service.tn, the projection in a peer of rest.tn, a schema of its own.
 
   ONE ROOT NAME. Every entry is a member of the schema map `socket`, named by its path: `socket.protocol`,
   `socket.event`, `socket.projection`.
@@ -73,7 +73,7 @@
     projection => {
       binds:        [meta.ref<service.protocol>]
       emits?:       [meta.ref<service.protocol>]
-      path:         http.path_template
+      path:         rest.path_template
       subprotocol:  socket.subprotocol
     }
   }
