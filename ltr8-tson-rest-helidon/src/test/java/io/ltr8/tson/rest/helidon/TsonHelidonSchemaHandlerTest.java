@@ -22,6 +22,7 @@ import java.time.Duration;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class TsonHelidonSchemaHandlerTest {
@@ -91,9 +92,49 @@ class TsonHelidonSchemaHandlerTest {
                 + "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef").body());
     }
 
+    /** RFC 9110 §15.4: a HEAD carries the headers its GET would, and no body. */
+    @Test
+    void headDescribesTheDocumentWithoutSendingIt() throws Exception {
+        HttpResponse<String> head = client.send(
+                HttpRequest.newBuilder(URI.create(base + SCHEMA_PATH))
+                        .method("HEAD", HttpRequest.BodyPublishers.noBody()).build(),
+                HttpResponse.BodyHandlers.ofString());
+
+        assertEquals(200, head.statusCode());
+        assertTrue(head.headers().firstValue("Content-Type").orElseThrow().startsWith("application/tson"));
+        assertEquals("", head.body());
+        // The length the GET would have sent, which is the whole use of a HEAD here -- a fetching client
+        // size-caps its read.
+        assertEquals(String.valueOf(SCHEMA.getBytes(StandardCharsets.UTF_8).length),
+                head.headers().firstValue("Content-Length").orElseThrow());
+    }
+
     @Test
     void anUnknownPathIs404() throws Exception {
         assertEquals(404, get("/2027/41/app/nope-1.tn").statusCode());
+    }
+
+    @Test
+    void aWriteMethodIs405() throws Exception {
+        HttpResponse<String> response = client.send(
+                HttpRequest.newBuilder(URI.create(base + SCHEMA_PATH))
+                        .POST(HttpRequest.BodyPublishers.noBody()).build(),
+                HttpResponse.BodyHandlers.ofString());
+        assertEquals(405, response.statusCode());
+        assertEquals("GET, HEAD", response.headers().firstValue("Allow").orElseThrow());
+    }
+
+    @Test
+    void refusesASchemaWithNoIdentityToServeItAt() {
+        IllegalArgumentException refused = assertThrows(IllegalArgumentException.class,
+                () -> TsonSchemaHandler.of("""
+                        !schema { thing => { a: text } }"""));
+        assertTrue(refused.getMessage().contains("!!id"), refused.getMessage());
+    }
+
+    @Test
+    void refusesTwoSchemasClaimingOnePath() {
+        assertThrows(IllegalArgumentException.class, () -> TsonSchemaHandler.of(SCHEMA, SCHEMA));
     }
 
     /**

@@ -165,12 +165,8 @@ public final class TsonSchemaHeader {
         }
         List<String> imported = distinct(imports);
         if (!identities(fromHeader).equals(identities(imported))) {
-            // §2.2.1's own rule for conflicting content hashes, applied to the same shape of problem: at most
-            // one of them describes what this body really is, so report it rather than choose.
-            throw new TsonHttpException(TsonHttpException.BAD_REQUEST,
-                    TsonHttpException.TYPES + "conflicting-schema", "Conflicting schema",
-                    "the " + NAME + " header names " + quoted(fromHeader) + " and the body imports "
-                            + quoted(imports) + "; at most one of them governs it", List.of(), null);
+            throw TsonHttpException.conflictingSchema("the " + NAME + " header names", fromHeader, "the body imports",
+                    imports);
         }
         return new Governing(imported, body);
     }
@@ -264,10 +260,7 @@ public final class TsonSchemaHeader {
         } catch (LimitExceededException limit) {
             throw overLimit.apply(limit);
         } catch (SchemaValidationException notAnIdentity) {
-            throw new TsonHttpException(TsonHttpException.BAD_REQUEST,
-                    TsonHttpException.TYPES + "unusable-schema-reference", "Unusable schema reference",
-                    "'" + reference + "' is not a schema identity: " + notAnIdentity.getMessage(), List.of(),
-                    notAnIdentity);
+            throw TsonHttpException.unusableSchemaReference(reference, notAnIdentity);
         }
     }
 
@@ -380,8 +373,6 @@ public final class TsonSchemaHeader {
     }
 
     private static TsonHttpException malformed(String fieldValue, String why) {
-        return new TsonHttpException(TsonHttpException.BAD_REQUEST,
-                TsonHttpException.TYPES + "malformed-schema-header", "Malformed " + NAME + " header",
-                "'" + fieldValue + "' is not a valid " + NAME + " value: " + why, List.of(), null);
+        return TsonHttpException.malformedSchemaHeader(NAME, fieldValue, "a valid " + NAME + " value", why);
     }
 }

@@ -9,6 +9,7 @@ import io.ltr8.tson.base.ProcessorConfig;
 import io.ltr8.tson.base.source.SchemaAccess;
 import io.ltr8.tson.base.Diagnostic;
 import io.ltr8.tson.base.LimitExceededException;
+import io.ltr8.tson.base.SchemaValidationException;
 import io.ltr8.tson.base.source.SchemaSource;
 import io.ltr8.tson.compiler.TsonContentHash;
 import io.ltr8.tson.compiler.config.SchemaModelNameBinder;
@@ -275,26 +276,46 @@ class TsonSchemaVersionsTest {
         assertTrue(refused.getMessage().contains("money.tn"), refused.getMessage());
     }
 
+    /** A reference longer than this processor reads one, for a body or a header to name. */
+    private static final String OVERLONG = "https://schemas.example.com/2027/41/app/" + "a".repeat(9_000) + ".tn";
+
+    /**
+     * A schema id an application hands {@link TsonSchemaVersions#codecFor} past the read limit is one this endpoint
+     * does not serve, since every version served was parsed within the limit. No body is involved, so it is no
+     * limit refusal: the 400 {@code unsupported-schema-version}, echoing a prefix of the id.
+     */
+    @Test
+    void codecForAnOverlongIdIsAnUnservedSchema() {
+        TsonHttpException unserved = assertThrows(TsonHttpException.class, () -> versions.codecFor(OVERLONG));
+        assertEquals(TsonHttpException.BAD_REQUEST, unserved.status());
+        assertEquals(TsonHttpException.TYPES + "unsupported-schema-version", unserved.problem().type().orElseThrow());
+        assertEquals(List.of(), unserved.diagnostics());
+        assertTrue(unserved.getMessage().contains(OVERLONG.substring(0, 200) + "\u2026"), unserved.getMessage());
+        assertFalse(unserved.getMessage().contains(OVERLONG), "the reference is echoed whole");
+    }
+
+    /** A schema id that is no identity names no version, and the detail echoes a bounded prefix of it. */
+    @Test
+    void codecForANonIdentityEchoesABoundedPrefix() {
+        String notAnIdentity = "not a uri " + "x".repeat(1_000);
+        TsonHttpException refused = assertThrows(TsonHttpException.class, () -> versions.codecFor(notAnIdentity));
+        assertEquals(TsonHttpException.BAD_REQUEST, refused.status());
+        assertEquals(TsonHttpException.TYPES + "unsupported-schema-version", refused.problem().type().orElseThrow());
+        assertInstanceOf(SchemaValidationException.class, refused.getCause());
+        assertTrue(refused.getMessage().contains(notAnIdentity.substring(0, 200) + "…"), refused.getMessage());
+        assertFalse(refused.getMessage().contains(notAnIdentity), "the reference is echoed whole");
+    }
+
     /**
      * A reference longer than this processor reads one names no version, answered by where the reference came from.
      * A TSON body's own {@code !!import} is a §9.1 refusal of type {@code limit-exceeded}, answered as {@link
      * TsonHttpException#from} answers the limit, a 413; a {@code TSON-Schema} header naming it, on a JSON body or a
-     * TSON one, as {@link TsonHttpException#headerLimitExceeded} does, a 431. A caller asking for its codec has sent
-     * no body, and every version served was parsed within the limit, so the reference is one this endpoint does not
-     * serve: the 400 {@code unsupported-schema-version}, echoing a prefix of it.
+     * TSON one, as {@link TsonHttpException#headerLimitExceeded} does, a 431.
      */
     @Test
     void aReferencePastTheLimitIsAnsweredAsTheLimit() {
-        String overlong = "https://schemas.example.com/2027/41/app/" + "a".repeat(9_000) + ".tn";
-        TsonHttpException unserved = assertThrows(TsonHttpException.class, () -> versions.codecFor(overlong));
-        assertEquals(TsonHttpException.BAD_REQUEST, unserved.status());
-        assertEquals(TsonHttpException.TYPES + "unsupported-schema-version", unserved.problem().type().orElseThrow());
-        assertEquals(List.of(), unserved.diagnostics());
-        assertTrue(unserved.getMessage().contains(overlong.substring(0, 200) + "\u2026"), unserved.getMessage());
-        assertFalse(unserved.getMessage().contains(overlong), "the reference is echoed whole");
-
         TsonHttpException body = assertThrows(TsonHttpException.class, () -> versions.route(
-                body("!!import:\"" + overlong + "\"\n!order { sku: \"A\" quantity: 1 }")));
+                body("!!import:\"" + OVERLONG + "\"\n!order { sku: \"A\" quantity: 1 }")));
         LimitExceededException bodyLimit = assertInstanceOf(LimitExceededException.class, body.getCause());
         assertEquals(TsonHttpException.from(bodyLimit).status(), body.status());
         assertEquals(TsonHttpException.CONTENT_TOO_LARGE, body.status());
@@ -303,9 +324,9 @@ class TsonSchemaVersionsTest {
                 body.diagnostics().stream().map(Diagnostic::code).toList());
         List<TsonHttpException> header = List.of(
                 assertThrows(TsonHttpException.class, () -> versions.route(body("{}"),
-                        TsonSchemaHeader.format(overlong), "application/json")),
+                        TsonSchemaHeader.format(OVERLONG), "application/json")),
                 assertThrows(TsonHttpException.class, () -> versions.route(
-                        body("!order { sku: \"A\" quantity: 1 }"), TsonSchemaHeader.format(overlong))));
+                        body("!order { sku: \"A\" quantity: 1 }"), TsonSchemaHeader.format(OVERLONG))));
         for (TsonHttpException refused : header) {
             LimitExceededException limit = assertInstanceOf(LimitExceededException.class, refused.getCause());
             assertEquals(TsonHttpException.headerLimitExceeded(TsonSchemaHeader.NAME, limit).status(),

@@ -36,9 +36,9 @@ Rules that bite here:
   `.tn` files imports is declared by the module that owns the file.
 - `TsonMediaType` and `TsonAcceptHeader` are value types with no status policy; malformed input is an
   `IllegalArgumentException` and the codec decides what it is worth.
-- The status policy is `TsonHttpException`'s, through `from(RuntimeException)` plus the one header entry point,
-  `headerLimitExceeded` (431). Put nothing status-shaped anywhere else, and key nothing on
-  `Diagnostic.Code.verdict()` alone: it answers whether the document was judged, not who must act.
+- `TsonHttpException` decides every status, through `from(RuntimeException)`, `headerLimitExceeded` (431) and its named
+  factories; no other class in `src/main` constructs one with a status. Put nothing status-shaped anywhere else, and key
+  nothing on `Diagnostic.Code.verdict()` alone: it answers whether the document was judged, not who must act.
 - Problem `type` URIs live under `https://ltr8.io/2027/41/rest/problems/`; `ltr8.io` is the implementation, `tson.io`
   the specification. `ReadmeTest` holds the README's problem-type table to the types minted in `src/main`.
 - `problem.tn` is this project's own schema and diverges from tson-cli's `diagnostics.tn` on purpose. Its

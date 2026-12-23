@@ -159,9 +159,9 @@ Matching tson-java's conventions is what keeps the two repos readable as one bod
   library names in their own code; internal machinery is bare.
 - **Wrap comments and code to 125 characters.** Characters, not bytes: `scripts/check-line-length.sh`, which the
   pre-commit hook runs over the lines a change adds.
-- **Status policy lives in `TsonHttpException`** (`from`, plus `headerLimitExceeded` for a header-borne limit) and
-  nowhere else. An adapter never re-decides a status, and never
-  filters a problem body: that rule is content policy and it lives in `ltr8-tson-rest`, once.
+- **Status policy lives in `TsonHttpException`** (`from`, `headerLimitExceeded` and its named factories) and nowhere
+  else. An adapter calls `methodNotAllowed` or `internalError` and decides no status, and never filters a problem body:
+  that rule is content policy and it lives in `ltr8-tson-rest`, once.
 - **Test the adapters over real HTTP**: start the server on an ephemeral port and drive it with `java.net.http.HttpClient`.
   Only a real request exercises each framework's own body and negotiation handling.
 - **The three adapter suites are near-copies on purpose.** A case added to `TsonJdkAdapterTest`, `TsonJavalinAdapterTest`
@@ -175,8 +175,9 @@ Matching tson-java's conventions is what keeps the two repos readable as one bod
   exists.
 - **`UpstreamGapsTest` pins every library gap and constraint this project depends on.** A fixed gap flips its assertion
   rather than losing it. Pin the gap, not the way it is delivered.
-- **Project-owned schema `!!id`:** `https://tson.io/2027/41/io/ltr8/<layer>/<name>.tn`, `<layer>` `service` or `rest`, no version in the name; `.tn`, never
-  `.tn1`. Nothing is published yet, so a schema is edited in place.
+- **Project-owned schema `!!id`:** `https://tson.io/2027/41/io/ltr8/<layer>/<name>.tn`,
+  `<layer>` `service` or `rest`, no version in the name; `.tn`, never `.tn1`. Nothing is published yet, so a schema is
+  edited in place.
 
 ## Traps
 

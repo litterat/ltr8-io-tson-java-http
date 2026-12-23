@@ -5,8 +5,8 @@ touches, and the schema-language rules that read like bugs when they bite. Curre
 
 **Invariants**
 
-- Project-owned `!!id`: `https://tson.io/2027/41/io/ltr8/<layer>/<name>.tn`, `<layer>` `service` or `rest`, no version in the name. The demos' example
-  application keeps numbered names on purpose.
+- Project-owned `!!id`: `https://tson.io/2027/41/io/ltr8/<layer>/<name>.tn`,
+  `<layer>` `service` or `rest`, no version in the name. The demos' example application keeps numbered names on purpose.
 - A header is `!!id`, then `!!import`s; a schema's root is `!schema { … }`. A data document imports its schemas and its
   root names its type. `!!meta` and `!!schema` are parse errors.
 - A schema is TSON syntax only; JSON encodes data against its resolved form (`json-encoding.md`).

@@ -285,6 +285,33 @@ class TsonSchemaHeaderTest {
                 TsonSchemaHeader.format(List.of(V1, MONEY))).schemas());
     }
 
+    /**
+     * A refusal quotes what the request supplied at most 200 code points long, whatever its length on the wire: a
+     * member that is no identity, a field that does not parse, a parameter key, and each side of a disagreement.
+     */
+    @Test
+    void aRefusalEchoesABoundedPrefixOfWhatTheRequestSupplied() {
+        String run = "x".repeat(1_000);
+        String notAnIdentity = "not a uri " + run;
+        String longIdentity = "https://schemas.example.com/2027/41/app/" + run + ".tn";
+        List<TsonHttpException> refusals = List.of(
+                assertThrows(TsonHttpException.class, () -> TsonSchemaHeader.resolve(peek("{ }"),
+                        TsonSchemaHeader.format(List.of(V1, notAnIdentity)))),
+                assertThrows(TsonHttpException.class, () -> TsonSchemaHeader.parse("\"" + run)),
+                assertThrows(TsonHttpException.class, () -> TsonAcceptSchemaHeader.parse(run)),
+                assertThrows(TsonHttpException.class, () -> TsonAcceptSchemaHeader.parse("\"" + V1 + "\";X" + run)),
+                assertThrows(TsonHttpException.class, () -> TsonSchemaHeader.resolve(
+                        peek("!!import:\"" + V1 + "\"\n!order { }"), TsonSchemaHeader.format(longIdentity))));
+        assertEquals(List.of("unusable-schema-reference", "malformed-schema-header", "malformed-schema-header",
+                        "malformed-schema-header", "conflicting-schema"),
+                refusals.stream().map(refused -> refused.problem().type().orElseThrow()
+                        .substring(TsonHttpException.TYPES.length())).toList());
+        for (TsonHttpException refused : refusals) {
+            assertTrue(refused.getMessage().contains("x".repeat(100) + "\u2026"), refused.getMessage());
+            assertFalse(refused.getMessage().contains("x".repeat(201)), "a value is echoed past the bound");
+        }
+    }
+
     /** A member that is no schema identity governs nothing, and says so under its own type. */
     @Test
     void aMemberThatIsNoIdentityIsUnusable() {

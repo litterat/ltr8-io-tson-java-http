@@ -16,4 +16,8 @@ Rules that bite here:
 - Jetty's default `requestHeaderSize` (8 KiB) is below the reference-length bound, so an overlong `TSON-Schema` header gets
   Jetty's own 431 with no TSON problem body. Raise it above the bound (16 KiB in `TsonJavalinAdapterTest.start`) for
   the TSON 431 to be reachable.
+- Register every route before `start(port)`; Javalin does not promise that a route added after start is live.
+- Javalin routes by method: a HEAD reaches `TsonSchemaHandler` only if `app.head` is registered beside `app.get`, or
+  Javalin answers an empty `text/plain` 200 itself. A method with no route never reaches the handler, so there is no
+  405 case in the Javalin schema-handler suite.
 - The suite is a near-copy of `TsonJdkAdapterTest`; a case added here is added to the JDK and Helidon suites too.

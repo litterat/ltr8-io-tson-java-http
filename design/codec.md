@@ -82,8 +82,9 @@ between a member's String and its `;`.
   no entry is "anything".
 - `TsonHttpCodec` — reads bodies (tree or bound, self-describing or against a stated schema and type),
   writes bodies, and gates on `Content-Type` and `Accept`.
-- `TsonHttpException` — status plus diagnostics. **the status policy is its own, through `from(RuntimeException)`
-  plus `headerLimitExceeded` for a header-borne limit (431)**; put nothing status-shaped anywhere else. Problem `type` URIs live under `https://ltr8.io/2027/41/rest/problems/`
+- `TsonHttpException` — status plus diagnostics. **It decides every status this layer answers**, through
+  `from(RuntimeException)`, `headerLimitExceeded` (431) and its named factories; put nothing status-shaped anywhere
+  else. Problem `type` URIs live under `https://ltr8.io/2027/41/rest/problems/`
   — `ltr8.io` is the implementation resource, kept apart from the specification's `tson.io`, where schema
   identities live. The revision rides in it too, so a spec bump moves it with everything else.
 - `TsonProblem` / `TsonProblemDiagnostic` (in `io.ltr8.tson.rest.schema.problem`) / `TsonProblemSchema` / `problem.tn` —

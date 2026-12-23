@@ -10,7 +10,6 @@ import io.ltr8.tson.rest.TsonHttpException;
 
 import java.lang.System.Logger;
 import java.lang.System.Logger.Level;
-import java.util.List;
 
 /**
  * What a Helidon route is written as: a function from one {@link TsonContext} to its response.
@@ -150,8 +149,7 @@ public interface TsonHandler {
         }
 
         private static TsonHttpException internal(Throwable cause) {
-            return new TsonHttpException(TsonHttpException.INTERNAL_SERVER_ERROR, "Internal error", null,
-                    List.of(), cause);
+            return TsonHttpException.internalError(cause);
         }
     }
 }

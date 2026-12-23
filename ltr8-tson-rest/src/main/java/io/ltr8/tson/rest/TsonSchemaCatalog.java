@@ -121,10 +121,9 @@ public final class TsonSchemaCatalog {
         return byPath.keySet();
     }
 
-    /** A 404 for {@code path}, so every adapter phrases it the same way. */
+    /** The 404 for {@code path}, which {@link TsonHttpException} decides, so every adapter answers a miss alike. */
     public TsonHttpException noSuchSchema(String path) {
-        return new TsonHttpException(404, TsonHttpException.TYPES + "no-such-schema", "No such schema",
-                "this server publishes no schema at '" + path + "'", java.util.List.of(), null);
+        return TsonHttpException.noSuchSchema(path);
     }
 
     /** The path component of an {@code !!id}, which is the second half of its canonical identity. */

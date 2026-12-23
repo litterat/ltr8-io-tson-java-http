@@ -186,10 +186,14 @@ public final class OrderServer {
         // `<path>` rather than the declared `{+schemaPath}`: an identity path has slashes in it, and only the
         // angle form matches across them -- which is exactly why a claim names the declared template rather than
         // comparing paths. Publishing at the identity path is what makes an !!import URL dereferenceable, and
-        // the API description is a schema too, so the catalog serves it like everything else.
+        // the API description is a schema too, so the catalog serves it like everything else. On HEAD as well as
+        // GET: Javalin routes by method, and answers a HEAD with no route of its own as an empty text/plain 200
+        // without calling the handler.
         TsonRoute getSchema = coverage.serving(HttpVerb.GET, "/{+schemaPath}");
-        app.get("/<path>", TsonHandler.asHandler(codec,
-                schemaRoute(getSchema, catalog(described, schemas, TsonRestSchema.publishedById()))));
+        var schemaHandler = TsonHandler.asHandler(codec,
+                schemaRoute(getSchema, catalog(described, schemas, TsonRestSchema.publishedById())));
+        app.get("/<path>", schemaHandler);
+        app.head("/<path>", schemaHandler);
 
         coverage.requireComplete();
         app.start(port);

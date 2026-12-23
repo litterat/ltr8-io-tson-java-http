@@ -1,9 +1,11 @@
 # Status classification: `Diagnostic.Code` to HTTP status
 
 How a read's outcome becomes a status and a problem `type`: the split upstream states, the codes that are not verdicts,
-the rank order, the two fetch channels, and how a refusal is typed. Current form only. The policy is
-`TsonHttpException.from`; nothing else decides a status. What name hygiene refuses, and the processor policies behind
-it, are `design/name-policy.md`.
+the rank order, the two fetch channels, and how a refusal is typed. Current form only. `TsonHttpException`
+decides every status this layer answers: `from(RuntimeException)` for a library failure, `headerLimitExceeded` for a
+header-borne limit, and a named factory for what a caller finds before the library is reached. No other class in
+`src/main` constructs one with a status. What name hygiene refuses, and the processor policies behind it, are
+`design/name-policy.md`.
 
 **Invariants**
 
@@ -104,11 +106,23 @@ outside a read, a body's own `!!import` or a routed reference past the length on
 A `TSON-Schema` request header member past that length is the one exception: `TsonSchemaHeader.distinctMembers` and
 `TsonSchemaVersions`' JSON route call `TsonHttpException.headerLimitExceeded(field, e)`, which answers 431 (RFC 6585
 §5: a request header field too large) with the same problem type and code, the title "Request header field exceeds a
-read limit", and a detail naming the field. The status follows where the reference came from, and a caller catching a
-`LimitExceededException` never decides it. `TsonSchemaVersions.codecFor` is the exception to the 413: a schema id past
-the length one may be is an id this endpoint does not serve, so it answers the 400 `unsupported-schema-version` as an
-unknown one does, echoing at most 200 code points of it. In `TSON-Accept-Schema` an overlong member matches no
-version: alone it is 406, and beside a served version that version is chosen.
+read limit", and a detail naming the field. The status follows where the reference came from, and a caller that holds
+a `LimitExceededException` hands it to the entry point for its source and never decides the status.
+`TsonSchemaVersions.codecFor` answers an overlong id as `unsupportedSchemaVersion`, the 400 an unknown id gets: its
+argument is the application's own choice, and a header value goes through `route` or `TsonSchemaHeader` to the 431.
+In `TSON-Accept-Schema` an overlong member matches no version: alone it is 406, and beside a served version that
+version is chosen.
+
+**Every request-supplied value a detail echoes is a bounded prefix with an ellipsis**: a reference, a field value, a
+path, a method. Upstream's message is appended only when the value fits, so a long value never drags its own message
+into the body. `TsonSchemaHeaderTest.aRefusalEchoesABoundedPrefixOfWhatTheRequestSupplied` and
+`TsonHttpCodecTest.aPathOrAMethodIsEchoedBoundedly` pin it.
+
+**An unclassified failure at an adapter's boundary is `TsonHttpException.internalError`, type `about:blank`.** `from`'s
+`IllegalStateException` row, an invariant that broke inside the library, answers `…/internal-error`; the two 500s differ
+in type. `TsonHttpCodecTest.anUnclassifiedFailureIsABareInternalError` pins the first. `methodNotAllowed` (405) is the
+other factory an adapter calls, and the application's own business errors, a 409 for example, use the public
+constructors. The demo `ValidatorServer`'s 413 is that demo's own policy.
 
 **`SCHEMA_TOO_LARGE` is a 400 and reads like a 502.** Retrying shrinks a schema no more than it conjures a
 missing one, so a 502 there would advertise a retry that cannot help. It goes with `SCHEMA_NOT_PERMITTED` and

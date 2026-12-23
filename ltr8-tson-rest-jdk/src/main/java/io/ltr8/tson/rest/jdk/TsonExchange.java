@@ -93,16 +93,15 @@ public final class TsonExchange {
      * Rejects a method this route does not serve, answering 405 with the {@code Allow} header RFC 9110 §15.5.6
      * requires -- which is why this exists rather than each handler writing its own comparison.
      *
-     * @throws TsonHttpException 405 if {@link #method()} is not one of {@code allowed}
+     * @throws TsonHttpException {@link TsonHttpException#methodNotAllowed}'s 405 if {@link #method()} is not one of
+     *                           {@code allowed}
      */
     public void requireMethod(String... allowed) {
         if (Arrays.asList(allowed).contains(method())) {
             return;
         }
         exchange.getResponseHeaders().set("Allow", String.join(", ", allowed));
-        throw new TsonHttpException(405, TsonHttpException.TYPES + "method-not-allowed",
-                "Method not allowed",
-                method() + " is not allowed here; try " + String.join(", ", allowed), List.of(), null);
+        throw TsonHttpException.methodNotAllowed(method(), List.of(allowed));
     }
 
     /** Reads the request body into a tree, validated against whatever schema it names. */

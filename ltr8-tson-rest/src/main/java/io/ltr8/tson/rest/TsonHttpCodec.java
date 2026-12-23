@@ -332,10 +332,7 @@ public final class TsonHttpCodec {
         if (imports.isEmpty() || identities(imports).equals(identities(stated))) {
             return;
         }
-        throw new TsonHttpException(TsonHttpException.BAD_REQUEST,
-                TsonHttpException.TYPES + "conflicting-schema", "Conflicting schema",
-                "this body is read as " + TsonSchemaHeader.quoted(stated) + " and it imports "
-                        + TsonSchemaHeader.quoted(imports) + "; at most one of them governs it", List.of(), null);
+        throw TsonHttpException.conflictingSchema("this body is read as", stated, "it imports", imports);
     }
 
     /** Canonical identities, as a set; a reference that is no identity stands for itself and agrees with nothing. */

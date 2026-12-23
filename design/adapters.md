@@ -6,7 +6,8 @@ are near-copies. Current form only. The codec side is `design/codec.md`; the dem
 **Invariants**
 
 - Negotiate `Accept` before the handler runs and hold the `Representation`; map every failure through
-  `TsonHttpException.from` and nothing else; never overwrite a committed response; write what `problem()` returns
+  `TsonHttpException.from`, and call `methodNotAllowed` or `internalError` for the two outcomes the adapter itself
+  finds, deciding no status; never overwrite a committed response; write what `problem()` returns
   without judgement of your own.
 - Read a list field's every field line and pass them to `TsonHttpCodec.fieldValue`, never the first line alone: a
   sender's later `TSON-Schema` lines would go unchecked. The near-copy suites cover it
@@ -27,8 +28,10 @@ no TSON knowledge of its own; what it *does* own is the error boundary, and that
    `Representation` it returns for the rest of the request. Every route produces TSON, and JSON too where the
    codec was built `acceptingJson`, so a client that will take neither is told before the work is done — and
    only the boundary can make that unforgettable. The response and any problem are written in what it chose.
-2. **Map a failure through `TsonHttpException.from`, and nothing else.** An adapter never re-decides a
-   status. What `from` declines to classify is a fault in this server: catch the rethrow, make it a 500.
+2. **Map a failure through `TsonHttpException.from`, and decide no status.** An adapter never re-decides a status;
+   for a method a route does not answer it calls `TsonHttpException.methodNotAllowed`, and for what `from` declines to
+   classify, a fault in this server, it catches the rethrow and answers `TsonHttpException.internalError`, a bare 500
+   of type `about:blank`.
 3. **Never overwrite a committed response.** Status and headers go out together, so after a handler has
    answered, a later failure cannot become a 500 — attempting it throws inside the boundary and loses the
    original. Log it and close instead. `TsonExchange.committed()` is how the boundary knows.
@@ -88,7 +91,12 @@ them rather than around them.
 `TsonHelidonAdapterTest` ask the same questions and assert the same answers, because three adapters over one
 codec should be indistinguishable from a client's side and the only way to show that is to ask them the same
 things. When adding a case to one, add it to all three. The same goes for the three schema-handler suites,
-each of which ends with the same serve-then-fetch loop.
+each of which ends with the same serve-then-fetch loop. The schema-handler suites match one for one except that
+Javalin has no 405 case: Javalin routes by method, so a method with no route never reaches the handler's method check.
+It answers 404, or a `text/plain` 405 with no `Allow` header under `prefer405over404`. Register every route before
+`start(port)`: Javalin does not promise that a route added after start is live. A HEAD reaches the schema handler only
+where `app.head` is registered beside `app.get`; otherwise Javalin answers an empty `text/plain` 200 itself, and the
+demo and the handler's Javadoc example register both.
 
 **Where they legitimately differ, and how to tell.** `com.sun.net.httpserver` chunks whatever it is given a
 length of 0 for; Jetty holds a short response in its buffer, discovers the length, and sends a
