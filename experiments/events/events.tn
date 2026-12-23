@@ -1,5 +1,5 @@
-!!id:"https://tson.io/2026/40/io/ltr8/http/events.tn"
-!!import:"https://tson.io/2026/40/m/core.tn"
+!!id:"https://tson.io/2027/41/io/ltr8/rest/events.tn"
+!!import:"https://tson.io/2027/41/m/core.tn"
 @doc:"""
   The wire form of what a server sends that no call of the same shape asks for: an event, and the items of a
   streamed response. A packet is DATA, so this is a user schema beside rpc.tn, not part of the meta layer;

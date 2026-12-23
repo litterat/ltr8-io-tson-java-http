@@ -20,7 +20,7 @@ are near-copies. Current form only. The codec side is `design/codec.md`; the dem
 
 ## What an adapter owes the codec
 
-`tson-http-jdk` sets the pattern the other two adapters follow. An adapter is a translation layer and holds
+`ltr8-tson-rest-jdk` sets the pattern the other two adapters follow. An adapter is a translation layer and holds
 no TSON knowledge of its own; what it *does* own is the error boundary, and that boundary has four jobs:
 
 1. **Negotiate `Accept` before the handler runs**, through `TsonHttpCodec.negotiate`, and hold the
@@ -34,7 +34,7 @@ no TSON knowledge of its own; what it *does* own is the error boundary, and that
    original. Log it and close instead. `TsonExchange.committed()` is how the boundary knows.
 4. **Write what `TsonHttpException.problem()` returns, and make no judgement of your own.** An internal
    message can name a bound Java class, a path, an internal host or a query, and a client is not the audience —
-   but **that is a rule about content, and it lives in `tson-http`**, because an adapter that decided it would
+   but **that is a rule about content, and it lives in `ltr8-tson-rest`**, because an adapter that decided it would
    be one security filter existing as three near-copies, free for one of them to drift lenient. There is no
    unredacted overload for the same reason. The exception goes to a `System.Logger` — which keeps that module
    dependency-free, since it may not take a logging dependency.
@@ -96,5 +96,11 @@ length of 0 for; Jetty holds a short response in its buffer, discovers the lengt
 streaming test uses a body past Jetty's buffer, so it asserts that the document was streamed rather than
 asserting a framework's buffering habit. A difference that survives that treatment is worth writing down
 here; one that does not is a bad test.
+
+**Javalin's request header size bounds the TSON 431.** Jetty's default `requestHeaderSize` is 8 KiB, below the
+[TSON-DATA] §9.1 reference bound, so by default Jetty answers an overlong `TSON-Schema` header with its own 431 and no
+problem body before the adapter's error boundary runs. An operator raises it above the bound for the problem body to be
+reachable; `TsonJavalinAdapterTest.startServer` does so with `config.jetty.modifyHttpConfiguration`. The JDK and Helidon
+defaults pass.
 
 

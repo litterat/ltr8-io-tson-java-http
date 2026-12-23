@@ -19,8 +19,9 @@ and write modes, self-describing documents, and the concurrency contract. Curren
 **Front door.** `ProcessorConfig.defaults()` → `.withSchemaAccess(…)` / `.withDataBindContext(…)` /
 `.withProcessorPolicy(…)` → `Tson.of(config)`, or `Tson.standard()` unconfigured. **The config is an immutable value,
 not a builder**: each `withX` returns a new one, so a helper that "applies" settings returns a config rather than
-mutating the caller's (which is what `TsonDeployment.applyTo` does). Bootstrapping loads the bundled schemas — the
-kernel `meta.tn`, then `numeric.tn`, `temporal.tn`, `net.tn`, `core.tn` and `policy.tn` — and nothing else is served
+mutating the caller's (which is what `TsonDeployment.applyTo` does). Bootstrapping loads the standard libraries — the
+kernel `meta.tn`, then `numeric.tn`, `net.tn`, `uuid.tn`, `http.tn` and `core.tn`, `StandardLibraries.ALL`, which
+`Tson.Builder.standard()` appends after the kernel — and nothing else is served
 unless registered or reachable through the configured source. From a `Tson`:
 
 - `begin(…)` — a `TsonDocumentPeek` over a body, its `header()` a `TsonDocumentHeader(id, imports)`, the imports in
@@ -64,7 +65,7 @@ unconfigured deployment gets), `of(source)`, `httpSchemas(hosts…)`, `fileSchem
 carrying a `FetchPolicy` beside the source. `registeredOnly()` is the shape the validator demo wants.
 
 **The shared vocabulary lives in `io.ltr8.tson.base`**, a module of its own, with the `Tson` prefix stripped —
-`Diagnostic`, `SourcePosition`, `DiagnosticsCollector`/`DiagnosticsReceiver`, `CanonicalIdentity`, `ProcessorConfig`,
+`Diagnostic`, `SourcePosition`, `DiagnosticsCollector`/`DiagnosticsReceiver`, `SchemaReference`, `ProcessorConfig`,
 `policy.IdentifierPolicy`/`TokenPolicy`/`LimitsPolicy`/`ProcessorPolicy`,
 `source.SchemaSource`/`HttpSchemaSource`/`FileSchemaSource`,
 and the exceptions. It is one vocabulary across both encodings by specification, which is

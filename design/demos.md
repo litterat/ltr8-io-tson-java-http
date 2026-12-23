@@ -22,19 +22,19 @@ the same `curl` commands work against each. Starting one prints what to try. The
 second demo, on the JDK adapter only.
 
 **One bind context, the description's and the application's.** A server publishes a description of itself (`orders-api-1.tn`,
-importing `http.tn`), and the `Tson` that resolves it binds the description's value entries with the same context it binds an
-order with (`design/binding.md`). So each demo builds its `Tson` over `TsonHttpSchema.LIBRARIES`, whose records bind through
+importing `rest.tn`), and the `Tson` that resolves it binds the description's value entries with the same context it binds an
+order with (`design/binding.md`). So each demo builds its `Tson` over `TsonRestSchema.LIBRARIES`, whose records bind through
 their libraries, and hands its own types' one context, `TsonBindings.of(bindings)`, to `ProcessorConfig.withDataBindContext`;
 the validator does the same for `validate-api-1.tn`. Each also publishes both layers, and `problem.tn`, at their
-identity paths through `TsonHttpSchema.publishedById()`, since a client fetching `http.tn` fetches the `service.tn` it
+identity paths through `TsonRestSchema.publishedById()`, since a client fetching `rest.tn` fetches the `service.tn` it
 imports next
 (`OrderServerTest.publishesBothServiceLayersAtTheirIdentityPaths`, `ValidatorServerTest` the same).
 
 ```
-./gradlew :tson-http-jdk:runDemo
-./gradlew :tson-http-javalin:runDemo
-./gradlew :tson-http-helidon:runDemo
-./gradlew :tson-http-jdk:runDemo -Pport=9000
+./gradlew :ltr8-tson-rest-jdk:runDemo
+./gradlew :ltr8-tson-rest-javalin:runDemo
+./gradlew :ltr8-tson-rest-helidon:runDemo
+./gradlew :ltr8-tson-rest-jdk:runDemo -Pport=9000
 ```
 
 
@@ -42,7 +42,7 @@ imports next
 
 A second demo, and the opposite one: `OrderServer` is the shape a real service takes — every schema resolved
 at startup, shared for reads — while this takes **the schema from the request**, which that shape forbids.
-`./gradlew :tson-http-jdk:runValidator`, then open `http://localhost:8080/`.
+`./gradlew :ltr8-tson-rest-jdk:runValidator`, then open `http://localhost:8080/`.
 
 **It is a conformance tool as much as a demo.** tson.io's home page runs the same pair through the TypeScript
 implementation in the browser; this runs it through the Java one over HTTP, on the same scenarios, so the two
@@ -58,8 +58,9 @@ schema under the same `!!id` is told `SCHEMA_ERROR: a schema is already register
 about their schema that is really about someone else's — and their data is then checked against the first
 caller's shape. Clearing the registry between requests puts mutation back on the request path, which is what
 the startup rule exists to keep off it. A per-request instance is confined to its thread and discarded, so no
-two callers can see each other at all. It costs the standard-library bootstrap, ~18 ms against ~1 ms of actual
-validation — which is why `elapsed_ms` times the validation and not the request, so an implementation
+two callers can see each other at all. It is the standard libraries and `temporal.tn`'s, which is no standard library
+and is composed so a pasted schema may import it (`date` in the page's example). It costs that bootstrap, ~18 ms
+against ~1 ms of actual validation — which is why `elapsed_ms` times the validation and not the request, so an implementation
 comparison measures the validator rather than this decision. Pinned by
 `ValidatorServerTest.twoCallersSharingASchemaIdDoNotSeeEachOther`.
 

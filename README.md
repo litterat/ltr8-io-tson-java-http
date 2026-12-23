@@ -8,11 +8,11 @@ The modules:
 
 | Module | What it is |
 |---|---|
-| `tson-http` | Server-agnostic core: media type and `Accept` negotiation, codec, status policy, TSON error body (`problem.tn`), schema catalog, the HTTP projection of a service description (`http.tn`) and the reader that checks it against what resolves. Depends on `tson-service`. No external dependencies. |
-| `tson-service` | A service's protocol description (`service.tn`), the join that holds it to a Java interface, and the bind context that maps schema types to classes. Independent of HTTP. No external dependencies. |
-| `tson-http-jdk` | Adapter for the JDK's own `com.sun.net.httpserver`, plus schema serving. No external dependencies. |
-| `tson-http-javalin` | Adapter for [Javalin](https://javalin.io) 6. |
-| `tson-http-helidon` | Adapter for [Helidon](https://helidon.io) 4 SE, plus `TsonMediaSupport` so plain handlers read and write TSON natively. |
+| `ltr8-tson-rest` | Server-agnostic core: media type and `Accept` negotiation, codec, status policy, TSON error body (`problem.tn`), schema catalog, the HTTP projection of a service description (`rest.tn`) and the reader that checks it against what resolves. Depends on `ltr8-tson-service`. No external dependencies. |
+| `ltr8-tson-service` | A service's protocol description (`service.tn`), the join that holds it to a Java interface, and the bind context that maps schema types to classes. Independent of HTTP. No external dependencies. |
+| `ltr8-tson-rest-jdk` | Adapter for the JDK's own `com.sun.net.httpserver`, plus schema serving. No external dependencies. |
+| `ltr8-tson-rest-javalin` | Adapter for [Javalin](https://javalin.io) 6. |
+| `ltr8-tson-rest-helidon` | Adapter for [Helidon](https://helidon.io) 4 SE, plus `TsonMediaSupport` so plain handlers read and write TSON natively. |
 
 **Status.** The modules are built and tested, concurrency included — every adapter driven over real HTTP
 rather than by calling handlers, because the point of three adapters is that each framework's own body and
@@ -26,22 +26,22 @@ compiler resolves — and the examples below are executed by a test, so they are
 ## Try it
 
 ```
-./gradlew :tson-http-jdk:runDemo        # or :tson-http-javalin: / :tson-http-helidon:
+./gradlew :ltr8-tson-rest-jdk:runDemo        # or :ltr8-tson-rest-javalin: / :ltr8-tson-rest-helidon:
 ```
 
 Each starts the same server and prints what to try. The same commands work against all three:
 
 ```
 $ curl -s localhost:8080/orders -H 'Content-Type: application/tson' --data-binary '
-  !!import:"https://schemas.example.com/2026/40/app/order-1.tn"
+  !!import:"https://schemas.example.com/2027/41/app/order-1.tn"
   !order { sku: "ABC-1"  quantity: 3 }'
-!!import:"https://schemas.example.com/2026/40/app/order-1.tn"
+!!import:"https://schemas.example.com/2027/41/app/order-1.tn"
 !order { sku: "ABC-1" quantity: 6 }
 
 $ curl -s localhost:8080/orders -H 'Content-Type: application/tson' --data-binary '
-  !!import:"https://schemas.example.com/2026/40/app/order-1.tn"
+  !!import:"https://schemas.example.com/2027/41/app/order-1.tn"
   !order { }'
-!!import:"https://tson.io/2026/40/io/ltr8/http/problem.tn"
+!!import:"https://tson.io/2027/41/io/ltr8/rest/problem.tn"
 !problem.details { status: 400 title: "Invalid TSON document" detail: "the request body has 2 problems" errors: [
   { path: "/sku" schema_pointer: "/order/sku" code: "FIELD_REQUIRED"
     message: "missing required field \'sku\' for \'order\'" data_position: "3:8:70" ... }
@@ -63,7 +63,7 @@ $ curl -s localhost:8080/orders -H 'Content-Type: application/json' -H 'Accept: 
 ### Problem types
 
 `type` is the member to match on: it is stable where `title` is prose. Every failure this project produces
-carries one of these, under `https://ltr8.io/2026/40/http/problems/` — the implementation's own host, kept apart
+carries one of these, under `https://ltr8.io/2027/41/rest/problems/` — the implementation's own host, kept apart
 from the specification's `tson.io`, where schema identities live.
 
 | `type` | Status | Raised when |
@@ -81,7 +81,7 @@ from the specification's `tson.io`, where schema identities live.
 | `method-not-allowed` | 405 | the route does not take this method (adapters) |
 | `not-acceptable` | 406 | `Accept` rules out the only representation the route produces |
 | `unsupported-media-type` | 415 | the body is not something the route can read |
-| `limit-exceeded` | 413 | the body went past a [TSON-DATA] §9.1 bound this deployment reads within, so it was not read to the end; the bounds are published at `/.well-known/tson-deployment` |
+| `limit-exceeded` | 413 | the body (a `TSON-Schema` header member: 431) went past a [TSON-DATA] §9.1 bound this deployment reads within, so it was not read to the end; the bounds are published at `/.well-known/tson-deployment` |
 | `internal-error` | 500 | this server's own wiring — a bind mismatch, or an unclassified fault |
 | `not-implemented` | 501 | this server's TSON library has not built a construct the body uses |
 | `schema-origin-failed` | 502 | the schema could not be obtained, so the body went unchecked |
@@ -95,8 +95,8 @@ Both replies name the schema that governs them, and the server publishes both do
 validate what it received with nothing told out of band:
 
 ```
-$ curl -s localhost:8080/2026/40/io/ltr8/http/problem.tn | head -1
-!!id:"https://tson.io/2026/40/io/ltr8/http/problem.tn"
+$ curl -s localhost:8080/2027/41/io/ltr8/rest/problem.tn | head -1
+!!id:"https://tson.io/2027/41/io/ltr8/rest/problem.tn"
 ```
 
 ```java
@@ -120,7 +120,7 @@ resolved at startup and shared for reads. This one takes **the schema from the r
 forbids, and the interest is in what it costs to do safely.
 
 ```
-./gradlew :tson-http-jdk:runValidator
+./gradlew :ltr8-tson-rest-jdk:runValidator
 ```
 
 Then open `localhost:8080` for a page with a document on one side and a schema on the other, and every problem
@@ -131,7 +131,7 @@ difference in code, message or source position between the two is a finding.
 The request is itself a TSON document, governed by a schema the service publishes:
 
 ```
-!!import:"https://schemas.example.com/2026/40/app/validate-1.tn"
+!!import:"https://schemas.example.com/2027/41/app/validate-1.tn"
 !validation_request {
   schema: "!!id:\"...the schema under test...\" ..."
   data:   "!!import:\"...that same identity...\" ..."
@@ -158,12 +158,13 @@ must be) and an API description (what an endpoint offers). [TSON-DATA] §8.2's n
 security control with no artifact of their own, and a schema cannot hold one: an artifact that declared its own
 strictness would choose its own check, and §3.5 makes a published schema immutable while a policy has to move. So the
 descriptor is *data*, it is handed to the process rather than found, and no document may name one, which is the
-spec's own rule; `policy.tn` is the policy's bundled vocabulary. The demo's descriptor
+spec's own rule; `policy.tn` is the policy's vocabulary, a library
+of `ltr8-tson-policy`. The demo's descriptor
 sets a token policy, which you can see refuse a document the default would accept:
 
 ```
 $ curl -s localhost:8080/.well-known/tson-deployment
-!!import:"https://tson.io/2026/40/io/ltr8/http/deployment.tn"
+!!import:"https://tson.io/2027/41/io/ltr8/rest/deployment.tn"
 !deployment.acceptance_profile { name: "validator-demo" policy: {
   identifier_policy: { level: "HIGHLY_RESTRICTIVE" per_segment: false skeleton_distinctness: true permitting: [] }
   token_policy: { level: "SINGLE_SCRIPT" permitting: [] }

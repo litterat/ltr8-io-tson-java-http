@@ -1,8 +1,8 @@
-!!id:"https://schemas.example.com/2026/40/app/orders-api-1.tn"
-!!import:"https://tson.io/2026/40/io/ltr8/http/http.tn"
-!!import:"https://schemas.example.com/2026/40/app/order-1.tn"
-!!import:"https://tson.io/2026/40/io/ltr8/http/problem.tn"
-!!import:"https://tson.io/2026/40/m/core.tn"
+!!id:"https://schemas.example.com/2027/41/app/orders-api-1.tn"
+!!import:"https://tson.io/2027/41/io/ltr8/rest/rest.tn"
+!!import:"https://schemas.example.com/2027/41/app/order-1.tn"
+!!import:"https://tson.io/2027/41/io/ltr8/rest/problem.tn"
+!!import:"https://tson.io/2027/41/m/core.tn"
 !schema {
   @doc:"Where a published schema is: the path component of its own !!id."
   schema_ref => { schemaPath: text }
@@ -14,12 +14,12 @@
     }
   }
 
-  orders_http => !http.projection {
+  orders_http => !rest.projection {
     binds: [orders]
     resources: {
       "/orders" => {
         @service.summary:"Place an order"
-        POST => !http.binding { exchange: orders.exchanges.place_order  status: 201
+        POST => !rest.binding { exchange: orders.exchanges.place_order  status: 201
                                 media_types: ["application/json" "application/tson+json"] }
       }
       "/{+schemaPath}" => {
@@ -29,7 +29,7 @@
           Every schema this service names is served at its own identity's path. A published schema never changes
           (§3.5), so a cache may keep it for good.
           """
-        GET => !http.document { request: schema_ref  media_types: ["application/tson"]
+        GET => !rest.document { request: schema_ref  media_types: ["application/tson"]
                                 response_headers: { Cache-Control => "public, max-age=31536000, immutable" } }
       }
     }

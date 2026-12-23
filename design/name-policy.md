@@ -19,7 +19,7 @@ Current form only. How a refusal becomes a status and a problem `type` is `desig
   (`design/deployment-descriptor.md`); the problem body carries no `policy` member.
 - The identifier policy and the token policy are two types with opposite defaults: Highly Restrictive over declared
   names, unrestricted over values.
-- `tson-http` never builds the `Tson`, so raising the token policy is the application's call.
+- `ltr8-tson-rest` never builds the `Tson`, so raising the token policy is the application's call.
 
 **Name hygiene is policy, not validity, and it arrives as three codes of its own.** [TSON-DATA] §8.2 is a layer
 two conforming processors may legitimately disagree on, which is why its defaults are the library's choice
@@ -31,7 +31,7 @@ refuses a single-script name with nothing mixed).
 **All three are 400 and none is a verdict**, both halves pinned rather than left implicit
 (`TsonHttpCodecTest.nameHygieneIsARefusalTheSenderFixes`): §8.1 makes a refusal its fifth outcome, so
 `verdict()` is false for them as for `LIMIT_EXCEEDED` (`design/status-classification.md`, "`LIMIT_EXCEEDED` is a
-413"). These are the first codes a server can meet because of its
+413, or a 431 from a header"). These are the first codes a server can meet because of its
 *own* configuration, and the temptation is to read "my policy refused it" as a 5xx. It is not — a body refused
 under a raised policy is refused as one over a depth limit is, and it is still the client's to fix. None of
 them says anything went unchecked *for want of this server*, which is what the 5xx codes have in common and
@@ -97,7 +97,7 @@ leave the other free to move.
 **Raising the token policy is the application's call, not this library's.** §8.2's "Values" paragraph names
 this project's exact situation — a service that renders or matches untrusted values faces on values the
 spoofing surface §9.4 raises for names — and says such a deployment applies the level *knowingly*.
-`tson-http` never builds the `Tson`, so it has no place to decide; a service that renders what it reads should
+`ltr8-tson-rest` never builds the `Tson`, so it has no place to decide; a service that renders what it reads should
 pass `withTokenPolicy(...)` where it builds one. A trap if it does: a token policy stricter than the identifier
 policy **subsumes** it, since the check runs before anything knows which tokens are names. And there is no unit to
 reach for — `_` and `-` are word separators in a name and ordinary characters in a value, so segmenting one would

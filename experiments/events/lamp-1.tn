@@ -1,6 +1,6 @@
-!!id:"https://schemas.example.com/2026/40/experiment/events/lamp-1.tn"
-!!import:"https://tson.io/2026/40/io/ltr8/http/socket.tn"
-!!import:"https://schemas.example.com/2026/40/experiment/events/lamp-types-1.tn"
+!!id:"https://schemas.example.com/2027/41/experiment/events/lamp-1.tn"
+!!import:"https://tson.io/2027/41/io/ltr8/rest/socket.tn"
+!!import:"https://schemas.example.com/2027/41/experiment/events/lamp-types-1.tn"
 @doc:"""
   The lamp described with the shipped `service.protocol` alone, plus socket.tn's projection and its `items`
   annotation: the form that joins to Java today. Its events are a second protocol of request-only exchanges,

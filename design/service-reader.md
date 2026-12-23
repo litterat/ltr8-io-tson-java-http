@@ -1,22 +1,22 @@
 # Reading a description: `TsonServiceDescription`, `TsonServiceCoverage`, externs and the wiring
 
-The reader, its schema class and the coverage are in `io.ltr8.tson.http` (`tson-http`): `http.tn` holds the http
-projection and imports `service.tn`, so the reader is the `!http.projection` reader, and `TsonHttpSchema` is what an
-HTTP description wires. The records `http.tn` mirrors are in `io.ltr8.tson.http.schema`. `TsonServiceSchema`, in
-`io.ltr8.tson.service` (`tson-service`), holds `service.tn` alone.
+The reader, its schema class and the coverage are in `io.ltr8.tson.rest` (`ltr8-tson-rest`): `rest.tn` holds the http
+projection and imports `service.tn`, so the reader is the `!rest.projection` reader, and `TsonRestSchema` is what an
+HTTP description wires. The records `rest.tn` mirrors are in `io.ltr8.tson.rest.schema`. `TsonServiceSchema`, in
+`io.ltr8.tson.service` (`ltr8-tson-service`), holds `service.tn` alone.
 
 What `TsonServiceDescription` checks before a description has a model, how it follows an extern to its landing, how a
 server's bindings, catalog and warm-up derive from the description, how `TsonServiceCoverage` and the conformance test hold
 a server to it, and how business errors compose `problem.details`. The protocol level, `service.tn`, is
-`design/service-description.md`; everything HTTP, `http.tn`, the projection, its endpoints and `TsonRoute`, is
+`design/service-description.md`; everything HTTP, `rest.tn`, the projection, its endpoints and `TsonRoute`, is
 `design/http-projection.md`.
 
 **Invariants**
 
 - Naming is the resolver's (references, `type_ref`, `ref<…>`), a projection's claims included; relating is
   `TsonServiceDescription`'s, in one reader.
-- A class in `io.ltr8.tson.service.schema` or `io.ltr8.tson.http.schema` binds only by being in
-  `TsonServiceSchema.LIBRARY` or `TsonHttpSchema.LIBRARY`; an `http.projection` entry whose value did not
+- A class in `io.ltr8.tson.service.schema` or `io.ltr8.tson.rest.schema` binds only by being in
+  `TsonServiceSchema.LIBRARY` or `TsonRestSchema.LIBRARY`; a `rest.projection` entry whose value did not
   bind is a startup failure, since the resolver holds one with an unbound subtype in it as a tree
   (`TsonServiceDescriptionExternTest.aProjectionLeftUnboundWithoutTheLibrariesIsRefused`, for a `Tson` not built over the
   layer's libraries), and so is a bound protocol that is held as a tree, which a `Tson` not built over
@@ -56,15 +56,15 @@ rather than a published contract no client can act on:
 
 **The reader follows an extern** ([TSON-SCHEMA] §5.13), the way one description names two versions of one schema (`order_v1`,
 `order_v2`), which an import of both cannot. An extern entry's body is an `Extern`, so every check that looks inside a
-payload type reads its landing (`io.ltr8.tson.service.internal.Landed`, exported to `tson-http` alone): the error's pin, a
-response header's field, a request's placement and chosen types are the foreign record's. Each type expression is resolved
-from the landing of the entry that writes it, hop by hop, so an array of a third schema has its element type looked up where
-the array is declared. The landing's namespace is enough even where its schema holds the entry by import: an import merges
-the declarer's whole namespace transitively and refuses a redefinition ([TSON-SCHEMA] §2.2.3), so no lookup of the declaring
-schema is made (`TsonServiceDescriptionExternTest`). A plain alias hop within a schema is followed the same way for the
-checks that judge a shape (`Landed.pastAliases()`): a request, response or error that is a plain alias of a record is that
-record, and a field typed by an alias of a record or array is no scalar (`TsonServiceDescriptionTest`). A route keeps the
-name written; `payloadTypes()` and `payloadType(ref)` give the `TsonPayloadType`, the declaring schema's `!!id` and the
+payload type reads its landing (`io.ltr8.tson.service.internal.Landed`, exported to `ltr8-tson-rest` alone): the error's
+pin, a response header's field, a request's placement and chosen types are the foreign record's. Each type expression is
+resolved from the landing of the entry that writes it, hop by hop, so an array of a third schema has its element type looked
+up where the array is declared. The landing's namespace is enough even where its schema holds the entry by import: an import
+merges the declarer's whole namespace transitively and refuses a redefinition ([TSON-SCHEMA] §2.2.3), so no lookup of the
+declaring schema is made (`TsonServiceDescriptionExternTest`). A plain alias hop within a schema is followed the same way for
+the checks that judge a shape (`Landed.pastAliases()`): a request, response or error that is a plain alias of a record is
+that record, and a field typed by an alias of a record or array is no scalar (`TsonServiceDescriptionTest`). A route keeps
+the name written; `payloadTypes()` and `payloadType(ref)` give the `TsonPayloadType`, the declaring schema's `!!id` and the
 entry's own name, which for an extern's landing and a plainly named entry is what the binder is asked (by
 `identity()`) and what the
 codec reads the type under in either encoding. So a context binding `order_v1` binds nothing a read asks for, and is refused
@@ -73,27 +73,32 @@ alias reaches (`TsonServiceDescriptionTest.aPayloadTypeThatIsAPlainAliasIsNamedA
 
 ## Wiring, and what a server derives
 
-**The wiring is one thing**: a `Tson` built by `TsonHttpSchema.tson(config)`, over `TsonHttpSchema.LIBRARIES`
-(`service.tn`, `problem.tn`, `http.tn`), or by `TsonServiceSchema.tson(config)`, over `TsonServiceSchema.LIBRARIES`, for
+**The wiring is one thing**: a `Tson` built by `TsonRestSchema.tson(config)`, over `TsonRestSchema.LIBRARIES`
+(`service.tn`, `problem.tn`, `rest.tn`), or by `TsonServiceSchema.tson(config)`, over `TsonServiceSchema.LIBRARIES`, for
 protocols alone. Each library holds its
 document's text and the classes its entries bind to, and its binder is asked ahead of the config's bind context, so the
 application's `TsonBindings` names its own types only. A class of either `schema` package binds only by being in its library;
-an application binding a name a library fixes is overridden silently, and a second library binding it is refused at
+an application binding a name a library fixes to another class, and a second library binding it, are each refused at
 `Tson.Builder.build()`, since within one closure a name means one thing. What a server serves is
-`TsonHttpSchema.publishedById()`, built from the libraries' text, so what is served is what is loaded. Map keys bind as
-`String` whatever the key type, so `{http.verb => endpoint}` is `Map<String, Endpoint>`. A slot typed by an abstract record
+`TsonRestSchema.publishedById()`, built from the libraries' text, so what is served is what is loaded. Map keys bind as
+`String` whatever the key type, so `{rest.verb => endpoint}` is `Map<String, Endpoint>`. A slot typed by an abstract record
 needs a Java type of that name, a sealed interface (`Endpoint`, `SecurityScheme`). A subtype nothing binds, written at that
 slot in a value entry, leaves the entry's whole value a tree rather than being refused (`UPSTREAM.md`, "A subtype nothing
 binds, at an abstract base's slot in a value entry, leaves the value a tree"), so `TsonServiceDescription` refuses an
-`http.projection` entry whose value is not an `HttpProjection`, naming the application's bind context, through which a
+`rest.projection` entry whose value is not an `HttpProjection`, naming the application's bind context, through which a
 description's own endpoint subtype binds; skipping it would serve the description with that projection's routes missing.
 
 **What a server publishes and warms comes from the description**, not a document beside it:
 
-- `referencedSchemas()`: itself, the layers (`http.tn` then `service.tn` for an HTTP description), and its dependencies
-  transitively, minus the bundled standard library. A dependency is an import or the schema an extern names
+- `referencedSchemas()`: itself, the layers (`rest.tn` then `service.tn` for an HTTP description), and its dependencies
+  transitively, minus the standard libraries every processor holds; `policy.tn` and `temporal.tn` are no standard
+  library and are published like any other dependency. A dependency is an import or the schema an extern names
   (`TsonSchema.dependencies()`), which loads with the imports though none of its names enters the namespace.
-  That is the catalog, so a referenced-but-unpublished schema is impossible, not merely tested for.
+  Each member is the schema's `!!id` in canonical spelling without its `?sha256=` pin, since a pin is no part of
+  identity ([TSON-DATA] §2.2.1): `policy.tn`'s `!!id` is pinned, and it is listed as `TsonPolicy.ID`. That is the
+  catalog, built by `TsonSchemaCatalog.of(described, sources)`, which finds each member's text by canonical identity
+  whatever spelling keys it, never by a raw string `get`; so a referenced-but-unpublished schema is a startup failure,
+  not merely tested for (`TsonServiceDescriptionTest.aCatalogOfADescriptionThroughDeploymentServesPolicy`).
 - `boundClasses(bindings)`: what to `prepareToWrite`, from every request, response and error the endpoints name, each
   looked up in a name-only map by its `TsonPayloadType.name()`, the name a read asks for an extern's landing or a plainly
   named entry. `boundClasses()` asks the description's own `Tson` context instead, by the declaring schema and the
@@ -130,7 +135,7 @@ does not fix it, and two errors of one endpoint pinning one status. `TsonRoute.e
 transport's own refusals, a body failing its schema or an Accept nothing satisfies, are not listed: every exchange has
 them, and the error boundary answers each with a `problem.details`.
 
-These types belong in the **application's** schema, importing `problem.tn`: `tson-http` owns the transport envelope,
+These types belong in the **application's** schema, importing `problem.tn`: `ltr8-tson-rest` owns the transport envelope,
 the service owns "SKU not found".
 
 - **Imports are transitive, but name what you use anyway.** `order-1.tn` would get `text` through `problem.tn`; name

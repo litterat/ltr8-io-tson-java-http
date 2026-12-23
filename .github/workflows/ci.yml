@@ -18,6 +18,7 @@ jobs:
       - uses: actions/checkout@v5
         with:
           repository: litterat/ltr8-io-tson-java
+          ref: r2027-41-proposal
           path: ltr8-io-tson-java
 
       - name: Set up JDK 25

@@ -1,6 +1,6 @@
-# The http projection (`http.projection`, endpoints, `TsonRoute`)
+# The rest projection (`rest.projection`, endpoints, `TsonRoute`)
 
-In `tson-http`, declared by `http.tn` (one root map, `http`), which imports `service.tn`. How a protocol
+In `ltr8-tson-rest`, declared by `rest.tn` (one root map, `rest`), which imports `service.tn`. How a protocol
 is projected onto HTTP: the projection and its claims, endpoints and their kinds, placement, statuses, the verb checks,
 media types, security schemes, response headers, and the `TsonRoute` a server is handed. The protocol layer is
 `design/service-description.md`, whose example shows both schemas; the resolver-versus-reader split, the wiring,
@@ -8,17 +8,17 @@ media types, security schemes, response headers, and the `TsonRoute` a server is
 
 **Invariants**
 
-- `http.projection` is a record whose one required field is the plain map `resources`; its claims, `binds` and
+- `rest.projection` is a record whose one required field is the plain map `resources`; its claims, `binds` and
   `not_bound`, are fields beside it, references the resolver judges at load and delivers their referents.
-  `TsonServiceDescription` finds every projection by what the entry is, a value of `http.projection` bound to
+  `TsonServiceDescription` finds every projection by what the entry is, a value of `rest.projection` bound to
   `HttpProjection`, never by its name.
-- `http.resource`, `service.protocol` and `http.projection` each have the positional form, one bare required field;
+- `rest.resource`, `service.protocol` and `rest.projection` each have the positional form, one bare required field;
   adding a second withdraws it and breaks every document written in it. A document writes a protocol and a projection
   in full.
-- `http.endpoint` and `http.security_scheme` are `abstract`: an untagged endpoint, and a value tagged with either
+- `rest.endpoint` and `rest.security_scheme` are `abstract`: an untagged endpoint, and a value tagged with either
   base, is refused by the resolver naming the subtypes. The tag selects `operation`, `binding` or `document`. A
   projection whose value did not bind is a startup failure (`design/service-reader.md`, "Wiring").
-- A path key is an `http.path_template`, an RFC 6570 template at levels 1 and 2 and a text family whose `pattern`
+- A path key is a `rest.path_template`, an RFC 6570 template at levels 1 and 2 and a text family whose `pattern`
   is ASCII-exact and admits `.`; it is no name, so no name hygiene reaches it and a key is held as written. No
   namespace could hold it, and nothing references a resource or an endpoint.
 - Each request record's fields are placed exactly once over the path, the query, the headers and the body; a field in
@@ -29,7 +29,7 @@ media types, security schemes, response headers, and the `TsonRoute` a server is
   or HEAD. A verb never sets a fact.
 - An operation or binding with no response type writes `status: 204`, `205` or `304`; the default 200 is for an
   endpoint with a response.
-- A media type is listed, never implied, except `application/tson` on every endpoint but a `!http.document`; a
+- A media type is listed, never implied, except `application/tson` on every endpoint but a `!rest.document`; a
   document listing none, and a non-document listing a type no codec here speaks, are startup failures.
 - An endpoint's `security`, when written, replaces its projection's, and `security: []` is open; absent inherits, and
   both absent is open. The bound records keep absent (`Optional.empty()`) apart from empty, and `TsonRoute.security()` is
@@ -42,24 +42,24 @@ media types, security schemes, response headers, and the `TsonRoute` a server is
 
 ## A projection, its resources and its endpoints
 
-`http.projection` is `{ binds?, not_bound?, security?, resources }`, a record, so a fact about the projection as a whole is a
-field beside its map, as a protocol's is beside its namespace (`design/service-description.md`).
-`binds?: [meta.ref<service.protocol>]` names the protocols it binds, and is a claim the reader holds it to;
-`not_bound?: [http.exemption]` gives each exchange it does not bind with a required `reason`, written
-`not_bound: [{ exchange: orders_v2.exchanges.refund  reason: "…" }]`. An exemption is a list of records rather than a
-map keyed by exchange, since a map key is a value of the map's own key family, never a reference. How the claim is
-checked is `design/service-reader.md`, "What the reader checks". A projection with no `binds` is a web service on
-its own terms, its endpoints `!http.operation`s. `binds` takes the word `!http.binding` and `not_bound` use.
-`http` names the transport, as `grpc` would; it is reserved only against a root that is no schema map, as `service` is.
+`rest.projection` is `{ binds?, not_bound?, security?, resources }`, a record, so a whole-projection fact is a
+field beside its map, as a protocol's is beside its namespace (`design/service-description.md`). `binds?:
+[meta.ref<service.protocol>]` names the protocols it binds, a claim the reader checks; `not_bound?:
+[rest.exemption]` gives each exchange it does not bind with a required `reason`, written `not_bound: [{ exchange:
+orders_v2.exchanges.refund  reason: "…" }]`. An exemption is a list of records rather than a map keyed by exchange, since a
+map key is a value of the map's own key family, never a reference. How the claim is checked is `design/service-reader.md`,
+"What the reader checks". With no `binds` it is a web service on its own terms, its endpoints `!rest.operation`s.
+`binds` takes the word `!rest.binding` and `not_bound` use. `rest` is the HTTP projection of a service, its resources and
+verbs, as `grpc` would be another; it is reserved only against a root that is no schema map.
 
-`resources` is an `http.resources`, `{http.path_template => http.resource}`, a plain map whose values are
-`http.resource`, `{ endpoints: {http.verb => http.endpoint} }`; `HttpProjection` binds it to an `AnnotatedMap`,
-which keeps the written order routes are read in. `http.verb` is RFC 9110's request methods as a closed enum, called
+`resources` is a `rest.resources`, `{rest.path_template => rest.resource}`, a plain map whose values are
+`rest.resource`, `{ endpoints: {rest.verb => rest.endpoint} }`; `HttpProjection` binds it to an `AnnotatedMap`,
+which keeps the written order routes are read in. `rest.verb` is RFC 9110's request methods as a closed enum, called
 verbs so that `method` names nothing in the layer.
 
 **A path is not a name.** It is where the schema stops and HTTP begins: a server matches it against a request's
 target, and nothing in a description references it, so `resources` is a plain map rather than a namespace and its key
-a text family with a `pattern`, as `http.header_name` is. A namespace could not hold these paths in any case: its
+a text family with a `pattern`, as `rest.header_name` is. A namespace could not hold these paths in any case: its
 `key_type` may not admit `.` ([TSON-SCHEMA] §4.2, §5.12), and a path holds one (`/.well-known/tson-deployment`, a
 schema's identity path). A map that is no namespace is not entered by a reference ([TSON-SCHEMA] §5.12). The
 `pattern` is ASCII-exact: `/`, then any run of RFC 3986's unreserved characters `[A-Za-z0-9._~-]`, its
@@ -67,18 +67,18 @@ sub-delimiters `[!$&'()*+,;=]`, `[:@/]`, a percent-encoded octet `%[0-9A-Fa-f]{2
 `\{[+]?[A-Za-z0-9_]+\}`. Anything else, a bare `%`, `{` or `}` and every non-ASCII character included, is refused at
 the key, so percent-encoding is the one way a path carries another character. No normalization is stated, so a key is
 held as written, and no name hygiene applies (`UpstreamGapsTest.anHttpPathKeyIsJudgedByItsPatternAlone`).
-`TsonHttpSchemaTest.aPathIsAUriTemplateCheckedAtSchemaLoad` lists what the pattern admits and refuses.
+`TsonRestSchemaTest.aPathIsAUriTemplateCheckedAtSchemaLoad` lists what the pattern admits and refuses.
 
-**An endpoint is one of three kinds, and its tag says which.** `http.endpoint` is the `abstract` base, placement
+**An endpoint is one of three kinds, and its tag says which.** `rest.endpoint` is the `abstract` base, placement
 plus `status`, `media_types`, `security` and `response_headers`, bound to the sealed interface `Endpoint`. A value at an
 endpoint slot is tagged with its subtype and admitted as that subtype ([TSON-SCHEMA] §7.2); the tag is read before
 anything else, and is the whole difference between the one-declaration and the two-declaration forms:
 
-- `!http.operation` is `http.endpoint & service.signature`, its signature inline, for a projection with no
+- `!rest.operation` is `rest.endpoint & service.signature`, its signature inline, for a projection with no
   protocol behind it;
-- `!http.binding` adds `exchange: meta.ref<service.exchange>`, its signature an exchange's, whose qualified name
+- `!rest.binding` adds `exchange: meta.ref<service.exchange>`, its signature an exchange's, whose qualified name
   says which protocol declares it, so no binding is ambiguous between two protocols declaring one name;
-- `!http.document` is an endpoint whose body is not a TSON value (below). It restates `request?` and `errors?`
+- `!rest.document` is an endpoint whose body is not a TSON value (below). It restates `request?` and `errors?`
   rather than composing `service.signature`, since a document has no response type to judge.
 
 **A binding refers to an exchange rather than being one.** An exchange could be a type under plain `meta.tn`, with an
@@ -93,7 +93,7 @@ from the path.
 
 ## Placement
 
-`http.placement` is the bridge from HTTP's constructs to the exchange's request record, and the place where a
+`rest.placement` is the bridge from HTTP's constructs to the exchange's request record, and the place where a
 protocol and the projection over it may look different. The reader checks it (`TsonRequestPlacement`):
 
 - each request record's fields are placed exactly once over the path, the query, the headers and the body: a
@@ -137,8 +137,8 @@ an operation or a document.
 
 ## Media types
 
-`http.endpoint` carries `media_types?: [media_type]`, net.tn's `media_type`. **Every endpoint but a
-`!http.document` speaks `application/tson`**, and the list says what it speaks beside it; absent is
+`rest.endpoint` carries `media_types?: [media_type]`, http.tn's `media_type`. **Every endpoint but a
+`!rest.document` speaks `application/tson`**, and the list says what it speaks beside it; absent is
 `application/tson` alone. **A label is listed, never implied**: an endpoint answering JSON lists `application/json`,
 `application/tson+json` or both, and Accept chooses among what is listed. Media types rather than an enum of encodings:
 HTTP already negotiates them, so a new encoding is a registered name and never an edit to the layer. One set serves both
@@ -153,11 +153,11 @@ and asked for, and JSON refused where none is listed.
 **The closed world is checked at startup, the shape of `prepareToRead`** (`design/binding.md`): `TsonServiceDescription`
 refuses a media type no codec it serves can speak, so a description naming an encoding the server lacks fails to start
 and never answers 500. "Can speak" is `application/tson`, `application/json` and `application/tson+json` for an endpoint
-writing a TSON value; a document's body is bytes, so any type labels it. And it refuses a `!http.document` listing
+writing a TSON value; a document's body is bytes, so any type labels it. And it refuses a `!rest.document` listing
 none: `application/tson` is not implied for a document, and the base record declares the field optional, so only the
 reader can require it.
 
-**An endpoint whose body is not a TSON value is a `!http.document`**: the schema route (schema documents served as
+**An endpoint whose body is not a TSON value is a `!rest.document`**: the schema route (schema documents served as
 published bytes, `application/tson`) and the validator's page (`text/html`). Its media types are the whole contract of
 its body; it may still take a request record to place and name business errors, and its success is labelled, not
 judged.
@@ -165,15 +165,15 @@ judged.
 ## Security schemes
 
 A description declares a scheme as a **value entry at its root**, tagged with its subtype, and names it by reference:
-`bearer => !http.auth { scheme: Bearer }`, `partner_key => !http.api_key { in: header  name: "X-Api-Key" }`.
-The base `http.security_scheme` is an empty `abstract` record, bound to the sealed interface `SecurityScheme`, so a
+`bearer => !rest.auth { scheme: Bearer }`, `partner_key => !rest.api_key { in: header  name: "X-Api-Key" }`.
+The base `rest.security_scheme` is an empty `abstract` record, bound to the sealed interface `SecurityScheme`, so a
 value tagged with the base is refused by the resolver naming the subtypes, as an untagged endpoint is. An `http_auth`
-names an RFC 9110 §11 scheme, an `http.auth_scheme` (`bearer`, folded); `api_key_in` is an enum whose Java constants
+names an RFC 9110 §11 scheme, a `rest.auth_scheme` (`bearer`, folded); `api_key_in` is an enum whose Java constants
 are lower case, since an enum binds by name. An `api_key`'s `name` is `text`, a query parameter's name being no header
 name; one carried in a header is folded as a header name by `ApiKey`'s constructor (`x-api-key`) and refused at
 startup unless it is an RFC 9110 token (`TsonServiceDescriptionTest.aHeaderBorneApiKeyIsHeldAsAHeaderName`).
 
-`security?: [meta.ref<http.security_scheme>]` sits on `http.projection`, the default, and on `http.endpoint`. The list
+`security?: [meta.ref<rest.security_scheme>]` sits on `rest.projection`, the default, and on `rest.endpoint`. The list
 is **alternatives**: a credential for any one scheme will do. The resolver judges every name at load, so a type or a
 protocol there is refused (`TsonServiceDescriptionTest.aSecurityNamingNoSchemeIsRefusedAtLoad`), and each reference arrives
 delivered its `HttpAuth` or `ApiKey`.
@@ -186,7 +186,7 @@ here checks a credential; enforcement at the error boundary is backlog, its stat
 
 ## Response headers
 
-`response_headers?: {http.header_name => text}` on `http.endpoint` maps a header the **success** response carries
+`response_headers?: {rest.header_name => text}` on `rest.endpoint` maps a header the **success** response carries
 to an RFC 6570 level-1 template over the endpoint's response type's fields, `Location => "/orders/{id}"`, or to a literal,
 `Cache-Control => "max-age=3600"`. Names are folded, as a request's `headers` are; a binding's response type is its
 exchange's.
@@ -208,7 +208,7 @@ no identifier, so nothing declares a `Location`.
 
 ## Header names and authentication schemes fold with `ASCII_CASEFOLD`
 
-`http.header_name` and `http.auth_scheme` are text families carrying RFC 9110's token `pattern` and
+`rest.header_name` and `rest.auth_scheme` are text families carrying RFC 9110's token `pattern` and
 `normalization: ASCII_CASEFOLD`, since RFC 9110 compares both without case (§5.1, §11.1); `Idempotency-Key` is held as
 `idempotency-key`, the form HTTP/2 and HTTP/3 put on the wire. [TSON-SCHEMA] §5.5 judges the `pattern` against the
 folded value, so a fold reaching beyond ASCII would widen it: `NFKC_CASEFOLD` would bring a fullwidth letter or a long
@@ -217,7 +217,7 @@ keys a map field rather than a namespace, so it is a text family, not an identif
 
 ## The positional form, and what it costs
 
-`http.resource`, `service.protocol` and `http.projection` each have exactly one bare required field, a map or a
+`rest.resource`, `service.protocol` and `rest.projection` each have exactly one bare required field, a map or a
 namespace, so §5.6 lets the map stand in for it: `"/orders" => { POST => … }` for `{ endpoints: { POST => … } }`. The
 documents use it for a resource and write a protocol and a projection in full: a reference into a protocol spells
 `exchanges` whether the document wrote it or not, and a projection writing `binds` cannot use the form, a brace holding
@@ -225,9 +225,9 @@ fields or keys and never both. A second required field on any of the three withd
 document written in it stops parsing, so a new field there is optional or a new type.
 
 **A projection is a value of its own, never a parametric record's application.** An endpoint is no entry, so the one
-thing a parametric record could hold is a whole `!http.projection` value, and its body is a record body ([TSON-SCHEMA]
+thing a parametric record could hold is a whole `!rest.projection` value, and its body is a record body ([TSON-SCHEMA]
 §5.10):
-`fetching => <T> !http.projection { resources: { "/orders/{id}" => { … response: T … } } }` is refused at its declaration,
+`fetching => <T> !rest.projection { resources: { "/orders/{id}" => { … response: T … } } }` is refused at its declaration,
 the diagnostic naming the remedy, one value per instantiation (`UpstreamGapsTest.aParametricRecordOverAnHttpValueIsRefused`).
 
 ## `TsonRoute`, and the conformance test
@@ -245,6 +245,6 @@ response header the endpoint declares, with the value declared; one at a busines
 any other is a 4xx or 5xx `problem.details`.
 
 **Deliberately absent**, each a decision: links, callbacks, examples, tags, servers, more than one success response,
-custom and WebDAV verbs (`http.verb` is a closed enum), and a declaration of the transport's own refusals, which
+custom and WebDAV verbs (`rest.verb` is a closed enum), and a declaration of the transport's own refusals, which
 every endpoint has and the error boundary answers with a `problem.details`. Adding any is an edit in place until this is
-published, and a new identity after; a new kind of endpoint is a new record composing `http.endpoint`.
+published, and a new identity after; a new kind of endpoint is a new record composing `rest.endpoint`.

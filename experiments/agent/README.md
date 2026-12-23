@@ -11,7 +11,7 @@ holds up. **A fact a model needs about an exchange belongs to the protocol, as `
 that is the projection's alone lands in the projection and never moves the descriptor.** Nothing in
 `experiments/rpc/`'s order of work waits on them.
 
-The protocol a plan calls is the orders example that ships as `tson-http`'s test fixture (`OrdersExamples`); each
+The protocol a plan calls is the orders example that ships as `ltr8-tson-rest`'s test fixture (`OrdersExamples`); each
 CALL an agent executes is one `call` of `rpc.tn` (`experiments/rpc/`). Two notes beside the sketches look further
 out: [`COMPUTATION.md`](COMPUTATION.md), on computation as a layer beside TSON, a plan being its straight-line middle;
 and [`IDENTITY.md`](IDENTITY.md), on whose plans they are and what an agent may do on someone's behalf.
@@ -39,7 +39,7 @@ contract, known before execution.
 This is the dataflow design arrived at as a compiler rather than a packet, with Cap'n Proto's promised answers as the
 precedent; `rpc.tn` stays `call` and `return` only.
 
-Both resolve under this repo's identities, `…/io/ltr8/http/agent.tn` and `agent-vm.tn`. `name` is an identifier
+Both resolve under this repo's identities, `…/io/ltr8/rest/agent.tn` and `agent-vm.tn`. `name` is an identifier
 family declared once in `agent.tn` and imported by the VM, so [TSON-DATA] §8.2's hygiene judges a step name wherever
 it stands; a constant is `constant => meta.declared`, the kernel's widest declared type, so a literal names its own
 type -- from this schema or from one the document imports, a nested directive being a parse error -- and is
@@ -82,7 +82,7 @@ is a name judged against the closure the document imports ([TSON-SCHEMA] §3.3.4
 error ([TSON-DATA] §7.2.5): at `m: meta.ref<service.exchange>`, `orders.exchanges.place_order` reads and
 `orders.exchanges.no_such` is refused ("'orders.exchanges' has no key 'no_such'"), and at `m: meta.ref<order>` a value entry
 `o1` reads while `order`, a type, is refused (`UpstreamGapsTest.aValueReferenceInADataDocumentIsJudged`). A URL path does
-not raise it: a resource key in `http.tn` is a flat template in a plain map, no name, and nothing references a
+not raise it: a resource key in `rest.tn` is a flat template in a plain map, no name, and nothing references a
 resource, so `/orders/{id}/items` sitting under `/orders/{id}` is the server's matching and never a question of scope.
 
 **The pool's `type` and `method` entries are typed `name`** in `agent-vm.tn`, and want to be `meta.type_ref` and

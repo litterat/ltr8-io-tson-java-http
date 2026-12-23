@@ -2,7 +2,7 @@
 
 **Status:** a proposal awaiting the user's verdict; nothing adopted. The user picked it up as a core capability of this
 project and chose to explore its two ideas as experiments. **A property kind is not proposed.** The event kind is explored
-in `experiments/events/`; the `http.stream` endpoint stays proposed here as the HTTP projection of whatever that
+in `experiments/events/`; the `rest.stream` endpoint stays proposed here as the HTTP projection of whatever that
 experiment settles, and "adopt later" stands. The live listing of what a deployment serves is explored in
 `experiments/instance/`, as a schema of its own. `AffordanceProbeTest` stays with this proposal: it measures the
 optional-sibling extension point, the property kind, the endpoint kinds and the instance key as a namespace's. The two
@@ -16,8 +16,8 @@ experiments hold the rest of the measurement, each in its own README. It asks no
 - **A property kind is not proposed.** In HTTP, state read and written is a resource with a safe `GET` and an idempotent
   `PUT`, which the layer states today as two exchanges and two bindings; a kind would add a grouping, not a capability.
 - **An event kind is adopted later**, because server-initiated output is a gap for HTTP services in general, with
-  OpenAPI 3.2.0's `itemSchema` over sequential media types as the HTTP-native witness: a `!http.stream` endpoint kind
-  composing `http.endpoint`, and `events?: service.events` beside `exchanges`, measured to break no document. What an
+  OpenAPI 3.2.0's `itemSchema` over sequential media types as the HTTP-native witness: a `!rest.stream` endpoint kind
+  composing `rest.endpoint`, and `events?: service.events` beside `exchanges`, measured to break no document. What an
   event is on a wire, and how a connection that also carries calls subscribes to one, is `experiments/events/`'s.
 - **A live listing of what a deployment serves** (a data document keyed by concrete path, each object referring back
   into the description) is a discovery and conformance surface, with W3C WoT's Thing Description and CoRE's
@@ -25,7 +25,7 @@ experiments hold the rest of the measurement, each in its own README. It asks no
 - One confirmation: SDF arrived at the same split between a model and its protocol binding and leaves the binding to a
   companion document base SDF does not define (§1.2.3), so nothing checks it; this layer judges the join.
 - Not proposed: `sdfRequired` profiles, `observable` as a quality, `sdfRef`'s merge patch, a lexicographic `version`,
-  extension by registry string, and WebSocket inside the http projection.
+  extension by registry string, and WebSocket inside the rest projection.
 
 ## SDF in two paragraphs
 
@@ -41,7 +41,7 @@ document to an SDF Model that defines how to map the abstract concepts in the mo
 
 So `service.protocol` is SDF's actions, with the same facts: `@service.safe` and `@service.idempotent` are RFC 9110's
 words, as §2.2.3's are. WoT's Thing Description carries them on an action too (`safe`, `idempotent`, §5.3.1.4), both
-defaulting to false (§5.4, Table 31), the layer's own reading of an absent marker. The http projection is SDF's protocol
+defaulting to false (§5.4, Table 31), the layer's own reading of an absent marker. The rest projection is SDF's protocol
 binding, except that its `exchange` is a reference the resolver judges, `binds` a claim the reader holds per exchange,
 and an unbound exchange needs a reason. SDF arrived at the split from the IoT side and left the join unchecked; that
 convergence is evidence the split is right, and the only thing taken from SDF.
@@ -83,21 +83,21 @@ stream stays one response and its item is typed. The layer cannot state any of i
 absent. Its counterpart is an endpoint kind, in the layer's two forms:
 
 ```
-stream => http.endpoint & { items?: meta.type_ref  event?: meta.ref<service.event> }
+stream => rest.endpoint & { items?: meta.type_ref  event?: meta.ref<service.event> }
 event  => { payload: meta.type_ref }
 events => !meta.namespace { key_type: service.exchange_name  value_type: service.event }
 
 lamp => !service.protocol { exchanges: { … }  events: { overheated => { payload: heat } } }
-"/lamp/events" => { GET => !http.stream { event: lamp.events.overheated  media_types: ["text/event-stream"] } }
+"/lamp/events" => { GET => !rest.stream { event: lamp.events.overheated  media_types: ["text/event-stream"] } }
 ```
 
 Inline, `items` types each item as an operation carries its signature; bound, `event` names a protocol's event as a
-binding names an exchange, and the reader requires exactly one. `http.stream` composes the base as
-`http.document` does for a body that is no TSON value, so the one-record rule is untouched. Whether a stream has a request
+binding names an exchange, and the reader requires exactly one. `rest.stream` composes the base as
+`rest.document` does for a body that is no TSON value, so the one-record rule is untouched. Whether a stream has a request
 at all is open ("What an event kind asks of bind", point 2). The reader's rules extend the existing ones: a bound event
 belongs to a protocol its projection binds, `binds` covers events as it covers exchanges, and a stream lists a
 sequential media type. The probe measures the bound form; the inline form is a `meta.type_ref` field, as
-`http.document`'s `request` is. A webhook, where the server requests a URL the client supplied, is no stream and is
+`rest.document`'s `request` is. A webhook, where the server requests a URL the client supplied, is no stream and is
 an open question.
 
 ### What an event kind asks of bind
@@ -120,16 +120,16 @@ for the user's verdict, not measurement.
    that changes bind**: the refusal of a promise-typed return gives way to a sequence-valued response as an exchange
    shape of its own. Until then the experiment's feed stands in for it.
 2. **A hole in the sketch as written.** A stream is said to take a request record, but `service.event` is `{ payload }`
-   and `http.stream` declares no request, so a parameterised source, `/lamps/{id}/events`, has no record for `id` to be a
-   field of. A streamed response has a request by construction, so `http.stream` composes `service.signature`'s request
-   as `http.operation` does; a notification has none, so a path variable there could only select on a field of the
+   and `rest.stream` declares no request, so a parameterised source, `/lamps/{id}/events`, has no record for `id` to be a
+   field of. A streamed response has a request by construction, so `rest.stream` composes `service.signature`'s request
+   as `rest.operation` does; a notification has none, so a path variable there could only select on a field of the
    payload. Which, is an open question.
 3. **What can proceed without bind**: the notification form end to end, and the streamed response at the HTTP level in
    its inline form. Only joining a streamed response to a Java method waits on bind.
 
 ## Idea 2: a live listing of what a deployment serves
 
-The http projection describes the **model**: path templates, verbs, types. A running deployment serves an **instance**:
+The rest projection describes the **model**: path templates, verbs, types. A running deployment serves an **instance**:
 concrete paths, each holding a live object of some kind, a schema document, an exchange's endpoint at `/orders/42`, a
 protocol's call route (`BACKLOG.md`'s endpoint naming a protocol, one `POST` taking call documents), an event source.
 That set is itself a namespace. WoT draws the same line: a Thing Model "does not provide details about a single Thing
@@ -139,9 +139,9 @@ operation type operation on form context, make a request method request to submi
 interfaces on a server" (RFC 6690 §4), each typed by `rt` and `if` (§3.1, §3.2), and a Resource Directory holds them for
 servers that cannot answer themselves (RFC 9176 §1).
 
-`experiments/instance/README.md` holds the rest, measured against the real `service.tn`, `http.tn` and the orders
+`experiments/instance/README.md` holds the rest, measured against the real `service.tn`, `rest.tn` and the orders
 examples. Its conclusion as measured: the listing is a data document in a schema of its own, `instance.tn`, importing
-`http.tn` alone, and not a part of `deployment.tn` or the service layer. The key is a plain map over an ASCII text
+`rest.tn` alone, and not a part of `deployment.tn` or the service layer. The key is a plain map over an ASCII text
 family admitting dots; an object refers back by exchange, with the template as text; the import routes, their cost, and the
 Java side of binding a listing are all there. For a service whose routes are static a listing derived at startup repeats the
 description; what it adds is instances. What it is for: an agent discovering which objects exist rather than which could, a
@@ -191,8 +191,8 @@ start an identifier*. An
 `identifier_type` starting with `/` and continuing with `/+%-_~!$&()*,;=:@`, its `pattern` `/([^%{}]|%[0-9A-Fa-f]{2})*`,
 admits `/` and `/orders/42`, and refuses (each `ATOM_FORM_INVALID` but the last):
 
-- `/.well-known/tson-deployment` and `/2026/40/io/ltr8/http/service.tn`: *U+002E at index 1 cannot appear in an
-  identifier*, and *at index 29*
+- `/.well-known/tson-deployment` and `/2027/41/io/ltr8/service/service.tn`: *U+002E at index 1 cannot appear in an
+  identifier*, and *at index 32*
 - `/orders/{id}`: *U+007B at index 8 cannot appear in an identifier*
 - `orders/42`: *U+006F at index 0 cannot start an identifier -- its Start characters are '/'*
 - `/orders/42?x=1`: *U+003F at index 10 cannot appear in an identifier*
@@ -217,8 +217,8 @@ a field of a record value, and this schema was linked with no bind context to re
 
 ## What changes in Java, if the event kind is adopted
 
-A sketch. `Event` in `io.ltr8.tson.service.schema` and `Stream` in `io.ltr8.tson.http.schema`, bound as
-`service.event` and `http.stream`;
+A sketch. `Event` in `io.ltr8.tson.service.schema` and `Stream` in `io.ltr8.tson.rest.schema`, bound as
+`service.event` and `rest.stream`;
 `Stream` joins `Endpoint`'s permits; `Protocol` gains `events`. `TsonExchangeName` generalises to `(protocol, field, key)` so
 `binds` holds per event. `TsonServiceDescription` checks a stream's items or event and its media type; `TsonServiceCoverage`
 is unchanged. Each adapter writes `text/event-stream` its own way (a chunked body under `com.sun.net.httpserver`, Javalin's
@@ -245,15 +245,15 @@ and Helidon's SSE support).
 - **A lexicographic `version`** (§3.1): a schema is immutable at its identity (§3.5); a change is a new identity.
 - **Extension by registry string** (§2.3.3): an annotation is declared in a schema and typed, so a misspelt one is
   refused (measured above), where an unregistered prefix is merely unknown.
-- **WebSocket in the http projection**: no RFC describes a WebSocket service, and a connection's one HTTP-level fact
-  is its subprotocol name (RFC 6455 §11.5, RFC 7936), so it is a projection peer of `http.projection`, as `BACKLOG.md`'s
+- **WebSocket in the rest projection**: no RFC describes a WebSocket service, and a connection's one HTTP-level fact
+  is its subprotocol name (RFC 6455 §11.5, RFC 7936), so it is a projection peer of `rest.projection`, as `BACKLOG.md`'s
   gRPC one is, carrying a protocol's call, return and event documents.
 
 ## Order of work, if the event kind is adopted
 
-1. `service.tn`: `service.event`, `service.events`, `events?`; `http.tn`: `http.stream`; and their `@doc`s. The
+1. `service.tn`: `service.event`, `service.events`, `events?`; `rest.tn`: `rest.stream`; and their `@doc`s. The
    notification form and the inline streamed response can go first; neither waits on bind.
-2. The bound records, in `TsonServiceSchema.LIBRARY` and `TsonHttpSchema.LIBRARY`, `TsonExchangeName` over the field,
+2. The bound records, in `TsonServiceSchema.LIBRARY` and `TsonRestSchema.LIBRARY`, `TsonExchangeName` over the field,
    and the join of an `events` namespace to a listener interface.
 3. `TsonServiceDescription`'s stream rules and `binds` over events, with `TsonServiceDescriptionTest`.
 4. A stream in the JDK demo, read by `TsonServiceConformanceTest`; then Javalin and Helidon.

@@ -5,7 +5,7 @@ touches, and the schema-language rules that read like bugs when they bite. Curre
 
 **Invariants**
 
-- Project-owned `!!id`: `https://tson.io/2026/40/io/ltr8/http/<name>.tn`, no version in the name. The demos' example
+- Project-owned `!!id`: `https://tson.io/2027/41/io/ltr8/<layer>/<name>.tn`, `<layer>` `service` or `rest`, no version in the name. The demos' example
   application keeps numbered names on purpose.
 - A header is `!!id`, then `!!import`s; a schema's root is `!schema { … }`. A data document imports its schemas and its
   root names its type. `!!meta` and `!!schema` are parse errors.
@@ -16,14 +16,14 @@ touches, and the schema-language rules that read like bugs when they bite. Curre
 - Nothing here is published yet, so a schema is edited in place. Once published, a shape change is a new identity.
 - `problem.tn`'s `problem.diagnostic_code` is a hand-written copy of `Diagnostic.Code`; `TsonProblemSchemaTest` is the
   only thing that catches it going stale. Keep it.
-- A schema importing core reserves every root name of the bundled documents, so an application type is never named
-  `int64`, `schema`, `host`, `date`, `uri`, `media_type`, `title` or the like.
+- A schema importing core reserves every root name of the documents core imports, so an application type is never
+  named `int64`, `schema`, `host`, `uri`, `uuid_type`, `http`, `media_type`, `title` or the like.
 - A vocabulary this project publishes declares its entries under one map named for itself, so it costs an importer one root
   name: every root name of a closure is reserved and a clash is unfixable by the importer ([TSON-SCHEMA] §2.2.3), though a
   schema map of the same name is open to every importer and only a member path two schemas declare collides
   (`design/service-description.md`, "One root name per schema"). `service.tn` declares everything, annotations included,
-  under `service`, `http.tn` under `http`, `problem.tn` under `problem` and `deployment.tn` under `deployment`, each
-  reserved only against a root that is no schema map (measured for `service` and `http`, and the spec's rule for the
+  under `service`, `rest.tn` under `rest`, `problem.tn` under `problem` and `deployment.tn` under `deployment`, each
+  reserved only against a root that is no schema map (measured for `service` and `rest`, and the spec's rule for the
   other two), and each names its own entries by the same path from inside the
   map. A bound class's `@Typename` is the qualified name (`problem.details`, `deployment.descriptor`).
 - An optional field is `name?: T`; `name: T?` is a required field admitting `_`. A `text` field accepts any token.
@@ -33,7 +33,7 @@ touches, and the schema-language rules that read like bugs when they bite. Curre
 - A `pattern` judges the value after the type's `normalization` has folded it. An ASCII protocol's name (an HTTP
   header field name, an authentication scheme) folds with `ASCII_CASEFOLD`, never `NFKC_CASEFOLD`, which folds
   compatibility characters into ASCII and widens what an ASCII pattern admits.
-- A base record that has no values of its own is declared `abstract` (`http.endpoint`, `http.security_scheme`):
+- A base record that has no values of its own is declared `abstract` (`rest.endpoint`, `rest.security_scheme`):
   the resolver then refuses an untagged value, and one tagged with the base, naming the subtypes, in every mode.
 
 ## The header, and the bundled documents
@@ -42,8 +42,8 @@ touches, and the schema-language rules that read like bugs when they bite. Curre
 of `!!import`s, and a document is a schema exactly when its root is tagged `!schema`:
 
 ```
-!!id:"https://tson.io/2026/40/io/ltr8/http/problem.tn"
-!!import:"https://tson.io/2026/40/m/core.tn"
+!!id:"https://tson.io/2027/41/io/ltr8/rest/problem.tn"
+!!import:"https://tson.io/2027/41/m/core.tn"
 !schema {
   problem => !schema {
     details => { … }
@@ -61,28 +61,29 @@ level: any schema may declare a constructor or a namespace type, and an import c
 entries, so `text` there is an unresolved reference with no word about where `text` lives (`UPSTREAM.md` carries the
 message).
 
-**The bundled documents** live under `https://tson.io/2026/40/m/`:
+**The bundled documents** live under `https://tson.io/2027/41/m/`:
 
 | Document | Imports | Its root |
 |---|---|---|
 | `meta.tn` | nothing; pre-loaded | the kernel: `void`, `boolean`, `integer`, `int64`, `text`, `bytes`, `iri`, `iri_reference`, `regex`, `doc`, `enum`, `set`, `schema` |
-| `numeric.tn`, `temporal.tn`, `net.tn` | `meta.tn` | `int32`, `uint64`, `number` and kin; `date`, `time`, `datetime`, `duration`, `period`; `host`, `uri`, `uri_reference`, `media_type`, `uuid`, `email` and kin |
-| `core.tn` | `numeric.tn`, `temporal.tn`, `net.tn` | the author annotations `deprecated`, `title`, `comment`, `examples`, `read_only`, `write_only` |
-| `policy.tn` | `meta.tn` | the schema map `policy`, the processor policy's vocabulary, from `policy.processor` down |
+| `numeric.tn`, `net.tn`, `uuid.tn`, `http.tn` | `meta.tn` | `int32`, `uint64`, `number` and kin; `host`, `uri`, `uri_reference`, `email` and kin; `uuid_type`, `uuid`; the map `http` and `media_type` |
+| `core.tn` | `numeric.tn`, `net.tn`, `uuid.tn`, `http.tn` | the author annotations `deprecated`, `title`, `comment`, `examples`, `read_only`, `write_only` |
+| `temporal.tn`, not standard | `meta.tn` | the map `temporal`, `date`, `time`, `datetime`, `duration`, `period` |
+| `policy.tn`, not standard | `meta.tn` | the schema map `policy`, the processor policy's vocabulary, from `policy.processor` down |
 
 **Root names are the common vocabulary; machinery is path-qualified.** An author writes `text`, `int32`, `date`,
 `uuid`, `media_type`, `!enum [A B]` and `@doc` bare, and `meta.record`, `meta.identifier`, `meta.type_ref`,
 `meta.identifier_ref`, `meta.ref<T>`, `!meta.namespace { key_type: K  value_type: V }`, `!unicode.text_type { … }`,
-`!numeric.integer_type { … }`, `numeric.count` and `net.media_type_type` by path. A path's first segment is a schema
+`!numeric.integer_type { … }`, `numeric.count` and `http.media_type_type` by path. A path's first segment is a schema
 map nested in its document's root as an entry, `meta => !schema { … }`, which is how a library has a namespace of its
-own; `policy.tn` declares `policy => !schema { … }` the same way, and this project's `service.tn` and `http.tn`
-declare `service => !schema { … }` and `http => !schema { … }`. `meta.ref<T>` is the one reference spelling, sugar for
+own; `policy.tn` declares `policy => !schema { … }` the same way, and this project's `service.tn` and `rest.tn`
+declare `service => !schema { … }` and `rest => !schema { … }`. `meta.ref<T>` is the one reference spelling, sugar for
 the construction `!meta.ref { of: T }`: over a constructor it names the types built with it
-(`meta.ref<net.media_type_type>`), over any other type the values of it (`meta.ref<service.exchange>`), and
+(`meta.ref<http.media_type_type>`), over any other type the values of it (`meta.ref<service.exchange>`), and
 `meta.type_ref` is the reference over `meta.type`.
 `kind!` is no reference and no value: it is the schema grammar's sugar for a dependent type written in place,
-`{ of: !meta.dependent { on: kind } }`, and stands only at a record field's type. `media_type` and `uri_reference`
-come from `net.tn` through core, which is where `http.tn` and `problem.tn` take them.
+`{ of: !meta.dependent { on: kind } }`, and stands only at a record field's type. `media_type` is `http.tn`'s and
+`uri_reference` `net.tn`'s; `rest.tn` imports `http.tn` and `problem.tn` takes both through core.
 
 ## Media type and file extension
 
@@ -107,7 +108,7 @@ a `Tson` checks against the text when it loads the holder's `LIBRARY`. Each hold
 `SHA256 == TsonContentHash.sha256(source())` and its failure message gives the digest to write.
 
 **Once this *is* published**, the rule is the real one and the machinery is already here: a shape change is a new identity
-beside the old, `TsonHttpSchema.publishedById()` is keyed by identity, built from the libraries' text, for a server
+beside the old, `TsonRestSchema.publishedById()` is keyed by identity, built from the libraries' text, for a server
 publishing the layers and for a caller wiring a schema source by hand. Two traps worth knowing:
 
 - **A hand-wired source serving the current text at a superseded URI fails as an "identity mismatch"** from
@@ -121,9 +122,9 @@ upstream revision adding a code is otherwise invisible here until an error body 
 rejects. Keep it.
 
 **Project-owned schema `!!id`** follows tson-java's convention with this repo's own group:
-`https://tson.io/2026/40/io/ltr8/http/<name>.tn` — `/2026/40` the spec revision, `io/ltr8` the publisher, `http` the
+`https://tson.io/2027/41/io/ltr8/<layer>/<name>.tn` — `/2027/41` the spec revision, `io/ltr8` the publisher, `<layer>` the
 subsystem, `<name>` the schema, and **no version in the name**. That covers `problem.tn`, `deployment.tn`, `service.tn`
-(`tson-service`'s alone), `http.tn` (`tson-http`'s, importing it) and the experiments' schemas. The demos' example
+(`ltr8-tson-service`'s alone), `rest.tn` (`ltr8-tson-rest`'s, importing it) and the experiments' schemas. The demos' example
 application (`schemas.example.com/…/app/`) is not project-owned and keeps its numbered names, deliberately: `order-1.tn`
 beside `order-2.tn` is what `TsonSchemaVersions` exists to route, an application that has published two versions.
 
@@ -134,7 +135,7 @@ a published document, which is exactly why `OrderServerTest.identitiesMatchTheCo
 literals to the Java constants rather than letting either side interpolate. So the check that the bump is
 complete is that no `2026/<previous>` string survives anywhere, and then a green build — the bundled identities
 move at the same time, so a missed one fails to resolve rather than resolving to something stale. The problem `type`
-URIs under `https://ltr8.io/2026/<revision>/http/problems/` move with them. **A revision can move more than
+URIs under `https://ltr8.io/2026/<revision>/rest/problems/` move with them. **A revision can move more than
 identities** — the header's directives, the path a bundled name is written by — so the substitution is the floor and
 the build is the check. A changed identity is a changed document, so each holder's `SHA256` moves with it (above).
 
@@ -178,26 +179,27 @@ skills in use are the new revision's.
 - **A namespace's `key_type`, or a record's `name_type`, whose profile admits `.` is refused at load.** A reference
   splits at each dot and every segment is a name of the family it enters ([TSON-SCHEMA] §4.2, §5.12), so a family
   holding a dot could name a key no reference reaches. A concrete path (`/.well-known/tson-deployment`) cannot key a
-  namespace, which is why `http.resources` is a plain map (`design/http-projection.md`, "A path is not a name").
+  namespace, which is why `rest.resources` is a plain map (`design/http-projection.md`, "A path is not a name").
 - **A `text` field accepts any token, including `42`, `true` and `2026-01-01`.** It rejects only what is
   not a token at all — an array, a record. Correct per spec, and it reliably reads as a bug: [TSON-DATA]
   §4 says base type resolution does not apply at a schema-typed position, and §7.1's "form is not meaning"
   makes a type contract operate on the token's *text*, not on how it was written. A handler that needs
   string-ness says so with a `pattern`, not by assuming `text` means it. Pinned by
   `TsonHttpCodecTest.aTextFieldAcceptsAnyTokenButNotAContainer`.
-- **A schema importing core reserves every root name of the bundled documents.** Every root name of a closure is
+- **A schema importing core reserves every root name of the documents core imports.** Every root name of a closure is
   reserved: a name two documents of one closure declare is a collision wherever it is declared, whether or not
   anything names it, and the importer cannot fix it ([TSON-SCHEMA] §2.2.3). Core's closure holds the roots of
-  `meta.tn`, `numeric.tn`, `temporal.tn` and `net.tn` and core's own annotations — `text`, `int64`, `schema`,
-  `date`, `time`, `period`, `uuid`, `email`, `host`, `hostname`, `uri`, `uri_reference`, `media_type`, `title`,
-  `comment` among them — and the map names `meta`, `atom`, `numeric`, `unicode`, `net`, `binary`, `temporal`. A schema
+  `meta.tn`, `numeric.tn`, `net.tn`, `uuid.tn` and `http.tn` and core's own annotations — `text`, `int64`, `schema`,
+  `uuid_type`, `uuid`, `email`, `host`, `hostname`, `uri`, `uri_reference`, `media_type`, `title`, `comment` among
+  them — and the map names `meta`, `atom`, `numeric`, `unicode`, `net`, `binary`, `http`; `date` and `temporal` only
+  where `temporal.tn` is imported. A schema
   importing `policy.tn`, as `deployment.tn` does, reserves the map name `policy` too. So an application type is
   never named after one. The bundled roots are kept to what an author writes, so `record`, `identifier` and `kind`
   stay free. Core declares no sign bounds, no `non_empty_text` and no bare `identifier`, so a schema wanting
   one declares it — `non_empty_text => !text ^ { min_length: 1 }`, `identifier => !unicode.identifier_type {
   continue_add: "-" }` — or writes `meta.identifier`. A schema naming one it never declared fails as *"field 'sku' has
   an unresolved reference 'non_empty_text'"*, which reads like a typo in the schema and is a library upgrade. A
-  vocabulary this project publishes nests its entries under one map named for itself (`service`, `http`, `problem`,
+  vocabulary this project publishes nests its entries under one map named for itself (`service`, `rest`, `problem`,
   `deployment`), so it costs an importer one root name (`design/service-description.md`, "The layer: a protocol, and
   projections of it").
 
@@ -206,7 +208,7 @@ skills in use are the new revision's.
   no anchors, and writing them adds two literal characters no token has. It fails in the worst way: the
   schema compiles, and every value is refused with *"'Latn' does not match the required pattern
   `^[A-Za-z][A-Za-z_]*$`"* — a message that reads like the value is wrong when the pattern is. Reflex from
-  JSON Schema, which is unanchored and needs them. `http.tn`'s `http.header_name` and `http.path_template`
+  JSON Schema, which is unanchored and needs them. `rest.tn`'s `rest.header_name` and `rest.path_template`
   carry patterns here. RFC 9485's classes are stricter than a host engine's: inside `[...]` a `-` is literal only
   first or last and `[`, `]` and `\` are escaped, while `{` and `}` are literal there and are escaped outside one,
   written `\\{` in a TSON string. A class of ASCII ranges is how a pattern says ASCII-exact, as `path_template`'s is.
@@ -216,14 +218,14 @@ skills in use are the new revision's.
   (U+FF23) or a long s (U+017F) folds to a plain token and the RFC 9110 token pattern admits it: two names a reader
   takes for one header that no server does. `ASCII_CASEFOLD` maps `A` to `Z` and nothing else, the comparison HTTP field
   names, URI schemes and DNS names state for themselves, so the same spelling stays outside the pattern and is refused.
-  `http.header_name` and `http.auth_scheme` use it
+  `rest.header_name` and `rest.auth_scheme` use it
   (`TsonServiceDescriptionTest.aHeaderNameIsFoldedInAsciiAndOneACompatibilityFoldWouldAdmitIsRefused`).
-- **`abstract` is grammar, and it is what makes a base have no values of its own.** `endpoint => abstract http.placement &
+- **`abstract` is grammar, and it is what makes a base have no values of its own.** `endpoint => abstract rest.placement &
   { … }` ([TSON-SCHEMA] §5.2, §12.1's `definition-mark`, as the kernel writes `type => abstract meta.top & { … }`) makes the
-  resolver refuse an untagged value at an `endpoint`-typed slot, and a value tagged `!http.endpoint`, naming the subtypes
+  resolver refuse an untagged value at an `endpoint`-typed slot, and a value tagged `!rest.endpoint`, naming the subtypes
   — in every mode, bound or not. Binding the base to a sealed interface says the same fact on the Java side, beside the mark
   rather than in place of it. The mark is not inherited, so `operation`, `binding` and `document` stay open. A subtype
   nothing binds, at an abstract base's slot in a value entry, leaves the whole value a tree rather than being refused
   (`UPSTREAM.md`, "A subtype nothing binds, at an abstract base's slot in a value entry, leaves the value a tree"), which is
-  why `TsonServiceDescription` refuses an `http.projection` entry that did not bind.
+  why `TsonServiceDescription` refuses a `rest.projection` entry that did not bind.
 

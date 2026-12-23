@@ -8,8 +8,8 @@ through a `Tson` over an in-memory connection.
 
 **Where it lands, if it lands.** The transport-neutral part -- the packets, the event and streamed-exchange
 declarations, dispatch from a packet through the join -- goes with the service layer, which is expected to move into
-tson-java. A server-sent event stream is an `http.stream` endpoint and goes with the HTTP projection
-(`proposal/affordances.md`, Idea 1). The WebSocket projection is a peer of `http.projection` in a schema and module of
+tson-java. A server-sent event stream is a `rest.stream` endpoint and goes with the HTTP projection
+(`proposal/affordances.md`, Idea 1). The WebSocket projection is a peer of `rest.projection` in a schema and module of
 its own, served by the adapters whose frameworks have a WebSocket server.
 
 ## The question
@@ -64,8 +64,8 @@ the implementation's business.
   binds per-call context. An item emitted after the handler returns finds no call in scope and is refused.
 
 **How it is documented: by the protocol, the generated wire schema and a very small projection.**
-[`socket.tn`](socket.tn) is the experiment's description layer, edited into neither `service.tn` nor `http.tn`. Its
-`socket.projection` is `{ binds: [meta.ref<service.protocol>]  emits?: [...]  path: http.path_template  subprotocol }`:
+[`socket.tn`](socket.tn) is the experiment's description layer, edited into neither `service.tn` nor `rest.tn`. Its
+`socket.projection` is `{ binds: [meta.ref<service.protocol>]  emits?: [...]  path: rest.path_template  subprotocol }`:
 nothing per exchange, since a message on the socket is a packet of the protocol's wire schema and is addressed in
 itself. Events can be declared either way, both loaded:
 
@@ -85,7 +85,7 @@ protocol by its type's name -- the join and the description reader -- and its st
 subtypes: `events?` on `service.protocol`, and an item type on the exchange.
 
 **How it is implemented in Java, on both ends** ([`PacketServer`, `PacketClient`,
-`Packets`](java/io/ltr8/tson/http/experiment/events/)). None names a lamp type. Dispatch from a call document is not
+`Packets`](java/io/ltr8/tson/rest/experiment/events/)). None names a lamp type. Dispatch from a call document is not
 built in the main code (`BACKLOG.md`, "After the join"); this is the minimum drafted to measure the interaction.
 
 - *Server.* A message is read whole as `to_server`; the pinned `method` finds the exchange in the join; the request is
@@ -138,13 +138,13 @@ built in the main code (`BACKLOG.md`, "After the join"); this is the minimum dra
 - (a) loads, admitting a value tagged `!socket.stream` where `exchanges` wants a `service.exchange`; bound to a record of
   its own the entry stays a tree while the stream is in it, and binds without it
   (`EventSchemaProbe.aComposedProtocolLoadsAndAdmitsAStreamedExchange`). The resolver admits it at a
-  `meta.ref<service.protocol>`, in a socket projection's `binds` and an http projection's; the join refuses it, *'lamp'
+  `meta.ref<service.protocol>`, in a socket projection's `binds` and a rest projection's; the join refuses it, *'lamp'
   of '…' is a value of 'socket.protocol', not an entry applying service.protocol*, and the description reader refuses
-  the http projection, *'lamp_http' binds 'lamp', whose value is not a bound …Protocol but is held as TsonRecord*
+  the rest projection, *'lamp_http' binds 'lamp', whose value is not a bound …Protocol but is held as TsonRecord*
   (`EventSchemaProbe.aComposedProtocolIsAdmittedByReferenceAndRefusedByWhatReadsItByName`).
 - (b) loads and joins, and `@socket.items` arrives as a `TypeRef` (`EventSchemaProbe.eventsAsASecondProtocolJoinToday`).
 - The projection reads as a path, a subprotocol and its protocols; *'socket.subprotocol': 'lamp v1' does not match the
-  required pattern*, and a relative path misses `http.path_template`'s
+  required pattern*, and a relative path misses `rest.path_template`'s
   (`EventSchemaProbe.theProjectionIsAPathASubprotocolAndItsProtocols`).
 - *'lamp_socket' is a value of the type 'socket.projection', and the bind context binds no class for it -- …* when a
   payload is bound in the description's scope (`EventSchemaProbe.aDescriptionIsABindScopeOnlyWhenEveryValueBinds`).
@@ -183,7 +183,7 @@ subscription acknowledged with an id that later events carry.
 The notification needs nothing of bind and can go first: `events?` on `service.protocol` and a declaration type in
 `service.tn`; the join of an `events` namespace to a listener interface, with the lookup back from a `DataExchange` to
 its name; the wire generator emitting `_event` closings with pinned addresses. Then dispatch from a packet in the
-service layer (`rpc/`'s first item), with this experiment's server and client as its draft. Then an `http.stream` for
+service layer (`rpc/`'s first item), with this experiment's server and client as its draft. Then a `rest.stream` for
 server-sent events in the JDK adapter, which can serve it as a chunked response. The WebSocket projection, and serving
 it in Javalin and Helidon over a real socket, after. A streamed response joined to a Java method waits on bind admitting
 a sequence-valued response; the feed is the stand-in until then.
@@ -211,8 +211,8 @@ a sequence-valued response; the feed is the stand-in until then.
 - **The wire schema per message.** Every packet here carries `!!import`; a socket could fix the wire schema once at the
   upgrade, by the subprotocol, and send bare tagged values.
 - **The reference adapter cannot serve a WebSocket.** `com.sun.net.httpserver` has no WebSocket server, so
-  `tson-http-jdk` can serve server-sent events and not a socket; Javalin and Helidon can. A real socket is a second stage,
-  in an adapter's test tree, driven by `java.net.http.WebSocket` as the HTTP suites are driven by `HttpClient`.
+  `ltr8-tson-rest-jdk` can serve server-sent events and not a socket; Javalin and Helidon can. A real socket is a second
+  stage, in an adapter's test tree, driven by `java.net.http.WebSocket` as the HTTP suites are driven by `HttpClient`.
 - **Pin or application.** A pinned closing checks the address and names no parametric record it applies;
   whether a generated wire schema pins, and how a generator's check then reads it, is open.
 
