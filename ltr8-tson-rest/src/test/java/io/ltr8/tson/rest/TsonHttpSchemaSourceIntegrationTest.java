@@ -41,7 +41,6 @@ class TsonHttpSchemaSourceIntegrationTest {
 
     private static final String SCHEMA = """
             !!id:"%s"
-            !!import:"https://tson.io/2027/41/m/meta.tn"
             !!import:"https://tson.io/2027/41/m/numeric.tn"
             !schema {
                 order => { sku: text  quantity: int32 }

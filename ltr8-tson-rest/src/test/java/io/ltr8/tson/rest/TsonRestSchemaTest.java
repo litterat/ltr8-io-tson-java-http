@@ -47,9 +47,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * The shipping rest layer: protocols and rest projections declared side by side in a schema importing {@code
- * service.tn} and {@code rest.tn}, with payload types and exchange references the compiler resolves, read back by
- * {@link TsonServiceDescription} and held to a server by {@link TsonServiceCoverage}. The reader's relational checks
- * are {@link TsonServiceDescriptionTest}'s; {@code service.tn} on its own is {@code TsonServiceSchemaTest}'s.
+ * rest.tn} alone, which brings {@code service.tn} as part of its contract, with payload types and exchange
+ * references the compiler resolves, read back by {@link TsonServiceDescription} and held to a server by {@link
+ * TsonServiceCoverage}. The reader's relational checks are {@link TsonServiceDescriptionTest}'s; {@code service.tn}
+ * on its own is {@code TsonServiceSchemaTest}'s.
  */
 class TsonRestSchemaTest {
 
@@ -58,7 +59,6 @@ class TsonRestSchemaTest {
 
     private static final String ORDER = """
             !!id:"https://schemas.example.com/2027/41/app/order-1.tn"
-            !!import:"https://tson.io/2027/41/m/meta.tn"
             !!import:"https://tson.io/2027/41/m/numeric.tn"
             !!import:"https://tson.io/2027/41/io/ltr8/rest/problem.tn"
             !schema {
@@ -70,10 +70,8 @@ class TsonRestSchemaTest {
     /** A protocol, a rest projection binding it, and the schema route as a document. */
     private static final String API = """
             !!id:"https://schemas.example.com/2027/41/app/orders-api-1.tn"
-            !!import:"https://tson.io/2027/41/io/ltr8/service/service.tn"
             !!import:"https://tson.io/2027/41/io/ltr8/rest/rest.tn"
             !!import:"https://schemas.example.com/2027/41/app/order-1.tn"
-            !!import:"https://tson.io/2027/41/m/meta.tn"
             !schema {
               schema_ref => { schemaPath: text }
 
@@ -461,7 +459,6 @@ class TsonRestSchemaTest {
 
     private static final String PAGED = """
             !!id:"https://schemas.example.com/2027/41/app/orders-api-1.tn"
-            !!import:"https://tson.io/2027/41/io/ltr8/service/service.tn"
             !!import:"https://tson.io/2027/41/io/ltr8/rest/rest.tn"
             !!import:"https://schemas.example.com/2027/41/app/order-1.tn"
             !!import:"https://tson.io/2027/41/m/numeric.tn"

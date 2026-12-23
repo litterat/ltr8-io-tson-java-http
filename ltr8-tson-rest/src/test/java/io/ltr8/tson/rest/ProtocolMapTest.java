@@ -41,7 +41,6 @@ class ProtocolMapTest {
     static String doc(String entries) {
         return """
         !!id:"%s"
-        !!import:"https://tson.io/2027/41/m/meta.tn"
         !!import:"%s"
         !!import:"https://tson.io/2027/41/m/numeric.tn"
         !schema {

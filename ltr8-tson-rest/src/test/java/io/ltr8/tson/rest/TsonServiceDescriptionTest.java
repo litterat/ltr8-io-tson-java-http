@@ -37,7 +37,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -65,20 +64,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class TsonServiceDescriptionTest {
 
-    /** A quoted token, whose text names nothing. */
-    private static final Pattern QUOTED = Pattern.compile("\"(?:\\\\.|[^\"\\\\])*\"");
-
-    /** A kernel name written as a name: a type, {@code @doc}, or a path into one of the kernel's maps. */
-    private static final Pattern KERNEL_NAME = Pattern.compile("@doc\\b"
-            + "|(?<![\\w.])(?:text|boolean|void|regex|enum|set)(?![\\w.])(?!\\??\\s*:)"
-            + "|(?<![\\w.])(?:meta|unicode|atom)\\.");
-
     static final String ERR_ID = "https://schemas.example.com/2027/41/app/orders-errors-1.tn";
 
     /** Business errors, each fixing the status it inherits from {@code problem.details}. */
     static final String ERRORS = """
             !!id:"%s"
-            !!import:"https://tson.io/2027/41/m/meta.tn"
             !!import:"%s"
             !schema {
               sku_not_found   => problem.details & { status: = 404  sku: text }
@@ -90,7 +80,6 @@ class TsonServiceDescriptionTest {
     /** A schema nothing imports, reached only by an extern a test writes. */
     static final String RECEIPT = """
             !!id:"%s"
-            !!import:"https://tson.io/2027/41/m/meta.tn"
             !!import:"https://tson.io/2027/41/m/numeric.tn"
             !schema {
               receipt => { order_id: text  total: int32 }
@@ -103,7 +92,6 @@ class TsonServiceDescriptionTest {
     static final String PROTOCOL = """
         !!id:"%s"
         !!import:"%s"
-        !!import:"https://tson.io/2027/41/m/meta.tn"
         !!import:"https://tson.io/2027/41/m/numeric.tn"
         !!import:"%s"
         !schema {
@@ -196,20 +184,17 @@ class TsonServiceDescriptionTest {
         """);
 
     /**
-     * The description declaring {@code entries}, importing {@code rest.tn} and the protocol, and {@code service.tn} and
-     * the kernel where the entries write one of their names: a document imports what it names and nothing else.
+     * The description declaring {@code entries}, importing {@code rest.tn}, which brings {@code service.tn}, and the
+     * protocol.
      */
     static String api(String entries) {
-        String unquoted = QUOTED.matcher(entries).replaceAll("");
-        String service = unquoted.contains("service.") ? "!!import:\"" + TsonServiceSchema.ID + "\"\n" : "";
-        String kernel = KERNEL_NAME.matcher(unquoted).find() ? "!!import:\"https://tson.io/2027/41/m/meta.tn\"\n" : "";
         return """
         !!id:"%s"
-        %s!!import:"%s"
-        %s!!import:"%s"
+        !!import:"%s"
+        !!import:"%s"
         !schema {
         %s
-        }""".formatted(API_ID, service, TsonRestSchema.ID, kernel, PROTOCOL_ID, entries);
+        }""".formatted(API_ID, TsonRestSchema.ID, PROTOCOL_ID, entries);
     }
 
     /**
@@ -832,7 +817,7 @@ class TsonServiceDescriptionTest {
                   }
                 """.formatted(RECEIPT_ID)));
 
-        assertEquals(List.of(API_ID, TsonServiceSchema.ID, TsonRestSchema.ID, PROTOCOL_ID, ERR_ID,
+        assertEquals(List.of(API_ID, TsonRestSchema.ID, TsonServiceSchema.ID, PROTOCOL_ID, ERR_ID,
                         TsonProblemSchema.ID, RECEIPT_ID),
                 List.copyOf(described.referencedSchemas()));
     }
@@ -840,7 +825,6 @@ class TsonServiceDescriptionTest {
     /** A description whose closure imports {@code deployment.tn}, and so {@code policy.tn}, beside the layers. */
     static final String THROUGH_DEPLOYMENT = """
             !!id:"%s"
-            !!import:"%s"
             !!import:"%s"
             !!import:"%s"
             !!import:"%s"
@@ -856,7 +840,7 @@ class TsonServiceDescriptionTest {
                   "/profiles/{id}" => { GET => !rest.binding { exchange: profiles.exchanges.get_profile } }
                 }
               }
-            }""".formatted(API_ID, TsonServiceSchema.ID, TsonRestSchema.ID, PROTOCOL_ID, TsonDeploymentSchema.ID);
+            }""".formatted(API_ID, TsonRestSchema.ID, PROTOCOL_ID, TsonDeploymentSchema.ID);
 
     /** {@link #THROUGH_DEPLOYMENT}'s schemas the application supplies, by their {@code !!id}s. */
     static Map<String, String> throughDeploymentSchemas() {
@@ -1269,7 +1253,6 @@ class TsonServiceDescriptionTest {
 
     static final String LIB_B = """
         !!id:"%s"
-        !!import:"https://tson.io/2027/41/m/meta.tn"
         !!import:"https://tson.io/2027/41/m/numeric.tn"
         !schema {
           exchange    => <Req, Resp> { request: Req  response?: Resp  safe?: boolean ~ false  idempotent?: boolean ~ false }
@@ -1284,7 +1267,6 @@ class TsonServiceDescriptionTest {
      */
     static final String PROTOCOL_B = """
         !!id:"%s"
-        !!import:"https://tson.io/2027/41/m/meta.tn"
         !!import:"https://tson.io/2027/41/m/numeric.tn"
         !!import:"%s"
         !schema {

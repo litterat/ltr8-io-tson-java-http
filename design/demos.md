@@ -21,13 +21,13 @@ Each adapter has an order server, and they are the same server: same routes, sam
 the same `curl` commands work against each. Starting one prints what to try. The validator below is a
 second demo, on the JDK adapter only.
 
-**One bind context, the description's and the application's.** A server publishes a description of itself
-(`orders-api-1.tn`, importing `service.tn` and `rest.tn`), and the `Tson` that resolves it binds the description's value
-entries with the same context it binds an order with (`design/binding.md`). So each demo builds its `Tson` over
+**One bind context, the description's and the application's.** A server publishes a description of itself (`orders-api-1.tn`,
+importing `rest.tn`, which brings `service.tn`), and the `Tson` that resolves it binds the description's value entries with
+the same context it binds an order with (`design/binding.md`). So each demo builds its `Tson` over
 `TsonRestSchema.LIBRARIES`, whose records bind through their libraries, and hands its own types' one context,
-`TsonBindings.of(bindings)`, to `ProcessorConfig.withDataBindContext`; the validator does the same for
-`validate-api-1.tn`. Each also publishes both layers, and `problem.tn`, at their identity paths through
-`TsonRestSchema.publishedById()`, since a client fetching `rest.tn` fetches the `service.tn` it imports next
+`TsonBindings.of(bindings)`, to `ProcessorConfig.withDataBindContext`; the validator does the same for `validate-api-1.tn`.
+Each also publishes both layers, and `problem.tn`, at their identity paths through `TsonRestSchema.publishedById()`, since a
+client fetching `rest.tn` fetches the `service.tn` it imports next
 (`OrderServerTest.publishesBothServiceLayersAtTheirIdentityPaths`, `ValidatorServerTest` the same).
 
 ```

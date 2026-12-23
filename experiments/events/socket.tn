@@ -1,11 +1,10 @@
 !!id:"https://tson.io/2027/41/io/ltr8/rest/socket.tn"
-!!import:"https://tson.io/2027/41/m/meta.tn"
-!!import:"https://tson.io/2027/41/io/ltr8/service/service.tn"
 !!import:"https://tson.io/2027/41/io/ltr8/rest/rest.tn"
 @doc:"""
   The experiment's description layer: what a protocol would say about its events and streamed exchanges, and
-  the projection naming a WebSocket endpoint for a protocol. It imports rest.tn and service.tn,
-  edits neither, and adds what it needs by composition, so a description applying it loads beside the shipped
+  the projection naming a WebSocket endpoint for a protocol. It imports rest.tn, which brings service.tn, and
+  brings both as part of its own contract, so a description applying it imports this layer alone. It edits
+  neither, and adds what it needs by composition, so a description applying it loads beside the shipped
   layers. Were it to land, its halves would land apart: the event declarations and
   the streamed exchange in service.tn, the projection in a peer of rest.tn, a schema of its own.
 

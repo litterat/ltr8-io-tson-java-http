@@ -57,7 +57,6 @@ class TsonHttpCodecConcurrencyTest {
 
     private static final String SCHEMA = """
             !!id:"https://schemas.example.com/2027/41/app/order-1.tn"
-            !!import:"https://tson.io/2027/41/m/meta.tn"
             !!import:"https://tson.io/2027/41/m/numeric.tn"
             !schema {
                 order => { sku: text  quantity: int32 }

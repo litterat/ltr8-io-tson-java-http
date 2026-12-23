@@ -146,8 +146,7 @@ class ExternProbeTest {
 
         TsonSchema linked = tson.loader().resolveLinked(API);
         assertEquals(new Extern(SchemaReference.parse(ORDER_1), "order"), linked.entries().get("order_v1"));
-        assertEquals(List.of(SchemaReference.parse(TsonServiceSchema.ID).identity(),
-                SchemaReference.parse(TsonRestSchema.ID).identity(), SchemaReference.parse(META).identity(),
+        assertEquals(List.of(SchemaReference.parse(TsonRestSchema.ID).identity(),
                 SchemaReference.parse(ORDER_1).identity(), SchemaReference.parse(ORDER_2).identity(),
                 SchemaReference.parse(ERRORS).identity(), SchemaReference.parse(KEYS).identity()), linked.dependencies());
         ExternTarget.Landing v2 = linked.landing("order_v2").orElseThrow();
@@ -207,7 +206,7 @@ class ExternProbeTest {
                 described.routes().stream().map(route -> route.response().orElseThrow().name()).toList());
         assertEquals(List.of(new TsonPayloadType(API, "order_ref"), new TsonPayloadType(ORDER_1, "order"),
                 new TsonPayloadType(ORDER_2, "order")), List.copyOf(described.payloadTypes()));
-        assertEquals(List.of(API, TsonServiceSchema.ID, TsonRestSchema.ID, ORDER_1, ORDER_2, ERRORS,
+        assertEquals(List.of(API, TsonRestSchema.ID, TsonServiceSchema.ID, ORDER_1, ORDER_2, ERRORS,
                         TsonProblemSchema.ID, KEYS),
                 List.copyOf(described.referencedSchemas()));
     }
@@ -360,8 +359,8 @@ class ExternProbeTest {
     void anExternsSchemaIsRefusedAsAnImportIs() {
         String externing = "!!id:\"" + BASE + "externing-1.tn\"\n!!import:\"" + META + "\"\n!schema {\n  ext => "
                 + "!meta.extern { schema: \"" + REFUSED_HOST + "\"  type: order }\n}";
-        String importing = "!!id:\"" + BASE + "importing-1.tn\"\n!!import:\"" + META + "\"\n!!import:\"" + REFUSED_HOST
-                + "\"\n!schema {\n  y => { a: text }\n}";
+        String importing = "!!id:\"" + BASE + "importing-1.tn\"\n!!import:\"" + REFUSED_HOST + "\"\n!schema {\n  y =>"
+                + " { a: text }\n}";
         Map<String, String> library = library(DESCRIPTION);
         library.put(BASE + "externing-1.tn", externing);
         library.put(BASE + "importing-1.tn", importing);

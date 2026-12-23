@@ -1,5 +1,4 @@
 !!id:"https://schemas.example.com/2027/41/shop/shop-types.tn"
-!!import:"https://tson.io/2027/41/m/meta.tn"
 !!import:"https://tson.io/2027/41/m/numeric.tn"
 @doc:"""
   The types the shop protocols take and answer: one request record per exchange, records answered alone, in an

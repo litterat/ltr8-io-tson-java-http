@@ -126,7 +126,7 @@ class ListingDerivationProbe {
         Listing read = server.tson().objectReader().read(written, Listing.class);
         assertEquals(derived.listing().objects().keySet(), read.objects().keySet());
         assertEquals(List.of("/orders", "/2027/41/experiment/instance/orders-deployment-1.tn",
-                "/2027/41/orders/orders-api-1.tn", "/2027/41/io/ltr8/service/service.tn", "/2027/41/io/ltr8/rest/rest.tn",
+                "/2027/41/orders/orders-api-1.tn", "/2027/41/io/ltr8/rest/rest.tn", "/2027/41/io/ltr8/service/service.tn",
                 "/2027/41/orders/orders-1.tn", "/2027/41/orders/orders-types-1.tn", "/2027/41/orders/orders-errors-1.tn",
                 "/2027/41/io/ltr8/rest/problem.tn", "/2027/41/io/ltr8/rest/instance.tn"),
                 List.copyOf(derived.listing().objects().keySet()));

@@ -50,7 +50,6 @@ class ValidatorServerTest {
     /** The schema a caller submits. Deliberately not this server's own — it arrives in the body like any. */
     private static final String PEOPLE = """
             !!id:"https://example.com/people.tn"
-            !!import:"https://tson.io/2027/41/m/meta.tn"
             !!import:"https://tson.io/2027/41/m/numeric.tn"
             !!import:"https://tson.io/2027/41/m/uuid.tn"
             !schema {

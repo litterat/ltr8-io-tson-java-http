@@ -45,7 +45,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class ValueReferenceProbeTest {
 
-    static final String META = "https://tson.io/2027/41/m/meta.tn";
     static final String NUMERIC = "https://tson.io/2027/41/m/numeric.tn";
     static final String HTTP_TN = "https://tson.io/2027/41/m/http.tn";
     static final String LAYER_ID = "https://schemas.example.com/2027/41/valueref/layer-1.tn";
@@ -57,8 +56,8 @@ class ValueReferenceProbeTest {
      * {@code operation} composing it with a signature, a resource holding {@code {http_verb => endpoint}}, and a
      * projection whose resources are a map keyed by path.
      */
-    static final String LAYER = "!!id:\"" + LAYER_ID + "\"\n!!import:\"" + META + "\"\n!!import:\"" + NUMERIC + "\"\n"
-            + "!!import:\"" + HTTP_TN + "\"\n" + """
+    static final String LAYER = "!!id:\"" + LAYER_ID + "\"\n!!import:\"" + NUMERIC + "\"\n!!import:\"" + HTTP_TN + "\"\n"
+            + """
             !schema {
               signature => { request?: meta.type_ref  response?: meta.type_ref }
               scheme    => { name: text }
@@ -78,13 +77,9 @@ class ValueReferenceProbeTest {
     /** The incomplete entry over a constructor of types that Revision 41 admits. */
     static final String NONEMPTY = "  nonempty => !meta.array ^ { min_items: 1 }";
 
-    /**
-     * A description importing the kernel, the layer and {@code numeric.tn}, declaring the orders records, then {@code
-     * entries}.
-     */
+    /** A description importing the layer and {@code numeric.tn}, declaring the orders records, then {@code entries}. */
     static String schema(String... entries) {
-        return "!!id:\"" + ID + "\"\n!!import:\"" + META + "\"\n!!import:\"" + LAYER_ID + "\"\n!!import:\"" + NUMERIC
-                + "\"\n!schema {\n"
+        return "!!id:\"" + ID + "\"\n!!import:\"" + LAYER_ID + "\"\n!!import:\"" + NUMERIC + "\"\n!schema {\n"
                 + "  order       => { sku: text }\n"
                 + "  order_query => { status?: text  page?: int32 ~ 1 }\n"
                 + "  order_page  => { items: [order]  next_page?: int32 }\n"

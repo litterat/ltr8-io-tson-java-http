@@ -3,8 +3,8 @@
 @doc:"""
   A vocabulary for describing what a service can be asked to do: exchanges, grouped into protocols, and the
   facts each exchange states about itself. A schema importing this one is a service description. Nothing
-  here names a transport: how HTTP exposes a protocol is `rest.tn`, which imports this schema, and a
-  description using HTTP imports both, since a document imports every document whose names it writes.
+  here names a transport: how HTTP exposes a protocol is `rest.tn`, which brings this schema as part of its
+  contract, so a description using HTTP imports that one alone and a protocol-only description imports this one.
 
   ONE ROOT NAME. Every entry of this layer, its annotations included, is a member of the schema map
   `service` nested in its root, and is named by its path from the root: `service.protocol`,

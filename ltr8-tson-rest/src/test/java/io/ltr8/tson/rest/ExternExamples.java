@@ -1,7 +1,6 @@
 package io.ltr8.tson.rest;
 
 import io.ltr8.tson.Tson;
-import io.ltr8.tson.service.TsonServiceSchema;
 
 import java.util.Map;
 
@@ -39,8 +38,8 @@ public final class ExternExamples {
     public static final String ORDER_1_SOURCE = order(ORDER_1, "");
     public static final String ORDER_2_SOURCE = order(ORDER_2, "  currency: text");
 
-    public static final String ERRORS_SOURCE = "!!id:\"" + ERRORS + "\"\n!!import:\"" + META + "\"\n!!import:\""
-            + TsonProblemSchema.ID + "\"\n!schema {\n  not_found => problem.details & { status: = 404  order_id: text }\n}";
+    public static final String ERRORS_SOURCE = "!!id:\"" + ERRORS + "\"\n!!import:\"" + TsonProblemSchema.ID
+            + "\"\n!schema {\n  not_found => problem.details & { status: = 404  order_id: text }\n}";
 
     public static final String KEYS_SOURCE = "!!id:\"" + KEYS + "\"\n!!import:\"" + META + "\"\n" + """
             !schema {
@@ -86,8 +85,8 @@ public final class ExternExamples {
 
     /** {@code order} at {@code id}, with {@code extra} fields after {@code sku} and {@code quantity}. */
     static String order(String id, String extra) {
-        return "!!id:\"" + id + "\"\n!!import:\"" + META + "\"\n!!import:\"" + NUMERIC + "\"\n!schema {\n"
-                + "  order => { sku: text  quantity: int32" + extra + " }\n}";
+        return "!!id:\"" + id + "\"\n!!import:\"" + NUMERIC + "\"\n!schema {\n  order => { sku: text  quantity: int32"
+                + extra + " }\n}";
     }
 
     /**
@@ -96,8 +95,7 @@ public final class ExternExamples {
      * endpoint.
      */
     public static String description(String errors, String headers) {
-        return "!!id:\"" + API + "\"\n!!import:\"" + TsonServiceSchema.ID + "\"\n!!import:\"" + TsonRestSchema.ID
-                + "\"\n!!import:\"" + META + "\"\n" + """
+        return "!!id:\"" + API + "\"\n!!import:\"" + TsonRestSchema.ID + "\"\n" + """
                 !schema {
                   order_ref    => { id: text }
                   order_v1     => !meta.extern { schema: "%s"  type: order }

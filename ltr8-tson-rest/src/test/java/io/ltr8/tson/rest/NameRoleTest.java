@@ -45,7 +45,6 @@ class NameRoleTest {
         String doc = """
             !!id:"%s"
             !!import:"%s"
-            !!import:"https://tson.io/2027/41/m/meta.tn"
             !schema {
               order => { sku: text }
             %s

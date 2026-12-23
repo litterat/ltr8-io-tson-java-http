@@ -39,11 +39,10 @@ class TsonServiceSchemaTest {
 
     private static final String API_ID = "https://schemas.example.com/2027/41/app/orders-protocol-1.tn";
 
-    /** A protocol-only description: the kernel, {@code service.tn}, a protocol, and {@code extra} beside it. */
+    /** A protocol-only description: {@code service.tn}, a protocol, and {@code extra} beside it. */
     private static String api(String extra) {
         return """
                 !!id:"%s"
-                !!import:"https://tson.io/2027/41/m/meta.tn"
                 !!import:"%s"
                 !schema {
                   order_ref => { id: text }

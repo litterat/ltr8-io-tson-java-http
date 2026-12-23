@@ -28,8 +28,8 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Whether a layer importing the kernel -- the shape of {@code rest.tn} -- can type a record field as a media
- * type value. Every test pins Revision 41's measured outcome; one failing after a library change means the answer has
+ * Whether a layer over the kernel -- the shape of {@code rest.tn} -- can type a record field as a media type
+ * value. Every test pins Revision 41's measured outcome; one failing after a library change means the answer has
  * moved.
  *
  * <p>The answer measured: yes. One namespace per schema lets a layer import {@code http.tn} and either name its {@code
@@ -73,23 +73,23 @@ class MediaTypeKindProbeTest {
         return head.toString();
     }
 
-    /** A layer importing {@code imports} beside the kernel, declaring {@code declarations} and {@link #EPS}. */
+    /**
+     * A layer importing {@code imports}, or the kernel where there are none, declaring {@code declarations} and {@link
+     * #EPS}.
+     */
     static String layer(String declarations, String... imports) {
-        String[] all = new String[imports.length + 1];
-        all[0] = META;
-        System.arraycopy(imports, 0, all, 1, imports.length);
-        return head(LAYER_ID, all) + "!schema { " + declarations + "  " + EPS + " }";
+        return head(LAYER_ID, imports.length == 0 ? new String[] {META} : imports) + "!schema { " + declarations + "  "
+                + EPS + " }";
     }
 
     /**
-     * A schema importing the kernel, the layer and {@code imports}, with one entry holding a value of {@code eps} with
-     * a single {@code ep}.
+     * A schema importing the layer and {@code imports}, with one entry holding a value of {@code eps} with a single
+     * {@code ep}.
      */
     static String governed(String value, String... imports) {
-        String[] all = new String[imports.length + 2];
-        all[0] = META;
-        all[1] = LAYER_ID;
-        System.arraycopy(imports, 0, all, 2, imports.length);
+        String[] all = new String[imports.length + 1];
+        all[0] = LAYER_ID;
+        System.arraycopy(imports, 0, all, 1, imports.length);
         return head(ID, all) + "!schema { order => { sku: text }  x => !eps { one => { media_types: [" + value
                 + "] } } }";
     }
@@ -270,10 +270,10 @@ class MediaTypeKindProbeTest {
     }
 
     /**
-     * A schema importing the kernel, {@code http.tn}, typing one field by the kind and one by the type, and {@code
-     * net.tn}, so the data document's {@code host} names a type of the closure that is no media type.
+     * A schema importing {@code http.tn}, typing one field by the kind and one by the type, and {@code net.tn}, so the
+     * data document's {@code host} names a type of the closure that is no media type.
      */
-    static final String ORDINARY = head(ID, META, HTTP_TN, NET)
+    static final String ORDINARY = head(ID, HTTP_TN, NET)
             + "!schema { pick => { m: [meta.ref<http.media_type_type>] }  value => { m: [media_type] } }";
 
     static String pick(String root, String value) {

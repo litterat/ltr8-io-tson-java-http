@@ -28,11 +28,9 @@ the protocol belongs to the projection.
 
 - A document that exports a namespace is a schema; a document with at most a local scope is data; any document may
   refer to a type or a value in the namespace it names. Anything others refer into is a schema.
-- The description is a schema importing `rest.tn` and `service.tn`, or `service.tn` alone when it declares protocols
-  only, resolved at startup (`tson.resolve(API)` then `TsonRestSchema.describedBy`); an unsound description fails
-  startup. A document imports every document whose names it writes and nothing comes through a transitive import, so a
-  description writing `service.*` names imports `service.tn` itself. The reservation still follows the closure, so it
-  reserves `service`'s roots either way.
+- The description is a schema importing `rest.tn` alone, which brings `service.tn` as its contract, or `service.tn` alone
+  when it declares protocols only, resolved at startup (`tson.resolve(API)` then `TsonRestSchema.describedBy`); an
+  unsound description fails startup. The reservation follows the closure, so it reserves `service`'s roots either way.
 - Every entry of `service.tn`, its annotations included, is a member of the one schema map `service` at its root, and
   every entry of `rest.tn` a member of `rest`, so each costs an importer one root name, reserved only against a root that
   is no schema map. A description writes `!service.protocol`, `@service.safe`, `!rest.projection`; a schema refers
@@ -153,7 +151,7 @@ positional form, one bare required field; what that costs is `design/http-projec
 `proposal/namespace-fields.md` holds the measurement (`NamespaceFieldProbeTest`).
 
 **An import crosses no level**, so `rest.tn` takes `integer` from `numeric.tn`, `media_type` from
-`http.tn`, each layer its kernel names from `meta.tn`, and an importer uses every name an imported layer
+`http.tn`, `service.tn` its kernel names from `meta.tn`, and an importer uses every name an imported layer
 declares (`UpstreamGapsTest.anImportCrossesNoLevel`,
 `everyNameAnImportedLayerDeclaresResolvesInTheImporter`). An ordinary schema wanting `rest.status_code` imports `rest.tn`
 or declares its own: `problem.tn` declares `problem.status`, the same refinement.

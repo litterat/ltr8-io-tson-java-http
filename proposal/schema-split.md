@@ -17,17 +17,17 @@ protocol side names anything HTTP. The Java side separates them (`ltr8-tson-serv
 follow.
 
 - **`service.tn`** declares `signature`, `exchange`, `exchanges`, `protocol`, `exchange_name` and the annotations
-  `summary`, `safe`, `idempotent` and `destructive`, under the root map `service`. It imports `meta.tn` only and names
-  no transport. Its holder is `TsonServiceSchema` in `io.ltr8.tson.service`.
-- **`rest.tn`** declares the projection under the root map `rest`, and imports `meta.tn`, `net.tn` and `service.tn`.
+  `summary`, `safe`, `idempotent` and `destructive`, under the root map `service`. It imports the kernel alone and names no
+  transport. Its holder is `TsonServiceSchema` in `io.ltr8.tson.service`.
+- **`rest.tn`** declares the projection under the root map `rest`, and imports `numeric.tn`, `http.tn` and `service.tn`.
   Every http-side member keeps its member name under `rest` (`rest.endpoint`, `rest.binding`, `rest.resource`), except
   three renames: the projection record is `rest.projection`, the verb enum `rest.verb` and the authentication scheme
   record `rest.auth`. Its holder is `TsonRestSchema` in `io.ltr8.tson.rest`, which binds and publishes
   both layers, since a client fetching `rest.tn` fetches the `service.tn` it imports next.
 - **The facts annotations stay `@service.safe`, `@service.idempotent`, `@service.destructive` and `@service.summary`**,
   also before a verb key in a projection, and `meta.ref<service.exchange>` and `service.protocol` keep their names.
-- **A description using HTTP imports `rest.tn` and `service.tn`**, since a document imports every document whose names
-  it writes; a protocol-only description imports `service.tn` alone.
+- **A description using HTTP imports `rest.tn` alone**, which brings `service.tn` as part of its contract; a
+  protocol-only description imports `service.tn` alone.
 - **A root of its own for the http side** costs every http-side name its qualified spelling, and leaves the protocol
   schema's consumers no http names under `service`. Each root is reserved only against a root that is no schema map,
   below.
@@ -87,7 +87,7 @@ their own tests:
 - `TsonServiceSchemaTest` in `ltr8-tson-service` holds `service.tn` alone: it resolves with no other schema, no http name
   is visible through it, and its bound records are the protocol's and nothing else.
 - `TsonRestSchemaTest` holds `rest.tn` and the reader, and the real fixtures (the orders examples, the demos'
-  `orders-api-1.tn`, `validate-api-1.tn`) import `service.tn` and `rest.tn`.
+  `orders-api-1.tn`, `validate-api-1.tn`) import `rest.tn`.
 - Bindings keyed per schema (`TsonBindings.bySchema`) must key both identities; a protocol reached through `binds` and held
   as a tree is refused by `TsonServiceDescription` naming the fix
   (`TsonServiceDescriptionExternTest.aProtocolLeftUnboundWithoutTheLibrariesIsRefused`).

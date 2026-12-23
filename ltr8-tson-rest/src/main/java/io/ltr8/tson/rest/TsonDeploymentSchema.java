@@ -37,7 +37,7 @@ public final class TsonDeploymentSchema {
      * checks the text against where it loads {@link #LIBRARY}. An edit to the document changes it; {@code
      * TsonDeploymentTest} names the digest to write.
      */
-    public static final String SHA256 = "460865ebbe7e5093969501dcc857d430d5d5a501504f098db5d47e50b9cdb9f4";
+    public static final String SHA256 = "101a21603a333c1631169b18769152b725cae065be1ed8c36b30073d4cb13989";
 
     /**
      * {@code deployment.tn} as a library: its packaged text, and the records its entries bind to, {@code

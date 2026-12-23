@@ -23,8 +23,7 @@ touches, and the schema-language rules that read like bugs when they bite. Curre
   schema map of the same name is open to every importer and only a member path two schemas declare collides
   (`design/service-description.md`, "One root name per schema"). `service.tn` declares everything, annotations included,
   under `service`, `rest.tn` under `rest`, `problem.tn` under `problem` and `deployment.tn` under `deployment`, each
-  reserved only against a root that is no schema map (measured for `service` and `rest`, and the spec's rule for the
-  other two), and each names its own entries by the same path from inside the
+  reserved only against a root that is no schema map, and each naming its own entries by the same path from inside the
   map. A bound class's `@Typename` is the qualified name (`problem.details`, `deployment.descriptor`).
 - An optional field is `name?: T`; `name: T?` is a required field admitting `_`. A `text` field accepts any token.
   A `pattern` is I-Regexp and `^`/`$` are literal characters.
@@ -52,9 +51,8 @@ of `!!import`s, and a document is a schema exactly when its root is tagged `!sch
 }
 ```
 
-A data document imports the schemas it is read under — several are one namespace over their closures, a name two of
-them declare differently being a collision — and its root names its type (`!problem.details { … }`). A directive past
-the header is a parse error.
+A data document imports the schemas it is read under, several being one namespace over their closures (a name two of
+them declare differently is a collision), and its root names its type (`!problem.details { … }`).
 
 **A schema's namespace is its own entries and its import closure's, and nothing else.** There is no ladder and no
 level: any schema may declare a constructor or a namespace type, and an import crosses no level
@@ -62,11 +60,17 @@ level: any schema may declare a constructor or a namespace type, and an import c
 entries, so `text` there is an unresolved reference with no word about where `text` lives (`UPSTREAM.md` carries the
 message).
 
-**A document imports every document whose names it writes, the kernel included.** `meta.tn` is imported wherever the
-document writes a kernel name (`text`, `boolean`, `@doc`, `enum`, `set`, or a `meta.`, `unicode.` or `atom.` path), even
-when another import already brings it. Each library is imported for the names it declares, and nothing is named through
-a transitive import. It pairs with the dependency rule: every library a document of ours imports is declared by the
-module that owns the file (`ltr8-tson-rest/CLAUDE.md`).
+**A document imports each document whose names it writes, or a document that exists to bring them.** That is a bundle the
+document's own project owns, or a layer whose contract includes the one beneath it: `rest.tn` brings `service.tn`, so a
+description imports `rest.tn` alone, and a protocol-only description imports `service.tn`. A document never relies on a
+document imported for another purpose happening to import one: `problem.tn` brings `net.tn`, but a document writing `uri`
+imports `net.tn` itself. The kernel is in every closure, so `meta.tn` is imported only by a document that imports nothing
+else. A document imports nothing it does not use. The reason is that a document imported for something else may change what
+it imports (`core.tn` is a bundle that declares nothing), whereas a layer's or a bundle's import of another document is its
+contract. A bundle is project-specific: this project names each document's imports and owns none, and a consumer may build a
+bundle of what it uses and import that alone, the expected shape for a single import. It pairs with the dependency rule:
+every library a document of ours imports is declared by the module that owns the file (`ltr8-tson-rest/CLAUDE.md`). A
+directive past the header is a parse error.
 
 **The bundled documents** live under `https://tson.io/2027/41/m/`:
 
@@ -102,8 +106,7 @@ without a full parse, past a schema's document-level `@doc` where it has one.
 
 **Use the `.tn` extension, not `.tn1`**, matching tson-java. By §7.1, `.tn` makes no stability claim, while `.tn1`
 claims TSON version 1 stability and **MUST NOT** be used before that freeze. Renaming a document to `.tn1` at the freeze
-changes its identity, and references pinned during the series do not carry over, so the freeze is a re-pinning of every
-`!!id`, `!!import` and constant here, not a rename.
+changes its identity, so the freeze re-pins every `!!id`, `!!import` and constant here.
 
 **Immutability binds a *published* schema, and nothing here is published yet.** §3.5 makes a schema immutable
 once it is available for someone else to pin, so a document that named it goes on resolving. Until this project is
@@ -128,20 +131,19 @@ subsystem, `<name>` the schema, and **no version in the name**. That covers `pro
 application (`schemas.example.com/…/app/`) is not project-owned and keeps its numbered names, deliberately: `order-1.tn`
 beside `order-2.tn` is what `TsonSchemaVersions` exists to route, an application that has published two versions.
 
-**A spec revision moves every identity in the repo**, this project's own and the bundled ones alike, and
-it is one substitution across everything — `.tn` sources, Java constants, test fixtures, `README.md`,
-`SCHEMA-HEADER.md`. Nothing derives the revision from a constant and nothing should: an identity is a literal in
-a published document, which is exactly why `OrderServerTest.identitiesMatchTheConstants` holds the demo schemas'
-literals to the Java constants rather than letting either side interpolate. So the check that the bump is
-complete is that no `2026/<previous>` string survives anywhere, and then a green build — the bundled identities
-move at the same time, so a missed one fails to resolve rather than resolving to something stale. The problem `type`
-URIs under `https://ltr8.io/2026/<revision>/rest/problems/` move with them. **A revision can move more than
-identities** — the header's directives, the path a bundled name is written by — so the substitution is the floor and
-the build is the check. The CI pin of the sibling (`.github/workflows/ci.yml`) moves with a bump too, to the commit
-the new revision is built against. A changed identity is a changed document, so each holder's `SHA256` moves with it (above).
+**A spec revision moves every identity in the repo**, this project's own and the bundled ones alike, and it is one
+substitution across everything — `.tn` sources, Java constants, test fixtures, `README.md`, `SCHEMA-HEADER.md`. Nothing
+derives the revision from a constant and nothing should: an identity is a literal in a published document, which is exactly
+why `OrderServerTest.identitiesMatchTheConstants` holds the demo schemas' literals to the Java constants rather than letting
+either side interpolate. So the check that the bump is complete is that no `2026/<previous>` string survives anywhere, and
+then a green build; a missed bundled identity fails to resolve. The problem `type` URIs under
+`https://ltr8.io/2026/<revision>/rest/problems/` move with them. **A revision can move more than identities** — the header's
+directives, the path a bundled name is written by — so the substitution is the floor and the build is the check. The CI pin
+of the sibling (`.github/workflows/ci.yml`) moves with a bump too, to the commit the new revision is built against. A changed
+identity is a changed document, so each holder's `SHA256` moves with it (above).
 
-The survivor search misses some things. The substitution reaches the orientation files too: the root and module
-`CLAUDE.md`s and `.claude/agents/code-editor.md` carry the identity prefix. Two things carry the revision without a
+The survivor search misses some things. The substitution reaches the root and module `CLAUDE.md`s and
+`.claude/agents/code-editor.md`, which carry the identity prefix. Two things carry the revision without a
 `2026/` string: `tson.version` in `gradle.properties` (the included build ignores it, so only a `-Ptson.published=true`
 build notices a stale one) and prose naming the revision by number, as root `CLAUDE.md`'s "Built against" line does.
 One survivor is deliberate: `ExternProbeTest.anExternAcrossKernelRevisionsIsRefusedByIdentity` names an earlier
@@ -149,7 +151,6 @@ revision's kernel to prove an extern across kernel revisions is refused. The `ts
 published per revision (tson.io's `<revision>/skills/`) and reach a session from outside this repo, so nothing here
 moves them; a session on an earlier revision's skills is taught that revision's header and forms. A bump checks the
 skills in use are the new revision's.
-
 
 ## Traps
 
@@ -186,31 +187,26 @@ skills in use are the new revision's.
   makes a type contract operate on the token's *text*, not on how it was written. A handler that needs
   string-ness says so with a `pattern`, not by assuming `text` means it. Pinned by
   `TsonHttpCodecTest.aTextFieldAcceptsAnyTokenButNotAContainer`.
-- **A schema reserves every root name of its import closure:** each library it imports or reaches through another schema
-  (`problem.tn` brings `net.tn`'s, so `order-1.tn` cannot declare `uri` or `host`). A name two
-  documents of one closure declare is a collision wherever declared, named or not, and the importer
-  cannot fix it ([TSON-SCHEMA] §2.2.3). The closure holds the roots of `meta.tn` and of each library imported: `text`,
-  `schema`, `int64`, `bytes`, `uuid_type`, `uuid`, `email`, `host`, `uri`, `uri_reference`, `media_type`, and `title` and
-  `comment` under `docs.tn`, and the map names `meta`, `atom`, `unicode`, `numeric`, `net`, `binary`, `http`; `date` and
-  `temporal` only where `temporal.tn` is imported. A schema importing `policy.tn`, as `deployment.tn` does, reserves the map
-  name `policy` too. So an application type is never named after one. The bundled roots are kept to what an author writes, so
-  `record`, `identifier` and `kind` stay free. The libraries declare no sign bounds, no `non_empty_text` and no bare
-  `identifier`, so a schema wanting one declares it — `non_empty_text => !text ^ { min_length: 1 }`, `identifier =>
-  !unicode.identifier_type { continue_add: "-" }` — or writes `meta.identifier`. A schema naming one it never declared fails
-  as *"field 'sku' has an unresolved reference 'non_empty_text'"*, which reads like a typo in the schema and is a library
-  upgrade. A vocabulary this project publishes nests its entries under one map named for itself (`service`, `rest`,
-  `problem`, `deployment`), so it costs an importer one root name (`design/service-description.md`, "The layer: a protocol,
-  and projections of it").
+- **A schema reserves every root name of its import closure** (the invariant above). A name two documents of one closure
+  declare is a collision wherever declared, named or not, and the importer cannot fix it ([TSON-SCHEMA] §2.2.3). The closure
+  holds the roots of `meta.tn` and of each library imported: `text`, `schema`, `int64`, `bytes`, `uuid_type`, `uuid`,
+  `email`, `host`, `uri`, `uri_reference`, `media_type`, and `title` and `comment` under `docs.tn`, and the map names `meta`,
+  `atom`, `unicode`, `numeric`, `net`, `binary`, `http`; `date` and `temporal` only where `temporal.tn` is imported. A schema
+  importing `policy.tn`, as `deployment.tn` does, reserves the map name `policy` too. So an application type is never named
+  after one. The bundled roots are kept to what an author writes, so `record`, `identifier` and `kind` stay free. The
+  libraries declare no sign bounds, no `non_empty_text` and no bare `identifier`, so a schema wanting one declares it —
+  `non_empty_text => !text ^ { min_length: 1 }`, `identifier => !unicode.identifier_type { continue_add: "-" }` — or writes
+  `meta.identifier`. A schema naming one it never declared fails as *"field 'sku' has an unresolved reference
+  'non_empty_text'"*, which reads like a typo in the schema and is a library upgrade.
 
-- **A `pattern` is I-Regexp, and `^`/`$` are not anchors.** The kernel pins `regex` to RFC 9485
-  ([TSON-SCHEMA] §4.2, "pinned to I-Regexp"), whose match is against the **whole** token — so a pattern needs
-  no anchors, and writing them adds two literal characters no token has. It fails in the worst way: the
-  schema compiles, and every value is refused with *"'Latn' does not match the required pattern
-  `^[A-Za-z][A-Za-z_]*$`"* — a message that reads like the value is wrong when the pattern is. Reflex from
-  JSON Schema, which is unanchored and needs them. `rest.tn`'s `rest.header_name` and `rest.path_template`
-  carry patterns here. RFC 9485's classes are stricter than a host engine's: inside `[...]` a `-` is literal only
-  first or last and `[`, `]` and `\` are escaped, while `{` and `}` are literal there and are escaped outside one,
-  written `\\{` in a TSON string. A class of ASCII ranges is how a pattern says ASCII-exact, as `path_template`'s is.
+- **A `pattern` is I-Regexp, and `^`/`$` are not anchors.** The kernel pins `regex` to RFC 9485 ([TSON-SCHEMA] §4.2, "pinned
+  to I-Regexp"), whose match is against the **whole** token — so a pattern needs no anchors, and writing them adds two
+  literal characters no token has. It fails in the worst way: the schema compiles, and every value is refused with *"'Latn'
+  does not match the required pattern `^[A-Za-z][A-Za-z_]*$`"* — a message that reads like the value is wrong when the
+  pattern is. `rest.tn`'s `rest.header_name` and `rest.path_template` carry patterns here. RFC 9485's classes are stricter
+  than a host engine's: inside `[...]` a `-` is literal only first or last and `[`, `]` and `\` are escaped, while `{` and
+  `}` are literal there and are escaped outside one, written `\\{` in a TSON string. A class of ASCII ranges is how a pattern
+  says ASCII-exact, as `path_template`'s is.
 - **A `pattern` judges the folded value, so the fold decides what an ASCII pattern admits.** [TSON-SCHEMA] §5.5 puts a
   text value into its type's `normalization` form first, and every facet, `pattern` included, judges the result.
   `NFKC_CASEFOLD` folds compatibility characters *into* ASCII, so under it a header name spelt with a fullwidth `C`
