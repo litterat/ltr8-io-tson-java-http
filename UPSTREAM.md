@@ -544,3 +544,38 @@ facet picking among a closed vocabulary (§5.5, §5.7), would then want a word o
 **What this project does meanwhile:** writes "sibling" for the typing field only.
 
 **Priority:** low.
+
+### To file: a type reference carries annotations, and no source spelling writes one
+
+**Sections:** [TSON-SCHEMA] §6 (annotations: where a schema declaration admits one, and that the resolver preserves each in
+its authored position), §5.2 (a field's marks), §4.2 (`meta.type_ref`, `meta.type_inline`), §8.1 (resolved output),
+§12.1 (`field-def`, `field-type`, `type-expr`, `type-ref`); [TSON-DATA] §3.1 (annotation placement).
+
+**Kind:** inconsistency between the model and the grammar. §6 adds one annotation position to the type-definition
+grammar: `field-def` takes annotations before the field name, and they annotate the field itself, the
+`meta.record_field`. §12.1 admits none at a type slot: `type-expr` and `type-ref` begin at a name or a bracket, and the
+`@` disambiguation lines commit to a record. Yet tson-java's model gives a type reference annotations of its own
+(`TypeRef.annotations()`, "the annotations written on the reference itself"), and `meta.type_ref` is an atom, a value a
+data document may annotate under [TSON-DATA] §3.1. So the model has a slot the source grammar cannot fill. The spec
+never says what `meta.type_ref`'s annotations are for, or that a source schema leaves them empty.
+
+**The hit.** This project marks a field by which way it crosses an exchange, `@service.read_only` and
+`@service.write_only`. The marks can be written only before the field's key, `@service.read_only id: text`, where they
+land on the field. Written where a reader of the model expects them to bind to the type, `id: @service.read_only text`,
+upstream refuses the schema with a `VALIDATION_ERROR`, "expected a type reference, found '@'", which is what §12.1
+says. Measured by `TsonServiceSchemaTest.aFieldCarriesWhichWayItCrossesAnExchange`: the key-side annotation is on
+`RecordField.annotations()` and the field's `TypeRef.annotations()` stays empty.
+
+**A recommendation:** state one of two things. Either admit an annotation at a type slot and say where it lands (on
+the `meta.type_ref`, so that `id: @service.read_only text` and `id: text` differ in output and in nothing else, per the
+rule that an annotation changes no value's validity), or state that a type reference written in a source schema carries
+no annotations, that a field's marks are the `meta.record_field`'s, and what `meta.type_ref`'s annotations are for (a
+resolved form read as data, §8.1). The second needs no grammar change and answers the reader who finds the empty
+slot.
+
+**What this project does meanwhile:** writes the markers before the field's key and reads only
+`RecordField.annotations()`. The refusal at a type slot is asserted in the same test, so a grammar that admits the
+spelling flips it.
+
+**Priority:** low for this project, since the reader asks only the field's own annotations; the cost is a model slot no
+source can fill.
