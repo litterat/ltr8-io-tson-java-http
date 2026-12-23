@@ -179,7 +179,7 @@ class TsonProblemSchemaTest {
     @Test
     void anAbsentDetailStaysAbsent() {
         TsonHttpCodec codec = new TsonHttpCodec(TsonProblemSchema.tson());
-        TsonProblem problem = TsonProblem.of(TsonHttpException.TYPES + "internal-error", 500, "Internal error", null,
+        TsonProblem problem = TsonProblem.of(TsonHttpException.TYPES + "internal-error", 500, "Internal server error", null,
                 List.of());
         assertEquals(Optional.empty(), problem.detail());
 

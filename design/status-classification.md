@@ -118,11 +118,17 @@ path, a method. Upstream's message is appended only when the value fits, so a lo
 into the body. `TsonSchemaHeaderTest.aRefusalEchoesABoundedPrefixOfWhatTheRequestSupplied` and
 `TsonHttpCodecTest.aPathOrAMethodIsEchoedBoundedly` pin it.
 
-**An unclassified failure at an adapter's boundary is `TsonHttpException.internalError`, type `about:blank`.** `from`'s
-`IllegalStateException` row, an invariant that broke inside the library, answers `…/internal-error`; the two 500s differ
-in type. `TsonHttpCodecTest.anUnclassifiedFailureIsABareInternalError` pins the first. `methodNotAllowed` (405) is the
-other factory an adapter calls, and the application's own business errors, a 409 for example, use the public
-constructors. The demo `ValidatorServer`'s 413 is that demo's own policy.
+**Every 500 has one shape: type `…/rest/problems/internal-error`, title "Internal server error", an `instance` and
+no detail and no diagnostics on the wire.** A bind mismatch, collected or thrown, `from`'s `IllegalStateException` row and
+`TsonHttpException.internalError`, which an adapter answers for an unclassified failure at its boundary, are all built
+by one private builder, and `problem()` drops a 500's detail and diagnostics, so a client learns nothing of the fault.
+The `instance` is a fresh `urn:uuid:` (RFC 9457) minted by `TsonHttpException` for each exception, including a 500 an
+application builds through a public constructor. The cause and detail go to the adapter boundary's log, on a line
+from `TsonHttpException.logMessage` carrying the same id, so a client quotes the id and an operator finds the cause.
+No other status carries an instance, 502 and 504 included. `TsonHttpCodecTest.everyServerFaultIsOneInternalError`
+pins the shape and `TsonHttpCodecTest.everyFiveHundredAndNothingElseCarriesAnInstance` the statuses that carry none.
+`methodNotAllowed` (405) is the other factory an adapter calls, and the application's own business errors, a 409 for
+example, use the public constructors. The demo `ValidatorServer`'s 413 is that demo's own policy.
 
 **`SCHEMA_TOO_LARGE` is a 400 and reads like a 502.** Retrying shrinks a schema no more than it conjures a
 missing one, so a 502 there would advertise a retry that cannot help. It goes with `SCHEMA_NOT_PERMITTED` and

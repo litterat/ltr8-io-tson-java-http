@@ -137,6 +137,11 @@ The entries are in build order.
   Constraint: the framework dependency stops at the adapter and the module is a real JPMS module.
 - [ ] **A JAX-RS adapter** — `MessageBodyReader`/`MessageBodyWriter` and an `ExceptionMapper`, for Quarkus, Helidon MP
   and Jersey. Same constraints as the Spring adapter.
+- [ ] **Give a 502/504 an occurrence id too** — only a 500 carries an `instance`. For: a 502/504 body withholds the
+  account just as a 500's does, and the boundary logs a cause naming the host, so the rule could become "an id wherever
+  `problem()` withholds the account" (`describesThisDeployment()`), minted in `fetchFailure`. Against: a dependency
+  outage repeats identically and is retryable, so a per-occurrence id is worth less. Decide, then change
+  `TsonHttpException`, its Javadoc and `TsonHttpCodecTest.everyFiveHundredAndNothingElseCarriesAnInstance`.
 - [ ] **Enforce declared security at the error boundary** — `TsonRoute.security()` reads the schemes a description declares
   and nothing enforces them. Answer a route with a scheme and no credential for any of them with a `problem.details` at
   401 (and `WWW-Authenticate` for a `rest.auth` scheme, RFC 9110 §11.6.1). Needs a problem type under the problems

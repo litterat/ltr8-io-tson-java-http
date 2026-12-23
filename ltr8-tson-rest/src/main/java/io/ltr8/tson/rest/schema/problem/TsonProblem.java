@@ -45,7 +45,10 @@ public record TsonProblem(Optional<String> type, String title, int status, Optio
                 diagnostics.stream().map(TsonProblemDiagnostic::from).toList());
     }
 
-    /** This problem, identified as having occurred at {@code instance} -- a request path, typically. */
+    /**
+     * This problem, identified as the one occurrence {@code instance} names (RFC 9457 §3.1.5): for a 500, the
+     * {@code urn:uuid:} the boundary's log line carries too.
+     */
     public TsonProblem at(String instance) {
         return new TsonProblem(type, title, status, detail, present(instance), errors);
     }
