@@ -43,12 +43,12 @@ class TsonSchemaVersionsTest {
 
     private static final String V1 = """
             !!id:"https://schemas.example.com/2027/41/app/order-1.tn"
-            !!import:"https://tson.io/2027/41/m/core.tn"
+            !!import:"https://tson.io/2027/41/m/numeric.tn"
             !schema { order => { sku: text  quantity: int32 } }""";
 
     private static final String V2 = """
             !!id:"https://schemas.example.com/2027/41/app/order-2.tn"
-            !!import:"https://tson.io/2027/41/m/core.tn"
+            !!import:"https://tson.io/2027/41/m/numeric.tn"
             !schema { order => { sku: text  quantity: int32  currency: text } }""";
 
     private static final String V1_PROFILE = "orders-1";
@@ -59,7 +59,7 @@ class TsonSchemaVersionsTest {
 
     private static final String MONEY = """
             !!id:"https://schemas.example.com/2027/41/app/money.tn"
-            !!import:"https://tson.io/2027/41/m/core.tn"
+            !!import:"https://tson.io/2027/41/m/numeric.tn"
             !schema { amount => { value: int32  currency: text } }""";
 
     private static final Map<String, String> SCHEMAS = Map.of(V1_ID, V1, V2_ID, V2, MONEY_ID, MONEY);

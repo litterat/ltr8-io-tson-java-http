@@ -1,5 +1,5 @@
 !!id:"https://schemas.example.com/2027/41/experiment/events/lamp-types-1.tn"
-!!import:"https://tson.io/2027/41/m/core.tn"
+!!import:"https://tson.io/2027/41/m/numeric.tn"
 @doc:"""
   The lamp's payload records, shared by its protocol and its wire schema, as orders-types-1.tn is by the
   orders protocol and orders-wire-1.tn. Every exchange takes one record or nothing, and every event carries one.

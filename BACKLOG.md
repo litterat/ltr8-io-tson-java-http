@@ -157,6 +157,11 @@ The entries are in build order.
 
 ## The description
 
+- [ ] **Enforce `@service.read_only` and `@service.write_only`** — The markers record which way a field crosses an
+  exchange (`design/service-description.md`, "A field's direction") and nothing checks them. Recommended shape: a
+  `read_only` field in an exchange's input is refused with a 400 of its own problem type, decided in `TsonHttpException`;
+  a `write_only` field in an output is a server fault, never silently stripped. Open: which annotation position the
+  reader asks, the field's own or its type's.
 - [ ] **A description's own refinement of `rest.operation`** — Decide whether `rest.tn` and `TsonServiceDescription`
   admit an endpoint shape declared in the description itself (`paged_get => rest.operation & { … }`, fixing what every
   paged list shares, its endpoints then written `!paged_get { … }`). Without it a CRUD family is written out operation

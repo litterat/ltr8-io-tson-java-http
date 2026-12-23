@@ -68,7 +68,6 @@ class AffordanceProbeTest {
 
     static final String META = "https://tson.io/2027/41/m/meta.tn";
     static final String NUMERIC = "https://tson.io/2027/41/m/numeric.tn";
-    static final String CORE = "https://tson.io/2027/41/m/core.tn";
     static final String HTTP_TN = "https://tson.io/2027/41/m/http.tn";
     static final String LAYER_ID = "https://schemas.example.com/2027/41/affordance/layer-1.tn";
     static final String INSTANCE_ID = "https://schemas.example.com/2027/41/affordance/instance-1.tn";
@@ -142,9 +141,12 @@ class AffordanceProbeTest {
     static final String INSTANCE_SCHEMA = "!!id:\"" + INSTANCE_ID + "\"\n!!import:\"" + META + "\"\n!!import:\"" + HTTP_TN
             + "\"\n!!import:\"" + LAYER_ID + "\"\n!schema {\n  " + CONCRETE + "\n" + INSTANCE + "\n}";
 
-    /** A description importing the layer and core, declaring {@code order} and {@code heat}, then {@code entries}. */
+    /**
+     * A description importing the layer and {@code numeric.tn}, declaring {@code order} and {@code heat}, then {@code
+     * entries}.
+     */
     static String schema(String... entries) {
-        return "!!id:\"" + ID + "\"\n!!import:\"" + LAYER_ID + "\"\n!!import:\"" + CORE + "\"\n!schema {\n"
+        return "!!id:\"" + ID + "\"\n!!import:\"" + LAYER_ID + "\"\n!!import:\"" + NUMERIC + "\"\n!schema {\n"
                 + "  order => { sku: text }\n  heat => { celsius: int32 }\n" + String.join("\n", entries) + "\n}";
     }
 

@@ -40,6 +40,8 @@ the protocol belongs to the projection.
   field: `orders.exchanges.place_order`. A namespace's `key_type` is required and an identifier family.
 - `@service.safe`, `@service.idempotent` and `@service.destructive` are facts of an exchange, written before its key in
   the protocol; safe implies idempotent, safe and destructive exclude each other, and nothing derives one from a verb.
+- `@service.read_only` and `@service.write_only` are field markers (`@meta.annotation void`), not facts of an exchange;
+  see "A field's direction" below.
 - A schema entry has two annotation positions and they land in different places.
 
 ## A schema exports a namespace; data refers into one
@@ -164,6 +166,14 @@ reordered or must be confirmed first. `safe` and `idempotent` are RFC 9110's wor
 the other two do not state. No verb implies it, since a `DELETE` may cancel a reservation and a `POST` may wipe a table.
 It excludes `@service.safe`, and the reader refuses an exchange marked both, a bound protocol's exempted ones included.
 A projection checks its verb against these facts and never derives them (`design/http-projection.md`, "Verb checks").
+
+## A field's direction
+
+`@service.read_only` and `@service.write_only` mark which way a field crosses an exchange, from the client's side. A
+`read_only` field is written by the service and read by a client, and is never sent in an exchange's input; a `write_only`
+field is sent by a client in an input and is never returned in an output. Written before a field's key, the marker lands on
+the field (`RecordField.annotations()`), not on the record; `TsonServiceSchemaTest.aFieldCarriesWhichWayItCrossesAnExchange`
+reads them back. Nothing enforces them: the reader, the codec and the adapters ignore them (`BACKLOG.md`).
 
 ## Documentation, and the two annotation positions
 

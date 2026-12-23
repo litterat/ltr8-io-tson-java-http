@@ -143,5 +143,17 @@
 
     @doc:"The exchange has an effect a caller cannot undo, so a caller confirms it first; it excludes `@service.safe`."
     destructive => @meta.annotation void
+
+    @doc:"""
+      Which way a field of a payload type crosses an exchange, stated from the client's side and independent of any
+      transport, as a bare marker before the field's key: `{ @service.read_only id: text  sku: text }`. A
+      `read_only` field is one the service writes and a client reads, and a client never sends it in an exchange's
+      input: an order's `id`, which the service assigns. A `write_only` field is one a client sends in an input and
+      the service never returns in an output: a password. A field marked neither crosses both ways.
+      """
+    read_only   => @meta.annotation void
+
+    @doc:"A field a client sends in an exchange's input and the service never returns in an output; see `read_only`."
+    write_only  => @meta.annotation void
   }
 }

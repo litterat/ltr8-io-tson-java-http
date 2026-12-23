@@ -42,7 +42,7 @@ class ProtocolMapTest {
         return """
         !!id:"%s"
         !!import:"%s"
-        !!import:"https://tson.io/2027/41/m/core.tn"
+        !!import:"https://tson.io/2027/41/m/numeric.tn"
         !schema {
           order     => { sku: text  quantity: int32 }
           order_ref => { id: text }

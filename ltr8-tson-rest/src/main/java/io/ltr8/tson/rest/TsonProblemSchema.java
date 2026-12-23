@@ -45,7 +45,7 @@ public final class TsonProblemSchema {
      * the text against where it loads {@link #LIBRARY}. An edit to the document changes it; {@code
      * TsonProblemSchemaTest} names the digest to write.
      */
-    public static final String SHA256 = "563949d554788eb9a1de5207f11f9845461225f57af04ad5ff39d08674050eba";
+    public static final String SHA256 = "cd02282384ca7c5f10456f933c119ea73c2969f7adb435722cb92dbae5f4eb02";
 
     /**
      * {@code problem.tn} as a library: its packaged text, and the wire records its entries bind to, {@code
@@ -58,7 +58,8 @@ public final class TsonProblemSchema {
 
     /**
      * The libraries a consumer reading or writing error bodies adds after the standard ones, in import order:
-     * {@link #LIBRARY} alone, since {@code problem.tn} imports only core.tn.
+     * {@link #LIBRARY} alone, since {@code problem.tn} imports only standard libraries, {@code numeric.tn} and {@code
+     * net.tn}.
      */
     public static final List<TsonLibrary> LIBRARIES = List.of(LIBRARY);
 

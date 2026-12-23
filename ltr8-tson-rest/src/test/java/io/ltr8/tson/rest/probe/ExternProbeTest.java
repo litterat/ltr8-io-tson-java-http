@@ -47,10 +47,10 @@ import java.util.Optional;
 
 import static io.ltr8.tson.rest.ExternExamples.API;
 import static io.ltr8.tson.rest.ExternExamples.BASE;
-import static io.ltr8.tson.rest.ExternExamples.CORE;
 import static io.ltr8.tson.rest.ExternExamples.DESCRIPTION;
 import static io.ltr8.tson.rest.ExternExamples.ERRORS;
 import static io.ltr8.tson.rest.ExternExamples.KEYS;
+import static io.ltr8.tson.rest.ExternExamples.META;
 import static io.ltr8.tson.rest.ExternExamples.ORDER_1;
 import static io.ltr8.tson.rest.ExternExamples.ORDER_1_SOURCE;
 import static io.ltr8.tson.rest.ExternExamples.ORDER_2;
@@ -93,7 +93,7 @@ class ExternProbeTest {
     static final String REFUSED_HOST = "https://evil.example.org/x.tn";
 
     /** A schema whose record has a field typed by an extern of {@code order-1.tn}'s {@code order}. */
-    static final String ENVELOPE_SOURCE = "!!id:\"" + ENVELOPE + "\"\n!!import:\"" + CORE + "\"\n" + """
+    static final String ENVELOPE_SOURCE = "!!id:\"" + ENVELOPE + "\"\n!!import:\"" + META + "\"\n" + """
             !schema {
               order_v1 => !meta.extern { schema: "%s"  type: order }
               envelope => { id: text  body: order_v1 }
@@ -146,7 +146,7 @@ class ExternProbeTest {
 
         TsonSchema linked = tson.loader().resolveLinked(API);
         assertEquals(new Extern(SchemaReference.parse(ORDER_1), "order"), linked.entries().get("order_v1"));
-        assertEquals(List.of(SchemaReference.parse(TsonRestSchema.ID).identity(), SchemaReference.parse(CORE).identity(),
+        assertEquals(List.of(SchemaReference.parse(TsonRestSchema.ID).identity(), SchemaReference.parse(META).identity(),
                 SchemaReference.parse(ORDER_1).identity(), SchemaReference.parse(ORDER_2).identity(),
                 SchemaReference.parse(ERRORS).identity(), SchemaReference.parse(KEYS).identity()), linked.dependencies());
         ExternTarget.Landing v2 = linked.landing("order_v2").orElseThrow();
@@ -357,7 +357,7 @@ class ExternProbeTest {
      */
     @Test
     void anExternsSchemaIsRefusedAsAnImportIs() {
-        String externing = "!!id:\"" + BASE + "externing-1.tn\"\n!!import:\"" + CORE + "\"\n!schema {\n  ext => "
+        String externing = "!!id:\"" + BASE + "externing-1.tn\"\n!!import:\"" + META + "\"\n!schema {\n  ext => "
                 + "!meta.extern { schema: \"" + REFUSED_HOST + "\"  type: order }\n}";
         String importing = "!!id:\"" + BASE + "importing-1.tn\"\n!!import:\"" + REFUSED_HOST + "\"\n!schema {\n  y =>"
                 + " { a: text }\n}";
@@ -397,7 +397,7 @@ class ExternProbeTest {
      */
     @Test
     void anExternAcrossKernelRevisionsIsRefusedByIdentity() {
-        String crossing = "!!id:\"" + BASE + "crossing-1.tn\"\n!!import:\"" + CORE + "\"\n!schema {\n  ext => "
+        String crossing = "!!id:\"" + BASE + "crossing-1.tn\"\n!!import:\"" + META + "\"\n!schema {\n  ext => "
                 + "!meta.extern { schema: \"https://tson.io/2026/39/m/meta.tn\"  type: type_name }\n}";
         Map<String, String> library = library(DESCRIPTION);
         library.put(BASE + "crossing-1.tn", crossing);

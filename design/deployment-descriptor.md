@@ -30,10 +30,10 @@ under, and the spec publishes `policy.tn` (`https://tson.io/2027/41/m/policy.tn`
 policy's vocabulary, a library of `ltr8-tson-policy` and no standard library. Its entries are members of a schema map
 `policy` nested in its root (`policy => !schema { … }`), so each is written by path: `policy.restriction_level`,
 `policy.token_policy`, `policy.identifier_policy`, `policy.limit`, `policy.limits`, and `policy.processor`, the shape a
-deployment writes its policy in and a processor reports it in. `deployment.tn` imports `core.tn`, which brings `host`, and
-`policy.tn`, and both ends are a `policy.processor`: the descriptor states one and the profile publishes one. A descriptor is
-a data document that imports `deployment.tn` and whose root is `!deployment.descriptor { … }`. The argument is in
-`deployment.tn`'s own `@doc`; the short form:
+deployment writes its policy in and a processor reports it in. `deployment.tn` imports `numeric.tn`, `net.tn` (which brings
+`host`) and `policy.tn`, and both ends are a `policy.processor`: the descriptor states one and the profile publishes one. A
+descriptor is a data document that imports `deployment.tn` and whose root is `!deployment.descriptor { … }`. The argument is
+in `deployment.tn`'s own `@doc`; the short form:
 
 - **Not a schema.** An artifact declaring its own strictness chooses its own check, and §3.5's immutability
   means raising a level mints a new identity, so every document pinning the old one keeps the old policy.

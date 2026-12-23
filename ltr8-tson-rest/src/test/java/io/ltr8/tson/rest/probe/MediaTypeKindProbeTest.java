@@ -35,15 +35,15 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * <p>The answer measured: yes. One namespace per schema lets a layer import {@code http.tn} and either name its {@code
  * media_type} or apply {@code !http.media_type_type} itself, and the value binds to a {@link String} or a {@link
  * MediaType} alike. What a layer cannot do is declare a {@code media_type} of its own beside {@code http.tn}'s, or have
- * a schema importing core and it: two declarations of one name in one closure collide. A kind slot over {@code
+ * a schema importing {@code http.tn} and it: two declarations of one name in one closure collide. A kind slot over {@code
  * http.media_type_type} resolves too, and holds a type's name, never a value: a quoted token there is read as the
  * reference its text spells, so {@code "application/json"} is refused as no name.
  */
 class MediaTypeKindProbeTest {
 
     static final String META = "https://tson.io/2027/41/m/meta.tn";
-    static final String CORE = "https://tson.io/2027/41/m/core.tn";
     static final String HTTP_TN = "https://tson.io/2027/41/m/http.tn";
+    static final String NET = "https://tson.io/2027/41/m/net.tn";
     static final String LAYER_ID = "https://schemas.example.com/2027/41/media/layer-1.tn";
     static final String ID = "https://schemas.example.com/2027/41/media/s-1.tn";
 
@@ -133,17 +133,17 @@ class MediaTypeKindProbeTest {
         String metaOnly = layer("mt => !http.media_type_type {}  ep => { media_types?: [mt] }");
         assertEquals("'mt': '!http.media_type_type' names no entry of this schema's namespace -- its own entries and "
                         + "every entry its !!imports bring in (§3.3.1)",
-                only(tson(metaOnly, governed("\"application/json\"", CORE), Ep.class).validateSchema(metaOnly)).message());
+                only(tson(metaOnly, governed("\"application/json\"", META), Ep.class).validateSchema(metaOnly)).message());
 
         String applying = layer("mt => !http.media_type_type {}  ep => { media_types?: [mt] }", HTTP_TN);
-        Tson tson = tson(applying, governed("\"application/json\"", CORE), Ep.class);
+        Tson tson = tson(applying, governed("\"application/json\"", META), Ep.class);
         assertEquals(List.of(), tson.validateSchema(applying));
-        assertEquals(List.of(), tson.validateSchema(governed("\"application/json\"", CORE)));
+        assertEquals(List.of(), tson.validateSchema(governed("\"application/json\"", META)));
         assertEquals(List.of("application/json"), assertInstanceOf(Ep.class, heldEp(tson)).mediaTypes());
 
         String ownName = layer("media_type => !http.media_type_type {}  ep => { media_types?: [media_type] }", HTTP_TN);
         assertEquals("'media_type' collides with an entry of the same name brought in by !!import",
-                only(tson(ownName, governed("\"application/json\"", CORE), Ep.class).validateSchema(ownName)).message());
+                only(tson(ownName, governed("\"application/json\"", META), Ep.class).validateSchema(ownName)).message());
     }
 
     // ── case 2: the layer imports http.tn's media_type ───────────────────────────────────────────────────────────
@@ -156,22 +156,22 @@ class MediaTypeKindProbeTest {
     @Test
     void aLayerImportsHttpTnsMediaType() {
         String importing = layer("ep => { media_types?: [media_type] }", HTTP_TN);
-        Tson tson = tson(importing, governed("\"application/json\"", CORE), Ep.class);
+        Tson tson = tson(importing, governed("\"application/json\"", META), Ep.class);
         assertEquals(List.of(), tson.validateSchema(importing));
-        assertEquals(List.of(), tson.validateSchema(governed("\"application/json\"", CORE)));
+        assertEquals(List.of(), tson.validateSchema(governed("\"application/json\"", META)));
         Ep ep = assertInstanceOf(Ep.class, heldEp(tson));
         assertEquals(List.of("application/json"), ep.mediaTypes());
 
-        Tson typed = tson(importing, governed("\"application/json\"", CORE), MediaEp.class);
-        assertEquals(List.of(), typed.validateSchema(governed("\"application/json\"", CORE)));
+        Tson typed = tson(importing, governed("\"application/json\"", META), MediaEp.class);
+        assertEquals(List.of(), typed.validateSchema(governed("\"application/json\"", META)));
         assertEquals("application/json",
                 assertInstanceOf(MediaEp.class, heldEp(typed)).mediaTypes().getFirst().toString());
 
-        String noSlash = governed("\"not a media type\"", CORE);
+        String noSlash = governed("\"not a media type\"", META);
         assertTrue(only(tson(importing, noSlash, Ep.class).validateSchema(noSlash)).message()
                 .endsWith("'media_type': \"not a media type\" is not a media type: it has no '/', and a media type is a "
                         + "type and a subtype"));
-        String parameters = governed("\"text/html; charset=utf-8\"", CORE);
+        String parameters = governed("\"text/html; charset=utf-8\"", META);
         assertTrue(only(tson(importing, parameters, Ep.class).validateSchema(parameters)).message()
                 .endsWith("'media_type': \"text/html; charset=utf-8\" carries parameters, and this type admits a media "
                         + "type without them (allow_parameters: false)"));
@@ -189,19 +189,19 @@ class MediaTypeKindProbeTest {
      */
     @Test
     void kindOfMediaTypeTypeHoldsATypeName() {
-        Tson tson = tson(KIND_LAYER, governed("media_type", CORE), KindEp.class);
+        Tson tson = tson(KIND_LAYER, governed("media_type", HTTP_TN), KindEp.class);
         assertEquals(List.of(), tson.validateSchema(KIND_LAYER));
-        assertEquals(List.of(), tson.validateSchema(governed("media_type", CORE)));
+        assertEquals(List.of(), tson.validateSchema(governed("media_type", HTTP_TN)));
         KindEp ep = assertInstanceOf(KindEp.class, heldEp(tson));
         assertEquals(List.of("media_type"), ep.mediaTypes().stream().map(TypeRef::name).toList());
 
-        String host = governed("host", CORE);
+        String host = governed("host", NET);
         assertEquals("'x' at /one/media_types/0 wants the name of a type whose value is of 'http.media_type_type' (a "
                         + "member of 'meta.ref<http.media_type_type>'), and 'host' is an entry whose body is built by "
                         + "'net.host_type', which is no 'http.media_type_type'",
                 only(tson(KIND_LAYER, host, KindEp.class).validateSchema(host)).message());
 
-        String literal = governed("\"application/json\"", CORE);
+        String literal = governed("\"application/json\"", META);
         String refused = only(tson(KIND_LAYER, literal, KindEp.class).validateSchema(literal)).message();
         assertEquals("'x': the body is no value of the type 'eps' -- at /one/media_types/0: "
                 + "'meta.ref<http.media_type_type>': \"application/json\" is no reference -- \"application/json\" is no "
@@ -220,7 +220,7 @@ class MediaTypeKindProbeTest {
      */
     @Test
     void aTaggedApplicationAtAKindSlotIsRefusedThroughTheTagEventsToString() {
-        String tagged = governed("!meta.apply { head: order  arguments: [order] }", CORE);
+        String tagged = governed("!meta.apply { head: order  arguments: [order] }", META);
         Diagnostic problem = only(tson(KIND_LAYER, tagged, KindEp.class).validateSchema(tagged));
         assertEquals(Diagnostic.Code.SCHEMA_ERROR, problem.code());
         assertTrue(problem.message().contains("at /one/media_types/0: expected a type's name, found TypeRef[name="
@@ -238,14 +238,15 @@ class MediaTypeKindProbeTest {
     @Test
     void aKernelKindHoldsATypeNameAndRefusesAMediaTypeValue() {
         for (String name : List.of("media_type", "host")) {
-            Tson tson = tson(ATOM_KIND_LAYER, governed(name, CORE), KindEp.class);
+            String library = name.equals("host") ? NET : HTTP_TN;
+            Tson tson = tson(ATOM_KIND_LAYER, governed(name, library), KindEp.class);
             assertEquals(List.of(), tson.validateSchema(ATOM_KIND_LAYER));
-            assertEquals(List.of(), tson.validateSchema(governed(name, CORE)));
+            assertEquals(List.of(), tson.validateSchema(governed(name, library)));
             KindEp ep = assertInstanceOf(KindEp.class, heldEp(tson));
             assertEquals(List.of(name), ep.mediaTypes().stream().map(TypeRef::name).toList());
         }
 
-        String record = governed("order", CORE);
+        String record = governed("order", META);
         assertEquals("'x' at /one/media_types/0 wants the name of a type whose value is of 'meta.atom' (a member of "
                         + "'meta.ref<meta.atom>'), and 'order' is an entry whose body is built by 'meta.record', which "
                         + "is no 'meta.atom'",
@@ -256,7 +257,7 @@ class MediaTypeKindProbeTest {
                         + "schema or its imports",
                 only(tson(ATOM_KIND_LAYER, unimported, KindEp.class).validateSchema(unimported)).message());
 
-        String literal = governed("\"application/json\"", CORE);
+        String literal = governed("\"application/json\"", META);
         Diagnostic problem = only(tson(ATOM_KIND_LAYER, literal, KindEp.class).validateSchema(literal));
         assertEquals(Diagnostic.Code.SCHEMA_ERROR, problem.code());
         assertEquals("'x': the body is no value of the type 'eps' -- at /one/media_types/0: 'meta.ref<meta.atom>': "
@@ -264,8 +265,11 @@ class MediaTypeKindProbeTest {
                 + "index 11 cannot appear in an identifier", problem.message());
     }
 
-    /** A schema importing core, typing one field by the kind and one by the type. */
-    static final String ORDINARY = head(ID, CORE)
+    /**
+     * A schema importing {@code http.tn}, typing one field by the kind and one by the type, and {@code net.tn}, so the
+     * data document's {@code host} names a type of the closure that is no media type.
+     */
+    static final String ORDINARY = head(ID, HTTP_TN, NET)
             + "!schema { pick => { m: [meta.ref<http.media_type_type>] }  value => { m: [media_type] } }";
 
     static String pick(String root, String value) {
@@ -319,12 +323,12 @@ class MediaTypeKindProbeTest {
 
     /**
      * <b>The {@code text_type} compromise still reads, and the value is a {@link String}</b> -- but only where nothing
-     * else in the closure declares {@code media_type}: a schema importing it and core meets the collision. Bound
+     * else in the closure declares {@code media_type}: a schema importing it and {@code http.tn} meets the collision. Bound
      * through the schema's {@code eps} entry and read as a tree under the layer alike, and a record value standing as
      * an entry of its own ({@code x => !ep { … }}) is a value entry.
      */
     @Test
-    void theTextTypeCompromiseReadsAsAStringAndCollidesWithCore() {
+    void theTextTypeCompromiseReadsAsAStringAndCollidesWithHttpTn() {
         String schema = governed("\"application/json\"");
         Tson tson = tson(TEXT_LAYER, schema, Ep.class);
         assertEquals(List.of(), tson.validateSchema(TEXT_LAYER));
@@ -340,8 +344,8 @@ class MediaTypeKindProbeTest {
         TsonAtom atom = assertInstanceOf(TsonAtom.class, tree.at("/media_types/0"));
         assertEquals("application/json", assertInstanceOf(String.class, atom.value()));
 
-        String withCore = governed("\"application/json\"", CORE);
-        assertTrue(only(tson(TEXT_LAYER, withCore, Ep.class).validateSchema(withCore)).message()
+        String withHttp = governed("\"application/json\"", HTTP_TN);
+        assertTrue(only(tson(TEXT_LAYER, withHttp, Ep.class).validateSchema(withHttp)).message()
                 .startsWith("'media_type' is declared by two different schemas reached through !!import"));
 
         String direct = head(ID, LAYER_ID) + "!schema { x => !ep { media_types: [\"application/json\"] } }";

@@ -27,9 +27,15 @@ tasks.named<ProcessResources>("processDemoResources") {
 
 configurations["demoImplementation"].extendsFrom(configurations["api"], configurations["implementation"])
 // temporal.tn's library, which is no standard library: the validator's per-request processor composes it, so a pasted
-// schema importing temporal.tn, and a schemaless !date, are judged as the page's examples expect. tson-java's own.
+// schema importing temporal.tn, and a schemaless !date, are judged as the page's examples expect. The library of every
+// other document a demo file imports is declared here too: numeric.tn's, which the shared order-1.tn and validate-1.tn
+// import, and net.tn's and uuid.tn's, which the page's example schema imports beside numeric.tn and temporal.tn.
+// tson-java's own modules.
 dependencies {
     "demoImplementation"("io.ltr8:ltr8-tson-temporal:${property("tson.version")}")
+    "demoImplementation"("io.ltr8:ltr8-tson-numeric:${property("tson.version")}")
+    "demoImplementation"("io.ltr8:ltr8-tson-internet:${property("tson.version")}")
+    "demoImplementation"("io.ltr8:ltr8-tson-uuid:${property("tson.version")}")
 }
 configurations["demoRuntimeOnly"].extendsFrom(configurations["runtimeOnly"])
 

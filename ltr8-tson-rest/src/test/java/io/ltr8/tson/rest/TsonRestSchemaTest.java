@@ -59,7 +59,7 @@ class TsonRestSchemaTest {
 
     private static final String ORDER = """
             !!id:"https://schemas.example.com/2027/41/app/order-1.tn"
-            !!import:"https://tson.io/2027/41/m/core.tn"
+            !!import:"https://tson.io/2027/41/m/numeric.tn"
             !!import:"https://tson.io/2027/41/io/ltr8/rest/problem.tn"
             !schema {
               non_empty_text => !text ^ { min_length: 1 }
@@ -73,7 +73,7 @@ class TsonRestSchemaTest {
             !!import:"https://tson.io/2027/41/io/ltr8/rest/rest.tn"
             !!import:"https://schemas.example.com/2027/41/app/order-1.tn"
             !!import:"https://tson.io/2027/41/io/ltr8/rest/problem.tn"
-            !!import:"https://tson.io/2027/41/m/core.tn"
+            !!import:"https://tson.io/2027/41/m/meta.tn"
             !schema {
               schema_ref => { schemaPath: text }
 
@@ -239,7 +239,8 @@ class TsonRestSchemaTest {
         assertTrue(names.containsAll(Set.of("rest", "rest.projection", "rest.verb", "rest.auth", "service.protocol")),
                 "" + names);
         assertEquals(Set.of("service.signature", "service.exchange", "service.exchanges", "service.protocol",
-                "service.exchange_name", "service.summary", "service.safe", "service.idempotent", "service.destructive"),
+                "service.exchange_name", "service.summary", "service.safe", "service.idempotent", "service.destructive",
+                "service.read_only", "service.write_only"),
                 names.stream().filter(name -> name.startsWith("service.")).collect(Collectors.toSet()));
     }
 
@@ -284,7 +285,7 @@ class TsonRestSchemaTest {
     private static Tson rivalOver(List<TsonLibrary> layers) {
         String text = """
                 !!id:"https://schemas.example.com/2027/41/rival.tn"
-                !!import:"https://tson.io/2027/41/m/core.tn"
+                !!import:"https://tson.io/2027/41/m/meta.tn"
                 !schema {
                   rival => { name: text }
                 }""";
@@ -461,7 +462,8 @@ class TsonRestSchemaTest {
             !!id:"https://schemas.example.com/2027/41/app/orders-api-1.tn"
             !!import:"https://tson.io/2027/41/io/ltr8/rest/rest.tn"
             !!import:"https://schemas.example.com/2027/41/app/order-1.tn"
-            !!import:"https://tson.io/2027/41/m/core.tn"
+            !!import:"https://tson.io/2027/41/m/numeric.tn"
+            !!import:"https://tson.io/2027/41/m/net.tn"
             !schema {
               page       => <T> { items: [T]  next?: uri  total: int32 }
               order_page => page<order>
@@ -523,7 +525,7 @@ class TsonRestSchemaTest {
     /**
      * <b>Everything a client needs to resolve the contract</b>: the description and its imports transitively, {@code
      * rest.tn} and the {@code service.tn} it imports among them. The standard libraries are excluded -- every
-     * implementation has them, and a service publishing {@code core.tn} would be claiming ownership of something it
+     * implementation has them, and a service publishing {@code numeric.tn} would be claiming ownership of something it
      * does not own.
      */
     @Test

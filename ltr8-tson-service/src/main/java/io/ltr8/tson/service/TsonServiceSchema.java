@@ -65,7 +65,7 @@ public final class TsonServiceSchema {
      * the text against where it loads {@link #LIBRARY}. An edit to the document changes it; {@code
      * TsonServiceSchemaTest} names the digest to write.
      */
-    public static final String SHA256 = "95e26a8624108cf3c36fbb4e1866654056fbf80b182a316fa282b435a980990e";
+    public static final String SHA256 = "30df6063e93f1a725c44c6445c4b8c36b9dd62a091cc9d279c3b8a7cab37f168";
 
     /**
      * {@code service.tn} as a library: its packaged text, and the classes its records bind to, {@code

@@ -139,7 +139,8 @@ These types belong in the **application's** schema, importing `problem.tn`: `ltr
 the service owns "SKU not found".
 
 - **Imports are transitive, but name what you use anyway.** `order-1.tn` would get `text` through `problem.tn`; name
-  `core.tn` too. A collision is judged by the *declaring schema's identity*, so naming a dependency twice is no error.
+  `numeric.tn` and `net.tn` too. A collision is judged by the *declaring schema's identity*, so naming a dependency
+  twice is no error.
 - **`errors` stays data-level.** `problem.details` declares it optional, and a business failure omits it and carries
   its own fields; the boundary writes it on every problem it renders. They never co-occur: validation is a gate. A
   bound business error still has an `errors` component, since a class bound for reading has one per field: the demos'

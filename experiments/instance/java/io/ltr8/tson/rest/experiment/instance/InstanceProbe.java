@@ -61,7 +61,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
  * vocabulary as two imports, through a schema of the deployment's own, or through a description that imports the
  * vocabulary itself, and each reads cold and warm, every reference delivered. Either of the last two routes costs a
  * description's closure {@code instance.tn} and the root name {@code instance}, where {@code deployment.tn} would cost
- * {@code deployment.tn}, {@code policy.tn} and {@code core.tn}'s root names. The vocabulary spelled under the {@code
+ * {@code deployment.tn}, {@code policy.tn} and their root names. The vocabulary spelled under the {@code
  * deployment} root merges with {@code deployment.tn} and collides where both declare a member. The key
  * admits every concrete path written and refuses a template, a relative path, a query, a fragment, a non-ASCII or
  * space-holding path, a bare {@code %} and the empty key. A path answering two verbs is one object, a path listed twice
@@ -243,9 +243,10 @@ class InstanceProbe {
      * <b>A description importing {@code instance.tn} gains that schema in its closure and the reserved root name
      * {@code instance}, and nothing else</b>, since {@code rest.tn}, which the vocabulary imports, is in its closure
      * already. Importing {@code deployment.tn} instead adds {@code deployment.tn} and {@code policy.tn} to the orders
-     * closure, which holds {@code core.tn} already; a minimal description importing it loses {@code core.tn}'s root names
-     * ({@code title}; {@code date} is {@code temporal.tn}'s, which {@code core.tn} does not import) and the roots {@code
-     * deployment} and {@code policy}. A root declared as a schema map is open under either. {@code media_type} is
+     * closure, which holds {@code numeric.tn} and {@code net.tn}, the libraries {@code deployment.tn} imports, already;
+     * a minimal description importing it loses the roots {@code deployment} and {@code policy}, and neither {@code
+     * title}, {@code docs.tn}'s, nor {@code date}, {@code temporal.tn}'s, since {@code deployment.tn} imports neither.
+     * A root declared as a schema map is open under either. {@code media_type} is
      * refused under both, being {@code http.tn}'s, which {@code rest.tn} imports.
      */
     @Test
@@ -278,10 +279,10 @@ class InstanceProbe {
         assertEquals(List.of(collides("instance")), declaring(INSTANCE_ID, "instance => text"));
         assertEquals(List.of(collides("media_type")), declaring(INSTANCE_ID, "media_type => text"));
 
-        for (String reserved : List.of("title", "deployment", "policy", "media_type")) {
+        for (String reserved : List.of("deployment", "policy", "media_type")) {
             assertEquals(List.of(collides(reserved)), declaring(TsonDeploymentSchema.ID, reserved + " => text"));
         }
-        for (String admitted : List.of("date => text", "instance => text", "listing => text",
+        for (String admitted : List.of("title => text", "date => text", "instance => text", "listing => text",
                 "deployment => !schema { extra => text }")) {
             assertEquals(List.of(), declaring(TsonDeploymentSchema.ID, admitted), admitted);
         }

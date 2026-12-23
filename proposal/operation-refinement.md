@@ -43,7 +43,7 @@ Each point is a test of `OperationRefinementProbeTest`. All but the last run aga
 probe: `endpoint => { status?: integer ~ 200  media_types?: [media_type] }`, bound to a sealed interface so it has no
 bare form, with `operation => endpoint & signature`, `binding` and `document` composing it, `resource => { endpoints:
 {http_verb => endpoint} }` and `http => { resources: resources }`. The messages spell the probe's bare names, where the
-layer would write `rest.operation`. A description imports that layer and core and declares `order`, `order_query`
+layer would write `rest.operation`. A description imports that layer and `numeric.tn` and declares `order`, `order_query`
 and `order_page`.
 
 **Which forms load** (`aCompositionOfOperationLoadsAndARefinementOfItIsRefused`). A record derives by `&` alone.

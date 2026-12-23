@@ -16,8 +16,8 @@ touches, and the schema-language rules that read like bugs when they bite. Curre
 - Nothing here is published yet, so a schema is edited in place. Once published, a shape change is a new identity.
 - `problem.tn`'s `problem.diagnostic_code` is a hand-written copy of `Diagnostic.Code`; `TsonProblemSchemaTest` is the
   only thing that catches it going stale. Keep it.
-- A schema importing core reserves every root name of the documents core imports, so an application type is never
-  named `int64`, `schema`, `host`, `uri`, `uuid_type`, `http`, `media_type`, `title` or the like.
+- A schema reserves every root name of each library it imports, so an application type is never named `int64`,
+  `schema`, `host`, `uri`, `uuid_type`, `http`, `media_type` or the like where that library is imported.
 - A vocabulary this project publishes declares its entries under one map named for itself, so it costs an importer one root
   name: every root name of a closure is reserved and a clash is unfixable by the importer ([TSON-SCHEMA] §2.2.3), though a
   schema map of the same name is open to every importer and only a member path two schemas declare collides
@@ -43,7 +43,8 @@ of `!!import`s, and a document is a schema exactly when its root is tagged `!sch
 
 ```
 !!id:"https://tson.io/2027/41/io/ltr8/rest/problem.tn"
-!!import:"https://tson.io/2027/41/m/core.tn"
+!!import:"https://tson.io/2027/41/m/numeric.tn"
+!!import:"https://tson.io/2027/41/m/net.tn"
 !schema {
   problem => !schema {
     details => { … }
@@ -67,7 +68,8 @@ message).
 |---|---|---|
 | `meta.tn` | nothing; pre-loaded | the kernel: `void`, `boolean`, `text`, `regex`, `doc`, `enum`, `set`, `schema`, and the maps `unicode`, `atom`, `meta` |
 | `numeric.tn`, `binary.tn`, `net.tn`, `uuid.tn`, `http.tn` | `meta.tn` | `integer`, `int64`, `int32`, `uint64`, `number` and kin; `bytes`; `iri`, `iri_reference`, `host`, `uri`, `uri_reference`, `email` and kin; `uuid_type`, `uuid`; the map `http` and `media_type` |
-| `core.tn` | `numeric.tn`, `binary.tn`, `net.tn`, `uuid.tn`, `http.tn` | the author annotations `deprecated`, `title`, `comment`, `examples`, `read_only`, `write_only` |
+| `docs.tn` | `meta.tn` | the author annotations `deprecated`, `title`, `comment`, `examples`; no project document imports it |
+| `core.tn` | the documents above except `meta.tn` and `docs.tn` | nothing: a bundle no document here imports, slated for removal upstream |
 | `temporal.tn`, not standard | `meta.tn` | the map `temporal`, `date`, `time`, `datetime`, `duration`, `period` |
 | `policy.tn`, not standard | `meta.tn` | the schema map `policy`, the processor policy's vocabulary, from `policy.processor` down |
 
@@ -83,7 +85,7 @@ the construction `!meta.ref { of: T }`: over a constructor it names the types bu
 `meta.type_ref` is the reference over `meta.type`.
 `kind!` is no reference and no value: it is the schema grammar's sugar for a dependent type written in place,
 `{ of: !meta.dependent { on: kind } }`, and stands only at a record field's type. `media_type` is `http.tn`'s and
-`uri_reference` `net.tn`'s; `rest.tn` imports `http.tn` and `problem.tn` takes both through core.
+`uri_reference` `net.tn`'s; `rest.tn` imports `http.tn`, and `problem.tn` and `deployment.tn` import `net.tn`.
 
 ## Media type and file extension
 
@@ -178,23 +180,20 @@ skills in use are the new revision's.
   makes a type contract operate on the token's *text*, not on how it was written. A handler that needs
   string-ness says so with a `pattern`, not by assuming `text` means it. Pinned by
   `TsonHttpCodecTest.aTextFieldAcceptsAnyTokenButNotAContainer`.
-- **A schema importing core reserves every root name of the documents core imports.** Every root name of a closure is
-  reserved: a name two documents of one closure declare is a collision wherever it is declared, whether or not
-  anything names it, and the importer cannot fix it ([TSON-SCHEMA] §2.2.3). Core's closure holds the roots of
-  `meta.tn`, `numeric.tn`, `binary.tn`, `net.tn`, `uuid.tn` and `http.tn` and core's own annotations — `text`,
-  `int64`, `bytes`, `schema`, `uuid_type`, `uuid`, `email`, `host`, `hostname`, `uri`, `uri_reference`,
-  `media_type`, `title`, `comment` among
-  them — and the map names `meta`, `atom`, `numeric`, `unicode`, `net`, `binary`, `http`; `date` and `temporal` only
-  where `temporal.tn` is imported. A schema
-  importing `policy.tn`, as `deployment.tn` does, reserves the map name `policy` too. So an application type is
-  never named after one. The bundled roots are kept to what an author writes, so `record`, `identifier` and `kind`
-  stay free. Core declares no sign bounds, no `non_empty_text` and no bare `identifier`, so a schema wanting
-  one declares it — `non_empty_text => !text ^ { min_length: 1 }`, `identifier => !unicode.identifier_type {
-  continue_add: "-" }` — or writes `meta.identifier`. A schema naming one it never declared fails as *"field 'sku' has
-  an unresolved reference 'non_empty_text'"*, which reads like a typo in the schema and is a library upgrade. A
-  vocabulary this project publishes nests its entries under one map named for itself (`service`, `rest`, `problem`,
-  `deployment`), so it costs an importer one root name (`design/service-description.md`, "The layer: a protocol, and
-  projections of it").
+- **A schema reserves every root name of each library it imports.** Every root name of a closure is reserved: a name two
+  documents of one closure declare is a collision wherever it is declared, whether or not anything names it, and the importer
+  cannot fix it ([TSON-SCHEMA] §2.2.3). The closure holds the roots of `meta.tn` and of each library imported: `text`,
+  `schema`, `int64`, `bytes`, `uuid_type`, `uuid`, `email`, `host`, `uri`, `uri_reference`, `media_type`, and `title` and
+  `comment` under `docs.tn`, and the map names `meta`, `atom`, `unicode`, `numeric`, `net`, `binary`, `http`; `date` and
+  `temporal` only where `temporal.tn` is imported. A schema importing `policy.tn`, as `deployment.tn` does, reserves the map
+  name `policy` too. So an application type is never named after one. The bundled roots are kept to what an author writes, so
+  `record`, `identifier` and `kind` stay free. The libraries declare no sign bounds, no `non_empty_text` and no bare
+  `identifier`, so a schema wanting one declares it — `non_empty_text => !text ^ { min_length: 1 }`, `identifier =>
+  !unicode.identifier_type { continue_add: "-" }` — or writes `meta.identifier`. A schema naming one it never declared fails
+  as *"field 'sku' has an unresolved reference 'non_empty_text'"*, which reads like a typo in the schema and is a library
+  upgrade. A vocabulary this project publishes nests its entries under one map named for itself (`service`, `rest`,
+  `problem`, `deployment`), so it costs an importer one root name (`design/service-description.md`, "The layer: a protocol,
+  and projections of it").
 
 - **A `pattern` is I-Regexp, and `^`/`$` are not anchors.** The kernel pins `regex` to RFC 9485
   ([TSON-SCHEMA] §4.2, "pinned to I-Regexp"), whose match is against the **whole** token — so a pattern needs

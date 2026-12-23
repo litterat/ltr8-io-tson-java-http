@@ -69,7 +69,7 @@ class TsonServiceDescriptionTest {
     /** Business errors, each fixing the status it inherits from {@code problem.details}. */
     static final String ERRORS = """
             !!id:"%s"
-            !!import:"https://tson.io/2027/41/m/core.tn"
+            !!import:"https://tson.io/2027/41/m/meta.tn"
             !!import:"%s"
             !schema {
               sku_not_found   => problem.details & { status: = 404  sku: text }
@@ -81,7 +81,7 @@ class TsonServiceDescriptionTest {
     /** A schema nothing imports, reached only by an extern a test writes. */
     static final String RECEIPT = """
             !!id:"%s"
-            !!import:"https://tson.io/2027/41/m/core.tn"
+            !!import:"https://tson.io/2027/41/m/numeric.tn"
             !schema {
               receipt => { order_id: text  total: int32 }
             }""".formatted(RECEIPT_ID);
@@ -94,7 +94,7 @@ class TsonServiceDescriptionTest {
         !!id:"%s"
         !!import:"%s"
         !!import:"https://tson.io/2027/41/m/meta.tn"
-        !!import:"https://tson.io/2027/41/m/core.tn"
+        !!import:"https://tson.io/2027/41/m/numeric.tn"
         !!import:"%s"
         !schema {
           order       => { sku: text  quantity: int32 }
@@ -189,7 +189,7 @@ class TsonServiceDescriptionTest {
         return """
         !!id:"%s"
         !!import:"%s"
-        !!import:"https://tson.io/2027/41/m/core.tn"
+        !!import:"https://tson.io/2027/41/m/meta.tn"
         !!import:"%s"
         !schema {
         %s
@@ -825,7 +825,7 @@ class TsonServiceDescriptionTest {
     static final String THROUGH_DEPLOYMENT = """
             !!id:"%s"
             !!import:"%s"
-            !!import:"https://tson.io/2027/41/m/core.tn"
+            !!import:"https://tson.io/2027/41/m/meta.tn"
             !!import:"%s"
             !!import:"%s"
             !schema {
@@ -865,8 +865,9 @@ class TsonServiceDescriptionTest {
     /**
      * <b>A document the spec publishes outside the standard libraries is published like any other dependency.</b> A
      * description importing {@code deployment.tn} reaches {@code policy.tn} through it, and a client resolving the
-     * description has {@code core.tn} and upstream's {@code http.tn}, which {@code rest.tn} imports, but not {@code
-     * policy.tn}; so the server publishes {@code policy.tn} and neither of the other two. {@code policy.tn}'s own
+     * description has the standard libraries, {@code numeric.tn} and {@code net.tn}, which {@code deployment.tn}
+     * imports beside it, and upstream's {@code http.tn}, which {@code rest.tn} imports, but not {@code policy.tn}; so
+     * the server publishes {@code policy.tn} and no standard library. {@code policy.tn}'s own
      * {@code !!id} carries its pin, and is listed without it, as its library's {@code id()} spells it.
      */
     @Test
@@ -878,8 +879,9 @@ class TsonServiceDescriptionTest {
         assertFalse(published.stream().anyMatch(id -> id.contains("?")), () -> "a pin is no identity: " + published);
         Set<String> identities = published.stream().map(id -> SchemaReference.parse(id).identity())
                 .collect(Collectors.toSet());
-        assertFalse(identities.contains(identity(StandardLibraries.CORE.id())), () -> "" + published);
-        assertFalse(identities.contains(identity(io.ltr8.tson.http.TsonHttp.ID)), () -> "" + published);
+        for (var library : StandardLibraries.ALL) {
+            assertFalse(identities.contains(identity(library.id())), () -> library.id() + " in " + published);
+        }
     }
 
     /**
@@ -901,8 +903,10 @@ class TsonServiceDescriptionTest {
         assertTrue(catalog.find(SchemaReference.parse(TsonDeploymentSchema.ID).path()).isPresent(),
                 () -> "" + catalog.paths());
         assertTrue(catalog.find(SchemaReference.parse(API_ID).path()).isPresent(), () -> "" + catalog.paths());
-        assertFalse(catalog.find(SchemaReference.parse(StandardLibraries.CORE.id()).path()).isPresent(),
-                () -> "" + catalog.paths());
+        for (var library : StandardLibraries.ALL) {
+            assertFalse(catalog.find(SchemaReference.parse(library.id()).path()).isPresent(),
+                    () -> library.id() + " in " + catalog.paths());
+        }
     }
 
     /** A description's sources lacking a schema it references fail the catalog, naming the reference. */
@@ -1249,7 +1253,7 @@ class TsonServiceDescriptionTest {
 
     static final String LIB_B = """
         !!id:"%s"
-        !!import:"https://tson.io/2027/41/m/core.tn"
+        !!import:"https://tson.io/2027/41/m/numeric.tn"
         !schema {
           exchange    => <Req, Resp> { request: Req  response?: Resp  safe?: boolean ~ false  idempotent?: boolean ~ false }
           http_verb   => !enum [GET POST PUT PATCH DELETE HEAD OPTIONS]
@@ -1263,7 +1267,7 @@ class TsonServiceDescriptionTest {
      */
     static final String PROTOCOL_B = """
         !!id:"%s"
-        !!import:"https://tson.io/2027/41/m/core.tn"
+        !!import:"https://tson.io/2027/41/m/numeric.tn"
         !!import:"%s"
         !schema {
           order     => { sku: text  quantity: int32 }
@@ -1274,7 +1278,7 @@ class TsonServiceDescriptionTest {
 
     static final String API_B = """
         !!id:"%s"
-        !!import:"https://tson.io/2027/41/m/core.tn"
+        !!import:"https://tson.io/2027/41/m/meta.tn"
         !!import:"%s"
         !!import:"%s"
         !schema {

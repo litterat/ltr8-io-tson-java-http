@@ -27,7 +27,8 @@ import java.util.Map;
 public final class ExternExamples {
 
     public static final String BASE = "https://schemas.example.com/2027/41/extern/";
-    public static final String CORE = "https://tson.io/2027/41/m/core.tn";
+    public static final String META = "https://tson.io/2027/41/m/meta.tn";
+    public static final String NUMERIC = "https://tson.io/2027/41/m/numeric.tn";
     public static final String ORDER_1 = BASE + "order-1.tn";
     public static final String ORDER_2 = BASE + "order-2.tn";
     public static final String ERRORS = BASE + "errors-1.tn";
@@ -37,10 +38,10 @@ public final class ExternExamples {
     public static final String ORDER_1_SOURCE = order(ORDER_1, "");
     public static final String ORDER_2_SOURCE = order(ORDER_2, "  currency: text");
 
-    public static final String ERRORS_SOURCE = "!!id:\"" + ERRORS + "\"\n!!import:\"" + CORE + "\"\n!!import:\""
+    public static final String ERRORS_SOURCE = "!!id:\"" + ERRORS + "\"\n!!import:\"" + META + "\"\n!!import:\""
             + TsonProblemSchema.ID + "\"\n!schema {\n  not_found => problem.details & { status: = 404  order_id: text }\n}";
 
-    public static final String KEYS_SOURCE = "!!id:\"" + KEYS + "\"\n!!import:\"" + CORE + "\"\n" + """
+    public static final String KEYS_SOURCE = "!!id:\"" + KEYS + "\"\n!!import:\"" + META + "\"\n" + """
             !schema {
               span       => { from: text  to: text }
               order_key  => { id: text  region?: text }
@@ -51,7 +52,7 @@ public final class ExternExamples {
 
     public static final String TAGS = BASE + "tags-1.tn";
 
-    public static final String TAGS_SOURCE = "!!id:\"" + TAGS + "\"\n!!import:\"" + CORE + "\"\n" + """
+    public static final String TAGS_SOURCE = "!!id:\"" + TAGS + "\"\n!!import:\"" + META + "\"\n" + """
             !schema {
               label  => { name: text  colour: text }
               labels => [label]
@@ -84,7 +85,7 @@ public final class ExternExamples {
 
     /** {@code order} at {@code id}, with {@code extra} fields after {@code sku} and {@code quantity}. */
     static String order(String id, String extra) {
-        return "!!id:\"" + id + "\"\n!!import:\"" + CORE + "\"\n!schema {\n  order => { sku: text  quantity: int32"
+        return "!!id:\"" + id + "\"\n!!import:\"" + NUMERIC + "\"\n!schema {\n  order => { sku: text  quantity: int32"
                 + extra + " }\n}";
     }
 
@@ -94,7 +95,7 @@ public final class ExternExamples {
      * endpoint.
      */
     public static String description(String errors, String headers) {
-        return "!!id:\"" + API + "\"\n!!import:\"" + TsonRestSchema.ID + "\"\n!!import:\"" + CORE + "\"\n" + """
+        return "!!id:\"" + API + "\"\n!!import:\"" + TsonRestSchema.ID + "\"\n!!import:\"" + META + "\"\n" + """
                 !schema {
                   order_ref    => { id: text }
                   order_v1     => !meta.extern { schema: "%s"  type: order }

@@ -144,10 +144,10 @@ public final class ValidatorServer {
      *
      * <p>A per-request instance has neither problem: it is confined to the thread that made it and is
      * discarded with the response, so no two callers can see each other's schemas at all. It costs the
-     * standard-library bootstrap — {@code meta.tn} and {@code core.tn}, around 18 ms — against
-     * roughly 1 ms of actual validation. That ratio is why {@code elapsed_ms} times the validation and not the
-     * request: reporting the bootstrap would make every implementation comparison a measurement of this
-     * decision instead of the validator.
+     * standard-library bootstrap — {@code meta.tn} and the libraries {@code Tson.Builder.standard()} appends,
+     * around 18 ms — against roughly 1 ms of actual validation. That ratio is why {@code elapsed_ms} times the
+     * validation and not the request: reporting the bootstrap would make every implementation comparison a
+     * measurement of this decision instead of the validator.
      *
      * <p><b>The schema source serves the submitted schema and nothing else.</b> An {@code !!import}
      * naming anything the caller did not paste is refused as {@code SCHEMA_NOT_PERMITTED}

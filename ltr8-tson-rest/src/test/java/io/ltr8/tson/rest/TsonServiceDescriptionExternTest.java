@@ -156,7 +156,7 @@ class TsonServiceDescriptionExternTest {
         String stocked = "  shelved    => !meta.extern { schema: \"" + shelf + "\"  type: labels }\n"
                 + "  stocked    => { id: text  labels: shelved }\n";
         Map<String, String> library = ExternExamples.library(keyedDescription("stocked", "  query: [labels]"));
-        library.put(shelf, "!!id:\"" + shelf + "\"\n!!import:\"" + ExternExamples.CORE + "\"\n!!import:\""
+        library.put(shelf, "!!id:\"" + shelf + "\"\n!!import:\"" + ExternExamples.META + "\"\n!!import:\""
                 + ExternExamples.TAGS + "\"\n!schema {\n  shelf => { name: text }\n}");
         library.put(ExternExamples.KEYS, ExternExamples.keys(stocked + "  label      => text\n"));
         Tson tson = OrdersExamples.tson(library);

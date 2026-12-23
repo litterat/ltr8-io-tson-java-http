@@ -65,7 +65,6 @@ class OperationRefinementProbeTest {
 
     static final String META = "https://tson.io/2027/41/m/meta.tn";
     static final String NUMERIC = "https://tson.io/2027/41/m/numeric.tn";
-    static final String CORE = "https://tson.io/2027/41/m/core.tn";
     static final String HTTP_TN = "https://tson.io/2027/41/m/http.tn";
     static final String LAYER_ID = "https://schemas.example.com/2027/41/refinement/layer-1.tn";
     static final String ID = "https://schemas.example.com/2027/41/refinement/s-1.tn";
@@ -98,9 +97,9 @@ class OperationRefinementProbeTest {
     /** The paged shape every case declares unless it says otherwise: the status and the query record pinned. */
     static final String PAGED = "  paged_get => operation & { status?: = 200  request?: = order_query }";
 
-    /** A description importing the layer and core, declaring the orders records, then {@code entries}. */
+    /** A description importing the layer and {@code numeric.tn}, declaring the orders records, then {@code entries}. */
     static String schema(String... entries) {
-        return "!!id:\"" + ID + "\"\n!!import:\"" + LAYER_ID + "\"\n!!import:\"" + CORE + "\"\n!schema {\n"
+        return "!!id:\"" + ID + "\"\n!!import:\"" + LAYER_ID + "\"\n!!import:\"" + NUMERIC + "\"\n!schema {\n"
                 + "  order       => { sku: text }\n"
                 + "  order_query => { status?: text  page?: int32 ~ 1 }\n"
                 + "  order_page  => { items: [order]  next_page?: int32 }\n"

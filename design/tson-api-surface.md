@@ -20,9 +20,9 @@ and write modes, self-describing documents, and the concurrency contract. Curren
 `.withProcessorPolicy(…)` → `Tson.of(config)`, or `Tson.standard()` unconfigured. **The config is an immutable value,
 not a builder**: each `withX` returns a new one, so a helper that "applies" settings returns a config rather than
 mutating the caller's (which is what `TsonDeployment.applyTo` does). Bootstrapping loads the standard libraries — the
-kernel `meta.tn`, then `numeric.tn`, `binary.tn`, `net.tn`, `uuid.tn`, `http.tn` and `core.tn`,
-`StandardLibraries.ALL`, which `Tson.Builder.standard()` appends after the kernel — and nothing else is served
-unless registered or reachable through the configured source. From a `Tson`:
+kernel `meta.tn` (`TsonKernel.LIBRARY`), then `numeric.tn`, `binary.tn`, `net.tn`, `uuid.tn`, `http.tn`, `docs.tn` and
+`core.tn` (a bundle that declares nothing), `StandardLibraries.ALL`, which `Tson.Builder.standard()` appends after the
+kernel — and nothing else is served unless registered or reachable through the configured source. From a `Tson`:
 
 - `begin(…)` — a `TsonDocumentPeek` over a body, its `header()` a `TsonDocumentHeader(id, imports)`, the imports in
   header order. Total in the document's content: a malformed header peeks as no imports, and the read that continues

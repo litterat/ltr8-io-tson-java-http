@@ -14,8 +14,8 @@
   authority: only the answer a request receives says what is served.
 
   A SCHEMA OF ITS OWN, not part of `deployment.tn` and not part of the service layer. `deployment.tn` imports
-  `core.tn` and `policy.tn`, so a description reaching a listing's vocabulary through it would take their root names
-  into its closure; and its descriptor is private by rule, where a listing is published. The service layer
+  `policy.tn`, so a description reaching a listing's vocabulary through it would take its root names and
+  `deployment.tn`'s into its closure; and its descriptor is private by rule, where a listing is published. The service layer
   describes a service whatever instance serves it, and a listing is about one instance. Importing `rest.tn` alone,
   this schema adds itself and its root name to a description's closure, beside the layer it already imports.
 

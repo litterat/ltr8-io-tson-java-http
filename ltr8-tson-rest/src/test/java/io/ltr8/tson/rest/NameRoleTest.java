@@ -45,7 +45,7 @@ class NameRoleTest {
         String doc = """
             !!id:"%s"
             !!import:"%s"
-            !!import:"https://tson.io/2027/41/m/core.tn"
+            !!import:"https://tson.io/2027/41/m/meta.tn"
             !schema {
               order => { sku: text }
             %s
@@ -111,7 +111,7 @@ class NameRoleTest {
         String schemaId = "https://schemas.example.com/2027/41/app/probe-n-data-1.tn";
         Map<String, String> lib = Map.of(schemaId, """
             !!id:"%s"
-            !!import:"https://tson.io/2027/41/m/core.tn"
+            !!import:"https://tson.io/2027/41/m/meta.tn"
             !schema {
               identifier  => !unicode.identifier_type { continue_add: "-" }
               exchange_name => identifier

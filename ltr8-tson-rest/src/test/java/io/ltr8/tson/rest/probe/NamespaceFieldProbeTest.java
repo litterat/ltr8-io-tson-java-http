@@ -60,7 +60,6 @@ class NamespaceFieldProbeTest {
 
     static final String META = "https://tson.io/2027/41/m/meta.tn";
     static final String NUMERIC = "https://tson.io/2027/41/m/numeric.tn";
-    static final String CORE = "https://tson.io/2027/41/m/core.tn";
     static final String NET = "https://tson.io/2027/41/m/net.tn";
     static final String LAYER_ID = "https://schemas.example.com/2027/41/field/layer-1.tn";
     static final String ID = "https://schemas.example.com/2027/41/field/s-1.tn";
@@ -94,9 +93,9 @@ class NamespaceFieldProbeTest {
     static final String ORDERS = "  orders => !protocol { version: \"1\"  exchanges: { place_order => { request: order }"
             + " } }";
 
-    /** A schema importing the layer and core, declaring {@code order}, then {@code entries}. */
+    /** A schema importing the layer and {@code meta.tn}, declaring {@code order}, then {@code entries}. */
     static String schema(String... entries) {
-        return "!!id:\"" + ID + "\"\n!!import:\"" + LAYER_ID + "\"\n!!import:\"" + CORE + "\"\n!schema {\n"
+        return "!!id:\"" + ID + "\"\n!!import:\"" + LAYER_ID + "\"\n!!import:\"" + META + "\"\n!schema {\n"
                 + "  order => { sku: text }\n" + String.join("\n", entries) + "\n}";
     }
 

@@ -40,7 +40,7 @@ class TsonHttpCodecTest {
 
     private static final String SCHEMA = """
             !!id:"https://example.com/2027/41/app/order-1.tn"
-            !!import:"https://tson.io/2027/41/m/core.tn"
+            !!import:"https://tson.io/2027/41/m/numeric.tn"
             !schema {
                 order => { sku: text  quantity: int32 }
             }""";
@@ -50,7 +50,7 @@ class TsonHttpCodecTest {
 
     private static final String MONEY = """
             !!id:"https://example.com/2027/41/app/money.tn"
-            !!import:"https://tson.io/2027/41/m/core.tn"
+            !!import:"https://tson.io/2027/41/m/numeric.tn"
             !schema { amount => { value: int32  currency: text } }""";
 
     /**
@@ -408,14 +408,14 @@ class TsonHttpCodecTest {
      * not do something, when a line of configuration is simply missing.
      *
      * <p>Deferred to the read of that specific type, deliberately: a schema legitimately declares types a
-     * given consumer never binds, as most of core.tn's are, so failing the compile would make bind mode
+     * given consumer never binds, as most of the standard libraries' are, so failing the compile would make bind mode
      * unusable.
      */
     @Test
     void aTypeNothingBindsIsAServerFaultNotALibraryGap() {
         String schema = """
                 !!id:"https://example.test/thing-1.tn"
-                !!import:"https://tson.io/2027/41/m/core.tn"
+                !!import:"https://tson.io/2027/41/m/meta.tn"
                 !schema { thing => { a: text } }""";
         Tson tson = Tson.of(ProcessorConfig.defaults()
                 .withSchemaAccess(SchemaAccess.of(uri -> schema))
@@ -453,7 +453,7 @@ class TsonHttpCodecTest {
     void aBoundClassRefusingWhatItsSchemaAdmitsIsAServerFault() {
         String schema = """
                 !!id:"https://example.test/positive-1.tn"
-                !!import:"https://tson.io/2027/41/m/core.tn"
+                !!import:"https://tson.io/2027/41/m/numeric.tn"
                 !schema { positive => { n: int32 } }""";
         Tson tson = Tson.of(ProcessorConfig.defaults()
                 .withSchemaAccess(SchemaAccess.of(uri -> schema))

@@ -64,7 +64,6 @@ class SchemaSplitProbeTest {
 
     static final String META = "https://tson.io/2027/41/m/meta.tn";
     static final String NUMERIC = "https://tson.io/2027/41/m/numeric.tn";
-    static final String CORE = "https://tson.io/2027/41/m/core.tn";
     static final String HTTP_TN = "https://tson.io/2027/41/m/http.tn";
     static final String BASE = "https://schemas.example.com/2027/41/schemasplit/";
     static final String PROTOCOL_ID = BASE + "protocol-1.tn";
@@ -157,7 +156,7 @@ class SchemaSplitProbeTest {
               }
             }""";
 
-    static final String DOMAIN = header(DOMAIN_ID, CORE) + """
+    static final String DOMAIN = header(DOMAIN_ID, NUMERIC) + """
             !schema {
               order_ref       => { id: text }
               new_order       => { sku: text }

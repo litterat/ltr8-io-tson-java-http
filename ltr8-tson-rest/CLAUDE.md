@@ -32,8 +32,9 @@ Rules that bite here:
   The test source sets run on the class path, where every package's resources are open to every reader; the check loads
   the service, problem, rest, policy and deployment libraries with this module's jar and its dependencies on the module
   path, so it fails if an `opens … to io.ltr8.tson.schema` line is missing. A new schema package needs its `opens`.
-- `rest.tn` imports `numeric.tn`, so this module declares `ltr8-tson-numeric`: every library whose document one of our
-  `.tn` files imports is declared by the module that owns the file.
+- `rest.tn` imports `numeric.tn` and `http.tn`, and `problem.tn` and `deployment.tn` import `net.tn`, so this module
+  declares `ltr8-tson-numeric`, `ltr8-tson-http` and `ltr8-tson-internet`: every library whose document one of our `.tn`
+  files imports is declared by the module that owns the file.
 - `TsonMediaType` and `TsonAcceptHeader` are value types with no status policy; malformed input is an
   `IllegalArgumentException` and the codec decides what it is worth.
 - `TsonHttpException` decides every status, through `from(RuntimeException)`, `headerLimitExceeded` (431) and its named

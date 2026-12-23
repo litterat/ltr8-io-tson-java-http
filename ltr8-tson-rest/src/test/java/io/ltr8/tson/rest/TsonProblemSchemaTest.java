@@ -191,7 +191,7 @@ class TsonProblemSchemaTest {
     /**
      * RFC 9457 makes {@code type} (§3.1.1) and {@code instance} (§3.1.5) URI <em>references</em>, so both may be
      * relative, and {@link TsonProblem#at} is typically handed a request path. The schema has to say {@code
-     * uri_reference}: core's {@code uri} requires a scheme, and a problem built through this package's own API
+     * uri_reference}: net.tn's {@code uri} requires a scheme, and a problem built through this package's own API
      * would otherwise fail the schema it names.
      */
     @Test

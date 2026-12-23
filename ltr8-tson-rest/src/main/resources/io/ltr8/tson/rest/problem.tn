@@ -1,5 +1,6 @@
 !!id:"https://tson.io/2027/41/io/ltr8/rest/problem.tn"
-!!import:"https://tson.io/2027/41/m/core.tn"
+!!import:"https://tson.io/2027/41/m/numeric.tn"
+!!import:"https://tson.io/2027/41/m/net.tn"
 @doc:"""
   The error body this project writes when a request cannot be fulfilled.
 
