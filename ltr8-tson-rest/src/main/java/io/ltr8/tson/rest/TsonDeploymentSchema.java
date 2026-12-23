@@ -37,7 +37,7 @@ public final class TsonDeploymentSchema {
      * checks the text against where it loads {@link #LIBRARY}. An edit to the document changes it; {@code
      * TsonDeploymentTest} names the digest to write.
      */
-    public static final String SHA256 = "8f42e4d99aa297eb0cd74cdf2caa0e8763ac792fc947a977b8a3c2c28b88479e";
+    public static final String SHA256 = "101a21603a333c1631169b18769152b725cae065be1ed8c36b30073d4cb13989";
 
     /**
      * {@code deployment.tn} as a library: its packaged text, and the records its entries bind to, {@code
@@ -52,7 +52,8 @@ public final class TsonDeploymentSchema {
     /**
      * The libraries a consumer reading or writing a descriptor or a profile adds after the standard ones, in import
      * order: {@code policy.tn}'s ({@link TsonPolicy#LIBRARY}), which binds {@code ltr8-tson-policy}'s records and is no
-     * standard library, then {@link #LIBRARY}, since {@code deployment.tn} imports core.tn and policy.tn.
+     * standard library, then {@link #LIBRARY}, since {@code deployment.tn} imports {@code numeric.tn}, {@code net.tn}
+     * and {@code policy.tn}.
      */
     public static final List<TsonLibrary> LIBRARIES = List.of(TsonPolicy.LIBRARY, LIBRARY);
 

@@ -46,11 +46,11 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * The shipping rest layer: protocols and rest projections declared in a schema importing {@code rest.tn} alone, which
- * sees {@code service.tn}'s names through its import, with payload types and exchange references the compiler
- * resolves, read back by {@link TsonServiceDescription} and held to a server by {@link TsonServiceCoverage}. The
- * reader's relational checks are {@link TsonServiceDescriptionTest}'s; {@code service.tn} on its own is {@code
- * TsonServiceSchemaTest}'s.
+ * The shipping rest layer: protocols and rest projections declared side by side in a schema importing {@code
+ * rest.tn} alone, which brings {@code service.tn} as part of its contract, with payload types and exchange
+ * references the compiler resolves, read back by {@link TsonServiceDescription} and held to a server by {@link
+ * TsonServiceCoverage}. The reader's relational checks are {@link TsonServiceDescriptionTest}'s; {@code service.tn}
+ * on its own is {@code TsonServiceSchemaTest}'s.
  */
 class TsonRestSchemaTest {
 
@@ -59,7 +59,7 @@ class TsonRestSchemaTest {
 
     private static final String ORDER = """
             !!id:"https://schemas.example.com/2027/41/app/order-1.tn"
-            !!import:"https://tson.io/2027/41/m/core.tn"
+            !!import:"https://tson.io/2027/41/m/numeric.tn"
             !!import:"https://tson.io/2027/41/io/ltr8/rest/problem.tn"
             !schema {
               non_empty_text => !text ^ { min_length: 1 }
@@ -72,8 +72,6 @@ class TsonRestSchemaTest {
             !!id:"https://schemas.example.com/2027/41/app/orders-api-1.tn"
             !!import:"https://tson.io/2027/41/io/ltr8/rest/rest.tn"
             !!import:"https://schemas.example.com/2027/41/app/order-1.tn"
-            !!import:"https://tson.io/2027/41/io/ltr8/rest/problem.tn"
-            !!import:"https://tson.io/2027/41/m/core.tn"
             !schema {
               schema_ref => { schemaPath: text }
 
@@ -239,7 +237,8 @@ class TsonRestSchemaTest {
         assertTrue(names.containsAll(Set.of("rest", "rest.projection", "rest.verb", "rest.auth", "service.protocol")),
                 "" + names);
         assertEquals(Set.of("service.signature", "service.exchange", "service.exchanges", "service.protocol",
-                "service.exchange_name", "service.summary", "service.safe", "service.idempotent", "service.destructive"),
+                "service.exchange_name", "service.summary", "service.safe", "service.idempotent", "service.destructive",
+                "service.read_only", "service.write_only"),
                 names.stream().filter(name -> name.startsWith("service.")).collect(Collectors.toSet()));
     }
 
@@ -284,7 +283,7 @@ class TsonRestSchemaTest {
     private static Tson rivalOver(List<TsonLibrary> layers) {
         String text = """
                 !!id:"https://schemas.example.com/2027/41/rival.tn"
-                !!import:"https://tson.io/2027/41/m/core.tn"
+                !!import:"https://tson.io/2027/41/m/meta.tn"
                 !schema {
                   rival => { name: text }
                 }""";
@@ -427,7 +426,8 @@ class TsonRestSchemaTest {
                 () -> TsonRestSchema.describedBy(tson, API_ID)).getMessage();
         assertTrue(message.contains("'sku_not_found', which fixes no status"), message);
 
-        String twice = assertThrows(IllegalArgumentException.class, () -> described(API.replace(
+        String ownError = API.replace("!schema {", "!!import:\"" + TsonProblemSchema.ID + "\"\n!schema {");
+        String twice = assertThrows(IllegalArgumentException.class, () -> described(ownError.replace(
                 "errors: [sku_not_found]", "errors: [sku_not_found problem_404]").replace(
                 "schema_ref => { schemaPath: text }",
                 "schema_ref => { schemaPath: text }\n  problem_404 => problem.details & { status: = 404 }"))).getMessage();
@@ -461,7 +461,8 @@ class TsonRestSchemaTest {
             !!id:"https://schemas.example.com/2027/41/app/orders-api-1.tn"
             !!import:"https://tson.io/2027/41/io/ltr8/rest/rest.tn"
             !!import:"https://schemas.example.com/2027/41/app/order-1.tn"
-            !!import:"https://tson.io/2027/41/m/core.tn"
+            !!import:"https://tson.io/2027/41/m/numeric.tn"
+            !!import:"https://tson.io/2027/41/m/net.tn"
             !schema {
               page       => <T> { items: [T]  next?: uri  total: int32 }
               order_page => page<order>
@@ -523,7 +524,7 @@ class TsonRestSchemaTest {
     /**
      * <b>Everything a client needs to resolve the contract</b>: the description and its imports transitively, {@code
      * rest.tn} and the {@code service.tn} it imports among them. The standard libraries are excluded -- every
-     * implementation has them, and a service publishing {@code core.tn} would be claiming ownership of something it
+     * implementation has them, and a service publishing {@code numeric.tn} would be claiming ownership of something it
      * does not own.
      */
     @Test

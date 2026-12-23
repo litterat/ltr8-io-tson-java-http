@@ -33,7 +33,7 @@ class TsonJavalinSchemaHandlerTest {
 
     private static final String SCHEMA = """
             !!id:"https://schemas.example.com/2027/41/app/order-1.tn"
-            !!import:"https://tson.io/2027/41/m/core.tn"
+            !!import:"https://tson.io/2027/41/m/numeric.tn"
             !schema {
                 order => { sku: text  quantity: int32 }
             }""";
@@ -119,6 +119,7 @@ class TsonJavalinSchemaHandlerTest {
     void refusesASchemaWithNoIdentityToServeItAt() {
         IllegalArgumentException refused = assertThrows(IllegalArgumentException.class,
                 () -> TsonSchemaHandler.of("""
+                        !!import:"https://tson.io/2027/41/m/meta.tn"
                         !schema { thing => { a: text } }"""));
         assertTrue(refused.getMessage().contains("!!id"), refused.getMessage());
     }

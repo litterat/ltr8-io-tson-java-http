@@ -44,11 +44,11 @@ which is §3.4's "expected production route". Pinned by `UpstreamGapsTest.aJsonD
 
 ## 2. An unresolved name a library declares does not say which library
 
-**Hit:** a schema naming `date` while importing `core.tn` and not `temporal.tn` gets *"'shift' field 'starts' has an
+**Hit:** a schema naming `date` while importing `numeric.tn` and not `temporal.tn` gets *"'shift' field 'starts' has an
 unresolved reference 'date'"*, under a processor composing the temporal library too. It reads like a typo, and the fix
-is an import: `core.tn` imports the numeric, binary, net, uuid and http documents and not `temporal.tn`, so a schema
-that wrote `date` through core alone meets exactly this. A schema sees exactly the documents its imports reach, and
-every name a document moves or a schema forgets surfaces as this message. The sharpest case is a schema importing
+is an import: `numeric.tn` does not import `temporal.tn`, so a schema importing `numeric.tn` and not `temporal.tn` meets
+exactly this. A schema sees exactly the documents its imports reach, and every name a document moves or a schema forgets
+surfaces as this message. The sharpest case is a schema importing
 nothing, which is valid and sees only its own entries: `a => { b: text  c: integer }` there gets *"'a' field 'b' has
 an unresolved reference 'text'"*, one diagnostic for the record's first such field, with no word that `text` is `meta.tn`'s.
 
@@ -392,14 +392,14 @@ checked first.
 
 ## 18. A standard library's document is a class-path root resource, so a consumer's resource can shadow it
 
-**Hit:** found porting to Revision 41. Upstream's libraries read their document through `anchor.getResourceAsStream`
-of a root resource: `TsonHttp.LIBRARY` reads `/http.tn`, and the numeric, binary, net, uuid, policy and temporal
-libraries read theirs the same way, as do the bundled `meta.tn` and `core.tn`. In a named module that finds the anchor's
-own module. On the class path, where this project's tests and demos run and where many consumers run, it asks the class
-loader, and the first class-path entry holding the name wins: a consumer's own `http.tn` at its resource root, or a
-jar's, becomes the standard library's text, and no processor builds over the standard libraries. The refusal arrives
-at `Tson.Builder.build()`, far from the resource that caused it, and as the entry above describes it can name the
-wrong fault. Root-level `.tn` names are what a consumer is likeliest to choose for its own schemas.
+**Hit:** found porting to Revision 41. Upstream's libraries read their document through `anchor.getResourceAsStream` of a
+root resource: `TsonHttp.LIBRARY` reads `/http.tn`, and the numeric, binary, net, uuid, policy and temporal libraries read
+theirs the same way, as do the bundled `meta.tn`, `docs.tn` and `core.tn`. In a named module that finds the anchor's own
+module. On the class path, where this project's tests and demos run and where many consumers run, it asks the class loader,
+and the first class-path entry holding the name wins: a consumer's own `http.tn` at its resource root, or a jar's, becomes
+the standard library's text, and no processor builds over the standard libraries. The refusal arrives at
+`Tson.Builder.build()`, far from the resource that caused it, and as the entry above describes it can name the wrong fault.
+Root-level `.tn` names are what a consumer is likeliest to choose for its own schemas.
 
 **The change:** read a library's document from a location only its module owns, a path under the module's own
 package opened to `io.ltr8.tson.schema`, or check that the resource found comes from the anchor's own code source.
@@ -427,7 +427,7 @@ A finding is deleted once filed upstream; what its ruling leaves for the library
 
 **Sections:** [TSON-SCHEMA] §2.2.3 (a name an import binds is reserved), §4.2 and §5.5 (atom families and their
 equality), §9 (the bundled libraries' contents); [TSON-DATA] §2.6 (map key identity), §5.5 (text atoms); `meta.tn`'s
-`unicode.text_type` and `atom.specification`. Builds on the rules that core holds only what a schema cannot do
+`unicode.text_type` and `atom.specification`. Builds on the rules that the kernel holds only what a schema cannot do
 without, and that a text family may state a whole-value fold (`normalization: NFKC_CASEFOLD`).
 
 **Kind:** proposal, from a place this project produces a value its schemas can only type as `text`, and one

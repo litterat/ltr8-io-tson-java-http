@@ -66,9 +66,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class AffordanceProbeTest {
 
-    static final String META = "https://tson.io/2027/41/m/meta.tn";
     static final String NUMERIC = "https://tson.io/2027/41/m/numeric.tn";
-    static final String CORE = "https://tson.io/2027/41/m/core.tn";
     static final String HTTP_TN = "https://tson.io/2027/41/m/http.tn";
     static final String LAYER_ID = "https://schemas.example.com/2027/41/affordance/layer-1.tn";
     static final String INSTANCE_ID = "https://schemas.example.com/2027/41/affordance/instance-1.tn";
@@ -103,8 +101,7 @@ class AffordanceProbeTest {
      * {@code interface}; and {@code extra} declarations at the end.
      */
     static String layer(String protocol, String extra) {
-        return "!!id:\"" + LAYER_ID + "\"\n!!import:\"" + META + "\"\n!!import:\"" + NUMERIC + "\"\n!!import:\""
-                + HTTP_TN + "\"\n" + """
+        return "!!id:\"" + LAYER_ID + "\"\n!!import:\"" + NUMERIC + "\"\n!!import:\"" + HTTP_TN + "\"\n" + """
             !schema {
               exchange        => { request?: meta.type_ref  response?: meta.type_ref }
               affordance_name => meta.identifier
@@ -139,12 +136,15 @@ class AffordanceProbeTest {
     static final String LAYER = layer(PROTOCOL, "  " + CONCRETE + "\n" + INSTANCE);
 
     /** The instance vocabulary as a schema of its own, importing the layer. */
-    static final String INSTANCE_SCHEMA = "!!id:\"" + INSTANCE_ID + "\"\n!!import:\"" + META + "\"\n!!import:\"" + HTTP_TN
-            + "\"\n!!import:\"" + LAYER_ID + "\"\n!schema {\n  " + CONCRETE + "\n" + INSTANCE + "\n}";
+    static final String INSTANCE_SCHEMA = "!!id:\"" + INSTANCE_ID + "\"\n!!import:\"" + HTTP_TN + "\"\n!!import:\""
+            + LAYER_ID + "\"\n!schema {\n  " + CONCRETE + "\n" + INSTANCE + "\n}";
 
-    /** A description importing the layer and core, declaring {@code order} and {@code heat}, then {@code entries}. */
+    /**
+     * A description importing the layer and {@code numeric.tn}, declaring {@code order} and {@code heat}, then {@code
+     * entries}.
+     */
     static String schema(String... entries) {
-        return "!!id:\"" + ID + "\"\n!!import:\"" + LAYER_ID + "\"\n!!import:\"" + CORE + "\"\n!schema {\n"
+        return "!!id:\"" + ID + "\"\n!!import:\"" + LAYER_ID + "\"\n!!import:\"" + NUMERIC + "\"\n!schema {\n"
                 + "  order => { sku: text }\n  heat => { celsius: int32 }\n" + String.join("\n", entries) + "\n}";
     }
 

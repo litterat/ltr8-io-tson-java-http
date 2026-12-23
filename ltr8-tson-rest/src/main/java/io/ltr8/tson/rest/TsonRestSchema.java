@@ -30,11 +30,12 @@ import java.util.Map;
  * <h2>What this is for</h2>
  *
  * <p>A schema importing this one declares rest projections whose endpoints bind a protocol's exchanges, carry a
- * signature inline, or answer a document. {@code rest.tn} imports {@code service.tn} ({@link TsonServiceSchema}),
- * and a schema's namespace is its own entries and its whole import closure's, so a description importing this schema
- * alone declares its protocols with {@code service.tn}'s names too. Every name {@code rest.tn} declares sits under its
- * one root map, {@code rest}, as every name {@code service.tn} declares sits under {@code service}, so a description
- * writes each tag and annotation qualified, the exchange facts under {@code service} even before a verb key:
+ * signature inline, or answer a document. {@code rest.tn} brings {@code service.tn} ({@link TsonServiceSchema}) as
+ * part of its contract, since a projection is over a protocol, so a description declaring its protocols beside its
+ * projections imports {@code rest.tn} alone; {@code TsonRestSchemaTest.theHttpSchemaLoadsFromItsLibrary} holds
+ * {@code service.tn}'s names in its namespace. Every name {@code rest.tn} declares sits under its one root map, {@code
+ * rest}, as every name {@code service.tn} declares sits under {@code service}, so a description writes each tag and
+ * annotation qualified, the exchange facts under {@code service} even before a verb key:
  *
  * <pre>{@code
  * !!import:"https://tson.io/2027/41/io/ltr8/rest/rest.tn"
@@ -61,8 +62,8 @@ import java.util.Map;
  *
  * <h2>Wiring</h2>
  *
- * <p>{@link #LIBRARIES} is the wiring: {@code service.tn}, {@code problem.tn} and {@code rest.tn}, in import order,
- * each stating its document and the classes its records bind to. A {@code Tson} built over them loads all three and
+ * <p>{@link #LIBRARIES} is the wiring: {@code service.tn}, {@code problem.tn} and {@code rest.tn}, each after any it
+ * imports, each stating its document and the classes its records bind to. A {@code Tson} built over them loads all three and
  * binds both layers' records, and {@code problem.tn}'s, to those classes, so the application's bind context names
  * only the application's types; a configured binder answering another class for a name a layer fixes is refused at
  * {@code Tson.Builder.build()}. {@link #tson} builds one over the standard libraries and these.
@@ -88,7 +89,7 @@ public final class TsonRestSchema {
      * text against where it loads {@link #LIBRARY}. An edit to the document changes it; {@code TsonRestSchemaTest}
      * names the digest to write.
      */
-    public static final String SHA256 = "de597f469e4e11c5bc7706493a798cd97311e7332b02042797fc05f590f23f86";
+    public static final String SHA256 = "e916d2672de8bd1791c53c2956cd27b4fca3ec5cd78e8526a25a17a36a50c2b0";
 
     /**
      * {@code rest.tn} as a library: its packaged text, and the classes in {@code io.ltr8.tson.rest.schema} its
@@ -116,7 +117,7 @@ public final class TsonRestSchema {
             .build();
 
     /**
-     * The libraries a description using HTTP needs after the standard ones, in import order: {@code service.tn}
+     * The libraries a description using HTTP needs after the standard ones, each after any it imports: {@code service.tn}
      * ({@link TsonServiceSchema#LIBRARY}), which {@code rest.tn} imports; {@code problem.tn} ({@link
      * TsonProblemSchema#LIBRARY}), which a business error composes and every error body names; and {@link #LIBRARY}.
      */

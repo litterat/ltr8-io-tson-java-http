@@ -70,8 +70,9 @@ what it can do (`design/service-description.md`).
 - Java 25 only (matches tson-java).
 - `ltr8-tson-service`, `ltr8-tson-rest` and `ltr8-tson-rest-jdk` take **no external runtime dependencies**. tson-java's own
   modules (`io.ltr8:tson`, `io.ltr8:tson-json`, `io.ltr8:ltr8-bind`, `io.ltr8:tson-atom`, and the schema libraries
-  `io.ltr8:ltr8-tson-numeric`, `io.ltr8:ltr8-tson-binary`, `io.ltr8:ltr8-tson-http`, `io.ltr8:ltr8-tson-policy` and
-  `io.ltr8:ltr8-tson-temporal`, the last in the demo only) and the ltr8 libraries tson-java depends on and re-exports
+  `io.ltr8:ltr8-tson-numeric`, `io.ltr8:ltr8-tson-binary`, `io.ltr8:ltr8-tson-internet`, `io.ltr8:ltr8-tson-uuid`,
+  `io.ltr8:ltr8-tson-http`, `io.ltr8:ltr8-tson-policy` and `io.ltr8:ltr8-tson-temporal`, the last in the demo only;
+  `io.ltr8:ltr8-tson-docs` exists and nothing here declares it) and the ltr8 libraries tson-java depends on and re-exports
   (`ltr8-internet`, `ltr8-http`, `ltr8-number` and the like) are not external. An adapter's framework dependency stops
   at that adapter and never leaks back into `ltr8-tson-rest`.
 - Every module has a real `module-info.java`; module names mirror each module's root exported package. Only the main
@@ -110,9 +111,9 @@ tson-java publishes to **mavenLocal only**, so a checkout of the sibling is requ
   `git pull` there is picked up by a plain `./gradlew build`. A broken sibling breaks this build, and compile output
   naming files under `../ltr8-io-tson-java/…` is expected. Path is `tson.path`, overridable with `-Ptson.path=…`.
 - **Published artifacts, `-Ptson.published=true`.** Resolves `io.ltr8:tson:${tson.version}`, and `io.ltr8:ltr8-bind` and
-  `io.ltr8:tson-atom`, which `ltr8-tson-service` names directly (`ltr8-tson-rest` names `ltr8-bind`, `ltr8-tson-http` and
-  `ltr8-tson-policy` too), from mavenLocal after `./gradlew publishToMavenLocal` in the sibling. The only path that exercises
-  the published POM and jars; CI runs it too.
+  `io.ltr8:tson-atom`, which `ltr8-tson-service` names directly (`ltr8-tson-rest` names `ltr8-bind`, `ltr8-tson-http`,
+  `ltr8-tson-numeric`, `ltr8-tson-internet` and `ltr8-tson-policy` too), from mavenLocal after `./gradlew
+  publishToMavenLocal` in the sibling. The only path that exercises the published POM and jars; CI runs it too.
 - **The ltr8 libraries tson-java depends on** (`ltr8-internet`, `ltr8-http` and the rest) resolve from Maven Central in
   both modes. `~/.m2` holds stale `io.ltr8` snapshots of modules that no longer exist (`ltr8-annotation`, `ltr8-net`,
   and others), which `mavenLocal()` listed first can resolve silently if such a coordinate is ever named again.
@@ -218,9 +219,8 @@ One line each; the note carries the why. Read the note before touching the code 
   not. (`schema-sources.md`)
 - `name?: T` is optional; `name: T?` is required and admits `_`. A `text` field accepts any token. A `pattern` is
   I-Regexp, whole-token, and `^`/`$` are literals. (`schema-authoring.md`)
-- A schema importing core reserves every root name of the kernel, numeric, binary, net, uuid, http and core, so an
-  application type is never named `int64`, `bytes`, `schema`, `host`, `uri`, `uuid_type`, `http`, `media_type` or
-  `title`; `date` is temporal.tn's, which core does not import. (`schema-authoring.md`)
+- A schema reserves every root name of its import closure: each library it imports or reaches through another schema
+  (`problem.tn` brings `net.tn`'s, so `order-1.tn` cannot declare `uri` or `host`). (`schema-authoring.md`)
 - `problem.tn`'s `problem.diagnostic_code` is a hand-written copy of `Diagnostic.Code`; `TsonProblemSchemaTest` is the
   only check. (`schema-authoring.md`)
 - Every name `service.tn` declares sits in its root map `service` and every name `rest.tn` declares in `rest`, each

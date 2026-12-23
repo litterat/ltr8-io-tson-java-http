@@ -1,4 +1,5 @@
 !!id:"https://schemas.example.com/2027/41/shop/shop.tn"
+!!import:"https://tson.io/2027/41/m/numeric.tn"
 !!import:"https://tson.io/2027/41/io/ltr8/service/service.tn"
 !!import:"https://schemas.example.com/2027/41/shop/shop-types.tn"
 @doc:"""

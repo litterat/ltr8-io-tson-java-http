@@ -1,5 +1,5 @@
 !!id:"https://schemas.example.com/2027/41/shop/catalog.tn"
-!!import:"https://tson.io/2027/41/m/core.tn"
+!!import:"https://tson.io/2027/41/m/meta.tn"
 @doc:"A schema the shop names one type of by extern, and does not import."
 !schema {
   widget => { code: text }

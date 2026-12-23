@@ -1,14 +1,13 @@
 !!id:"https://tson.io/2027/41/io/ltr8/rest/rest.tn"
-!!import:"https://tson.io/2027/41/m/meta.tn"
 !!import:"https://tson.io/2027/41/m/numeric.tn"
 !!import:"https://tson.io/2027/41/m/http.tn"
 !!import:"https://tson.io/2027/41/io/ltr8/service/service.tn"
 @doc:"""
   A vocabulary for describing how HTTP exposes a service: a rest projection of endpoints, over protocols
   written in `service.tn`'s vocabulary or carrying each signature inline. A schema importing this one is a
-  service description, and `TsonServiceDescription` reads it. It imports `service.tn`, so a description importing
-  this schema alone writes `!service.protocol`, `@service.safe` and `!rest.projection` side by side: a
-  schema's namespace is its own entries and its whole import closure's.
+  service description, and `TsonServiceDescription` reads it. It brings `service.tn` as part of its contract,
+  since a projection is over a protocol, so a description writing `!service.protocol`, `@service.safe` and
+  `!rest.projection` side by side imports this layer alone.
 
   ONE ROOT NAME. Every entry of this layer is a member of the schema map `rest` nested in its root, and is
   named by its path from the root: `rest.projection`, `rest.binding`, `rest.endpoint`. Every root name of an

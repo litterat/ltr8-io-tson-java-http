@@ -14,10 +14,13 @@ dependencies {
     // DataBindContext, the join a DataExchange, and the bound records carry its @Typename. tson-java's own module, so
     // the no-external-dependency rule holds.
     api("io.ltr8:ltr8-bind:${property("tson.version")}")
-    // The atom families and the standard libraries, named directly: the join asks AtomParsers for an atom's family and
-    // AtomType.boundTo whether it produces a method's class, and TsonBindings registers StandardLibraries' scalars.
-    // In no signature here, so implementation; tson-java's own module.
+    // The standard list, named directly: TsonBindings registers StandardLibraries' scalars. The atom families the join
+    // asks for, AtomParsers and AtomType.boundTo, are tson-schema's, reached through io.ltr8:tson. In no signature here,
+    // so implementation; tson-java's own module.
     implementation("io.ltr8:tson-atom:${property("tson.version")}")
+    // The library of every document this module's own .tn files import is declared by this module: the shop
+    // fixtures' shop-types.tn imports numeric.tn for its int32. tson-java's own module.
+    testImplementation("io.ltr8:ltr8-tson-numeric:${property("tson.version")}")
 }
 
 // io.ltr8.tson.service.internal is exported only to io.ltr8.tson.rest, so it is not documented: what the join shares

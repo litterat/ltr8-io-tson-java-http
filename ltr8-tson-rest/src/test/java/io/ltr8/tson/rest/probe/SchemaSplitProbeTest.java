@@ -64,7 +64,6 @@ class SchemaSplitProbeTest {
 
     static final String META = "https://tson.io/2027/41/m/meta.tn";
     static final String NUMERIC = "https://tson.io/2027/41/m/numeric.tn";
-    static final String CORE = "https://tson.io/2027/41/m/core.tn";
     static final String HTTP_TN = "https://tson.io/2027/41/m/http.tn";
     static final String BASE = "https://schemas.example.com/2027/41/schemasplit/";
     static final String PROTOCOL_ID = BASE + "protocol-1.tn";
@@ -147,17 +146,17 @@ class SchemaSplitProbeTest {
         return header(HTTP_ID, imports) + "!schema {\n" + HTTP_ENTRIES.replace(ROOT, root) + "\n}";
     }
 
-    static final String HTTP_LAYER = httpLayer(ROOT, META, NUMERIC, HTTP_TN, PROTOCOL_ID);
+    static final String HTTP_LAYER = httpLayer(ROOT, NUMERIC, HTTP_TN, PROTOCOL_ID);
 
     /** A second projection layer beside the http one, standing in for gRPC. */
-    static final String RPC_LAYER = header(RPC_ID, META, PROTOCOL_ID) + """
+    static final String RPC_LAYER = header(RPC_ID, PROTOCOL_ID) + """
             !schema {
               tbd_rpc => !schema {
                 service_def => { protocol: meta.ref<service.protocol>  methods: [meta.ref<service.exchange>] }
               }
             }""";
 
-    static final String DOMAIN = header(DOMAIN_ID, CORE) + """
+    static final String DOMAIN = header(DOMAIN_ID, NUMERIC) + """
             !schema {
               order_ref       => { id: text }
               new_order       => { sku: text }
@@ -270,7 +269,7 @@ class SchemaSplitProbeTest {
      */
     static Map<String, String> documents(String root) {
         Map<String, String> documents = documents();
-        documents.replaceAll((id, text) -> id.equals(HTTP_ID) ? httpLayer(root, META, NUMERIC, HTTP_TN, PROTOCOL_ID)
+        documents.replaceAll((id, text) -> id.equals(HTTP_ID) ? httpLayer(root, NUMERIC, HTTP_TN, PROTOCOL_ID)
                 : text.replace(ROOT + ".", root + "."));
         return documents;
     }
@@ -454,8 +453,8 @@ class SchemaSplitProbeTest {
      * §3.3), so {@code !service.protocol}, the facts annotations and {@code service.exchange} resolve with no import of
      * the protocol schema, and the projection is delivered as in the full form. The closure is what is imported and
      * nothing else: the rest schema importing the protocol schema and {@code numeric.tn} alone does not see {@code
-     * http.tn}'s {@code media_type}, which neither imports, and is refused at each endpoint kind; it does see {@code
-     * meta.tn}'s names, which both import.
+     * http.tn}'s {@code media_type}, which neither imports, and is refused at each endpoint kind; it does see the
+     * kernel's names, which every closure holds, with no import of {@code meta.tn} of its own.
      */
     @Test
     void aDescriptionImportingOnlyTheHttpSchemaSeesTheProtocolSchemaThroughItsClosure() {
@@ -699,7 +698,7 @@ class SchemaSplitProbeTest {
      */
     @Test
     void aMemberBothSchemasDeclareCollidesNamingNeitherSchema() {
-        String member = header(HTTP_ID, META, PROTOCOL_ID) + "!schema {\n  service => !schema {\n"
+        String member = header(HTTP_ID, PROTOCOL_ID) + "!schema {\n  service => !schema {\n"
                 + "    exchange => { a: text }\n  }\n}";
         Diagnostic collision = only(tsonWith(HTTP_ID, member).validateSchema(member));
         assertEquals(Diagnostic.Code.SCHEMA_ERROR, collision.code());
@@ -707,7 +706,7 @@ class SchemaSplitProbeTest {
                 collision.message());
         assertEquals("", collision.schemaId());
 
-        String record = header(HTTP_ID, META, PROTOCOL_ID) + "!schema {\n  service => { a: text }\n}";
+        String record = header(HTTP_ID, PROTOCOL_ID) + "!schema {\n  service => { a: text }\n}";
         assertEquals("'service' collides with an entry of the same name brought in by !!import",
                 refusal(tsonWith(HTTP_ID, record), record));
     }

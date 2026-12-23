@@ -1,6 +1,7 @@
 package io.ltr8.tson.service;
 
 import io.ltr8.bind.DataBindException;
+import io.ltr8.bind.annotation.Annotations;
 import io.ltr8.bind.annotation.Typename;
 import io.ltr8.tson.Tson;
 import io.ltr8.tson.base.Diagnostic;
@@ -9,6 +10,9 @@ import io.ltr8.tson.base.source.SchemaAccess;
 import io.ltr8.tson.base.source.SchemaSource;
 import io.ltr8.tson.compiler.TsonContentHash;
 import io.ltr8.tson.schema.TsonLibrary;
+import io.ltr8.tson.schema.meta.RecordBody;
+import io.ltr8.tson.schema.meta.RecordField;
+import io.ltr8.tson.schema.meta.TypeRef;
 import io.ltr8.tson.schema.meta.ValueEntry;
 import io.ltr8.tson.service.schema.Exchange;
 import io.ltr8.tson.service.schema.Protocol;
@@ -35,12 +39,11 @@ class TsonServiceSchemaTest {
 
     private static final String API_ID = "https://schemas.example.com/2027/41/app/orders-protocol-1.tn";
 
-    /** A protocol-only description: {@code service.tn} and core, a protocol, and {@code extra} beside it. */
+    /** A protocol-only description: {@code service.tn}, a protocol, and {@code extra} beside it. */
     private static String api(String extra) {
         return """
                 !!id:"%s"
                 !!import:"%s"
-                !!import:"https://tson.io/2027/41/m/core.tn"
                 !schema {
                   order_ref => { id: text }
                   order     => { id: text  sku: text }
@@ -88,7 +91,8 @@ class TsonServiceSchemaTest {
         Tson tson = tson(api);
         Set<String> names = tson.schemaRegistry().get(TsonServiceSchema.ID).orElseThrow().entries().keySet();
         assertEquals(Set.of("service.signature", "service.exchange", "service.exchanges", "service.protocol",
-                "service.exchange_name", "service.summary", "service.safe", "service.idempotent", "service.destructive"),
+                "service.exchange_name", "service.summary", "service.safe", "service.idempotent", "service.destructive",
+                "service.read_only", "service.write_only"),
                 names.stream().filter(name -> name.startsWith("service.")).collect(Collectors.toSet()));
         assertTrue(names.contains("service"), "" + names);
         assertTrue(names.stream().noneMatch(name -> name.equals("rest") || name.startsWith("rest.")), "" + names);
@@ -97,6 +101,39 @@ class TsonServiceSchemaTest {
         Protocol orders = assertInstanceOf(Protocol.class, assertInstanceOf(ValueEntry.class,
                 tson.schemaRegistry().get(API_ID).orElseThrow().entries().get("orders")).value());
         assertTrue(orders.exchanges().getAnnotations("get_order").has("service.safe"));
+    }
+
+    /**
+     * <b>A payload type's field carries {@code @service.read_only} or {@code @service.write_only} before its key, and
+     * nowhere else.</b> Written bare before the field's key in a schema importing {@code service.tn}, the marker lands
+     * on the field, {@code RecordField.annotations()}, the field's type reference carrying none, and each is read
+     * through upstream's {@code Annotations} by its qualified name. Written before the field's type instead, {@code
+     * id: @service.read_only text}, it is refused: the schema reports a {@code VALIDATION_ERROR} expecting a type
+     * reference at the {@code @}, so a type's annotation position is no place a field's marker can stand. Nothing
+     * enforces either marker.
+     */
+    @Test
+    void aFieldCarriesWhichWayItCrossesAnExchange() {
+        String api = api("  account => { @service.read_only id: text  name: text  @service.write_only password: text }\n");
+        Tson tson = tson(api);
+        assertEquals(List.of(), tson.validateSchema(api));
+        RecordBody account = assertInstanceOf(RecordBody.class,
+                tson.schemaRegistry().get(API_ID).orElseThrow().entries().get("account"));
+        RecordField idField = account.fields().get("id");
+        Annotations id = idField.annotations();
+        Annotations name = account.fields().get("name").annotations();
+        Annotations password = account.fields().get("password").annotations();
+        assertTrue(id.has("service.read_only") && !id.has("service.write_only"), "" + id);
+        assertTrue(password.has("service.write_only") && !password.has("service.read_only"), "" + password);
+        assertTrue(name.isEmpty(), "" + name);
+        Annotations idType = assertInstanceOf(TypeRef.class, idField.type()).annotations();
+        assertTrue(idType.isEmpty(), "" + idType);
+
+        String typed = api("  account => { id: @service.read_only text }\n");
+        List<Diagnostic> refused = tson(typed).validateSchema(typed);
+        assertEquals(List.of(Diagnostic.Code.VALIDATION_ERROR), refused.stream().map(Diagnostic::code).toList(),
+                () -> "" + refused);
+        assertEquals("expected a type reference, found '@'", refused.getFirst().message());
     }
 
     /**
@@ -134,7 +171,7 @@ class TsonServiceSchemaTest {
 
         String rivalText = """
                 !!id:"https://schemas.example.com/2027/41/rival.tn"
-                !!import:"https://tson.io/2027/41/m/core.tn"
+                !!import:"https://tson.io/2027/41/m/meta.tn"
                 !schema {
                   rival => { name: text }
                 }""";

@@ -67,12 +67,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class EventBindProbe {
 
-    static final String CORE = "https://tson.io/2027/41/m/core.tn";
+    static final String NUMERIC = "https://tson.io/2027/41/m/numeric.tn";
     static final String ID = "https://schemas.example.com/2027/41/experiment/events/bind-1.tn";
 
     /** The description: the payload records, then {@code entries}, importing the real {@code service.tn}. */
     static String description(String... entries) {
-        return "!!id:\"" + ID + "\"\n!!import:\"" + TsonServiceSchema.ID + "\"\n!!import:\"" + CORE + "\"\n"
+        return "!!id:\"" + ID + "\"\n!!import:\"" + TsonServiceSchema.ID + "\"\n!!import:\"" + NUMERIC + "\"\n"
                 + "!schema {\n  heat    => { celsius: int32 }\n  cooled  => { celsius: int32 }\n"
                 + "  level   => { percent: int32 }\n  reading => { percent: int32 }\n" + String.join("\n", entries)
                 + "\n}";

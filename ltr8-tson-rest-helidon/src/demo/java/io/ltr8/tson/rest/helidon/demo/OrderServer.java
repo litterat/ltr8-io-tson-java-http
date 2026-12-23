@@ -48,8 +48,8 @@ public final class OrderServer {
      * own. A record is closed under its type (§7.2), so the extension is <em>declared</em> rather than assumed
      * — which is what RFC 9457 does with an open JSON object, made explicit.
      *
-     * <p>Both imports are named, which is the clearer spelling. {@code text} would arrive through
-     * the problem schema's own import of {@code core.tn} either way — imports are transitive — but a schema
+     * <p>Both imports are named, which is the clearer spelling. {@code int32} would arrive through
+     * the problem schema's own import of {@code numeric.tn} either way — imports are transitive — but a schema
      * that uses a name should say where it comes from. A collision is judged by the declaring schema's own
      * identity, so naming a shared dependency twice is redundant rather than an error.
      */

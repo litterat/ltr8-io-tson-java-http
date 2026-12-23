@@ -28,9 +28,9 @@ the protocol belongs to the projection.
 
 - A document that exports a namespace is a schema; a document with at most a local scope is data; any document may
   refer to a type or a value in the namespace it names. Anything others refer into is a schema.
-- The description is a schema importing `rest.tn`, or `service.tn` alone when it declares protocols only, resolved at
-  startup (`tson.resolve(API)` then `TsonRestSchema.describedBy`); an unsound description fails startup. `rest.tn`
-  imports `service.tn`, so a description importing `rest.tn` alone sees every `service.*` name through its import closure.
+- The description is a schema importing `rest.tn` alone, which brings `service.tn` as its contract, or `service.tn` alone
+  when it declares protocols only, resolved at startup (`tson.resolve(API)` then `TsonRestSchema.describedBy`); an
+  unsound description fails startup. The reservation follows the closure, so it reserves `service`'s roots either way.
 - Every entry of `service.tn`, its annotations included, is a member of the one schema map `service` at its root, and
   every entry of `rest.tn` a member of `rest`, so each costs an importer one root name, reserved only against a root that
   is no schema map. A description writes `!service.protocol`, `@service.safe`, `!rest.projection`; a schema refers
@@ -40,6 +40,8 @@ the protocol belongs to the projection.
   field: `orders.exchanges.place_order`. A namespace's `key_type` is required and an identifier family.
 - `@service.safe`, `@service.idempotent` and `@service.destructive` are facts of an exchange, written before its key in
   the protocol; safe implies idempotent, safe and destructive exclude each other, and nothing derives one from a verb.
+- `@service.read_only` and `@service.write_only` are field markers (`@meta.annotation void`), not facts of an exchange;
+  see "A field's direction" below.
 - A schema entry has two annotation positions and they land in different places.
 
 ## A schema exports a namespace; data refers into one
@@ -149,7 +151,7 @@ positional form, one bare required field; what that costs is `design/http-projec
 `proposal/namespace-fields.md` holds the measurement (`NamespaceFieldProbeTest`).
 
 **An import crosses no level**, so `rest.tn` takes `integer` from `numeric.tn`, `media_type` from
-`http.tn`, each layer its kernel names from `meta.tn`, and an importer uses every name an imported layer
+`http.tn`, `service.tn` its kernel names from `meta.tn`, and an importer uses every name an imported layer
 declares (`UpstreamGapsTest.anImportCrossesNoLevel`,
 `everyNameAnImportedLayerDeclaresResolvesInTheImporter`). An ordinary schema wanting `rest.status_code` imports `rest.tn`
 or declares its own: `problem.tn` declares `problem.status`, the same refinement.
@@ -164,6 +166,18 @@ reordered or must be confirmed first. `safe` and `idempotent` are RFC 9110's wor
 the other two do not state. No verb implies it, since a `DELETE` may cancel a reservation and a `POST` may wipe a table.
 It excludes `@service.safe`, and the reader refuses an exchange marked both, a bound protocol's exempted ones included.
 A projection checks its verb against these facts and never derives them (`design/http-projection.md`, "Verb checks").
+
+## A field's direction
+
+`@service.read_only` and `@service.write_only` mark which way a field crosses an exchange, from the client's side. A
+`read_only` field is written by the service and read by a client, and is never sent in an exchange's input; a `write_only`
+field is sent by a client in an input and is never returned in an output. A field carries at most one of the two.
+Written before a field's key (`@service.read_only id: text`), the marker lands on the field
+(`RecordField.annotations()`), not on the record, and the field's `TypeRef.annotations()` stays empty. Written in the
+type position (`id: @service.read_only text`), upstream refuses the schema with a `VALIDATION_ERROR`, "expected a type
+reference, found '@'". The reader asks the field's own annotations and only those;
+`TsonServiceSchemaTest.aFieldCarriesWhichWayItCrossesAnExchange` holds both. Nothing enforces the markers: the reader,
+the codec and the adapters ignore them (`BACKLOG.md`).
 
 ## Documentation, and the two annotation positions
 

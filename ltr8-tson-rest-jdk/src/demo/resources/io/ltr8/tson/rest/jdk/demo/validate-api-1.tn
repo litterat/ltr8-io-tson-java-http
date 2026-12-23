@@ -1,9 +1,7 @@
 !!id:"https://schemas.example.com/2027/41/app/validate-api-1.tn"
 !!import:"https://tson.io/2027/41/io/ltr8/rest/rest.tn"
 !!import:"https://schemas.example.com/2027/41/app/validate-1.tn"
-!!import:"https://tson.io/2027/41/io/ltr8/rest/problem.tn"
 !!import:"https://tson.io/2027/41/io/ltr8/rest/deployment.tn"
-!!import:"https://tson.io/2027/41/m/core.tn"
 !schema {
   @doc:"Where a published schema is: the path component of its own !!id."
   schema_ref => { schemaPath: text }

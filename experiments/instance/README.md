@@ -16,8 +16,8 @@ description, as a schema of its own? And where does such a listing come from, an
 
 ## The design
 
-[`instance.tn`](instance.tn), at `https://tson.io/2027/41/io/ltr8/rest/instance.tn`, imports `rest.tn` (and so
-`service.tn`) and declares one root map, `instance`:
+[`instance.tn`](instance.tn), at `https://tson.io/2027/41/io/ltr8/rest/instance.tn`, imports `rest.tn`, which brings
+`service.tn`, and declares one root map, `instance`:
 
 ```
 instance => !schema {
@@ -47,11 +47,11 @@ A listing is data, a hint a client may cache, never the authority:
 
 Each choice, with its reason:
 
-- **A schema of its own, not `deployment.tn`.** Importing `deployment.tn` would put `core.tn` and `policy.tn`, with their
+- **A schema of its own, not `deployment.tn`.** Importing `deployment.tn` would put `policy.tn`, with its
   root names, in every description's closure that reaches the vocabulary; and a descriptor is private by rule where a
   listing is published. Measured: `instance.tn` adds itself and the root name `instance` to a description's closure,
-  since `rest.tn` is there already, where `deployment.tn` adds `deployment.tn`, `policy.tn` and, for a description not
-  importing core, `core.tn`'s root names (`InstanceProbe.whatEachVocabularyAddsToADescriptionsClosure`).
+  since `rest.tn` is there already, where `deployment.tn` adds `deployment.tn` and `policy.tn`, `numeric.tn` and
+  `net.tn` being there already (`InstanceProbe.whatEachVocabularyAddsToADescriptionsClosure`).
 - **The root `instance`, not `deployment`.** It names the side of the model/instance line the vocabulary describes, as
   `service`, `rest` and `deployment` name theirs. The alternative, a small schema adding members to the open
   `deployment` map, works: it resolves without importing `deployment.tn` and merges with it. But a member both declare
@@ -93,9 +93,9 @@ Each choice, with its reason:
 checker), with the bound records beside them: `Listing`, `SequencedListing`, `LinkedListing`, the sealed
 `ListedObject`, `ListedResource`, `ListedDocument` and `UntaggedResource`.
 
-**The vocabulary.** `instance.tn` resolves importing `rest.tn` alone, and a reference to a name `service.tn` does not
-declare is a `SCHEMA_ERROR` at `/instance.resource`: *'meta.ref<service.nope>' of has an unresolved reference
-'service.nope'* (`InstanceProbe.theVocabularyResolvesImportingHttpTnAlone`; the stray "of" is the library's wording).
+**The vocabulary.** `instance.tn` imports `rest.tn`, which brings `service.tn`, and a reference to a name `service.tn`
+does not declare is a `SCHEMA_ERROR` at `/instance.resource`: *'meta.ref<service.nope>' of has an unresolved reference
+'service.nope'* (`InstanceProbe.theVocabularyResolvesImportingRestTn`; the stray "of" is the library's wording).
 
 **Two imports, with the real schemas.** A listing importing `orders-api-1.tn` and `instance.tn` reads: `validate`, the
 tree reader and the object reader accept it, and a reference such as `orders.exchanges.get_order`, through the field
@@ -104,12 +104,11 @@ schema of the deployment's own is therefore a choice and not a need: it earns it
 reads as its description, whose `referencedSchemas()` hold what a client needs to read the listing.
 
 **The cost of each route.** Against `orders-api-1.tn`'s closure, importing `instance.tn` adds `instance.tn` (and the
-re-identified description); importing `deployment.tn` adds `deployment.tn` and `policy.tn`, `core.tn` being there
-already. A minimal description importing `rest.tn` and `instance.tn` may declare `title`, `date`, `deployment`, `policy`,
-`listing` and `path` at its root, and `instance` only as a schema map; with `deployment.tn` instead, `title`,
-`deployment` and `policy` are each refused, *'title' collides with an entry of the same name brought in by !!import*,
-and `date` is admitted, being `temporal.tn`'s, which core does not import. `media_type` is refused under both, being
-`http.tn`'s, which `rest.tn` and core import
+re-identified description); importing `deployment.tn` adds `deployment.tn` and `policy.tn`. A minimal description importing
+`rest.tn` and `instance.tn` may declare `title`, `date`, `deployment`, `policy`, `listing` and `path` at its root, and
+`instance` only as a schema map; with `deployment.tn` instead, `deployment` and `policy` are each refused, *'deployment'
+collides with an entry of the same name brought in by !!import*, and `title` and `date` are admitted, `docs.tn` and
+`temporal.tn` not being imported. `media_type` is refused under both, being `http.tn`'s, which `rest.tn` imports
 (`InstanceProbe.whatEachVocabularyAddsToADescriptionsClosure`).
 
 **Under the `deployment` root.** Spelled under `deployment`, the vocabulary resolves alone and a schema importing it and

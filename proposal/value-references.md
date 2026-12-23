@@ -155,7 +155,7 @@ the source must find `paged`'s declaration to know an endpoint's status and requ
 Each point is a test of `ValueReferenceProbeTest`, run against a minimal layer written in the probe: an `abstract`
 `endpoint` with `status?: integer ~ 200`, `media_types` and `security?: [meta.ref<scheme>]`, `operation => endpoint &
 signature`, a resource of `{http_verb => endpoint}` and a projection whose resources are a map keyed by path. A
-description imports it and core and declares `order`, `order_query` and `order_page`.
+description imports it and `numeric.tn` and declares `order`, `order_query` and `order_page`.
 
 **(i) Open construction over a record is refused** (`openConstructionOverARecordIsRefused`). `paged => !operation ^ {
 status: 200  request: order_query }` is one `SCHEMA_ERROR`: *'paged': '!operation ^ { ... }' needs an atom instance, an

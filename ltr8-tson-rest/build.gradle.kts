@@ -25,10 +25,12 @@ dependencies {
     api("io.ltr8:ltr8-tson-policy:${property("tson.version")}")
     // The library of every document this module's own .tn files import is declared here, whether or not io.ltr8:tson
     // brings it today as a standard library, so a library leaving the standard set takes nothing with it: http.tn's,
-    // which declares the media_type rest.tn imports, and numeric.tn's, which declares the integer rest.status_code
-    // refines. No type of either is named, so implementation and no requires. tson-java's own modules.
+    // which declares the media_type rest.tn imports; numeric.tn's, which declares the integer rest.status_code and
+    // problem.status refine and deployment.tn's uint16; and net.tn's, which declares problem.tn's uri_reference and
+    // deployment.tn's host. No type of any is named, so implementation and no requires. tson-java's own modules.
     implementation("io.ltr8:ltr8-tson-http:${property("tson.version")}")
     implementation("io.ltr8:ltr8-tson-numeric:${property("tson.version")}")
+    implementation("io.ltr8:ltr8-tson-internet:${property("tson.version")}")
 }
 
 // Experiments -- design explorations that stay compiled and passing rather than rotting in a scratchpad. The

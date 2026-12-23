@@ -1,5 +1,6 @@
 !!id:"https://tson.io/2027/41/io/ltr8/rest/deployment.tn"
-!!import:"https://tson.io/2027/41/m/core.tn"
+!!import:"https://tson.io/2027/41/m/numeric.tn"
+!!import:"https://tson.io/2027/41/m/net.tn"
 !!import:"https://tson.io/2027/41/m/policy.tn"
 @doc:"""
   A deployment descriptor: how ONE INSTANCE is configured, as against what a document must be (a schema)

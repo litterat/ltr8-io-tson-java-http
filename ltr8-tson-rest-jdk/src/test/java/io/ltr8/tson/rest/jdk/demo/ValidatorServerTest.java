@@ -50,7 +50,8 @@ class ValidatorServerTest {
     /** The schema a caller submits. Deliberately not this server's own — it arrives in the body like any. */
     private static final String PEOPLE = """
             !!id:"https://example.com/people.tn"
-            !!import:"https://tson.io/2027/41/m/core.tn"
+            !!import:"https://tson.io/2027/41/m/numeric.tn"
+            !!import:"https://tson.io/2027/41/m/uuid.tn"
             !schema {
               non_empty_text => !text ^ { min_length: 1 }
               employee => { id: uuid  name: non_empty_text  age: uint8 }
@@ -160,7 +161,6 @@ class ValidatorServerTest {
     void aBrokenSchemaIsReportedAndTheDataIsNotChecked() throws Exception {
         ValidationResult result = resultOf(validate("""
                 !!id:"https://example.com/people.tn"
-                !!import:"https://tson.io/2027/41/m/core.tn"
                 !schema { employee => { name: no_such_type } }""", CONFORMING));
 
         assertEquals(ValidatorServer.Phase.SCHEMA, result.phase());
@@ -193,11 +193,11 @@ class ValidatorServerTest {
     void twoCallersSharingASchemaIdDoNotSeeEachOther() throws Exception {
         String mine = """
                 !!id:"https://example.com/people.tn"
-                !!import:"https://tson.io/2027/41/m/core.tn"
+                !!import:"https://tson.io/2027/41/m/meta.tn"
                 !schema { employee => { handle: text } }""";
         String theirs = """
                 !!id:"https://example.com/people.tn"
-                !!import:"https://tson.io/2027/41/m/core.tn"
+                !!import:"https://tson.io/2027/41/m/meta.tn"
                 !schema { employee => { nickname: text } }""";
         String document = """
                 !!import:"https://example.com/people.tn"

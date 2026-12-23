@@ -65,14 +65,14 @@ Phase 3 tool and is not built until a hypothesis calls for it.
   stripped documentation, and never to grade syntax.
 - **The stripped documentation is the answer key.** Stripping `@doc` and `@service.summary` from a layer produces the
   stimulus; what was stripped is the rubric for comprehension items and the target for the unknowns experiment.
-- **The item banks already exist.** The bundled schemas, `meta.tn` and `core.tn` in the sibling's
+- **The item banks already exist.** The bundled schemas, `meta.tn` in the sibling's
   `tson-schema/src/main/resources/` and the library modules' own resource roots (`numeric.tn`, `binary.tn`, `net.tn`,
-  `uuid.tn`, `http.tn`), and this repo's `service.tn`, `rest.tn`, `deployment.tn`, `problem.tn` and the orders fixtures
-  under `ltr8-tson-rest/src/test/resources/io/ltr8/tson/rest/orders/`. The pinned diagnostics in `UpstreamGapsTest` and
-  `MediaTypeKindProbeTest` (`ltr8-tson-rest/src/test/java/io/ltr8/tson/rest/`): each is a planted error with its exact
+  `uuid.tn`, `http.tn`, `docs.tn`), and this repo's `service.tn`, `rest.tn`, `deployment.tn`, `problem.tn` and the orders
+  fixtures under `ltr8-tson-rest/src/test/resources/io/ltr8/tson/rest/orders/`. The pinned diagnostics in `UpstreamGapsTest`
+  and `MediaTypeKindProbeTest` (`ltr8-tson-rest/src/test/java/io/ltr8/tson/rest/`): each is a planted error with its exact
   message. Each item is tagged with the inventory features it exercises.
-- **Phase 3 variants are printed mechanically from one resolved form** (the sibling's `meta-resolved.tn` and
-  `core-resolved.tn` under `tson-schema/src/test/resources/` for the bundled layers), so they are semantically identical
+- **Phase 3 variants are printed mechanically from one resolved form** (the sibling's `meta-resolved.tn`
+  under `tson-schema/src/test/resources/` for the kernel), so they are semantically identical
   and a difference in outcome is one the syntax made. No prompt names a variant or says which is in use today.
 - **Subjects.** Anthropic's current family at least (Fable, Opus, Sonnet, Haiku), and a small open model where one is
   available, because load shows in the smaller models first. The spread across models is the signal: a feature every

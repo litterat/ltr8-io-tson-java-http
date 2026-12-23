@@ -58,9 +58,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class NamespaceFieldProbeTest {
 
-    static final String META = "https://tson.io/2027/41/m/meta.tn";
     static final String NUMERIC = "https://tson.io/2027/41/m/numeric.tn";
-    static final String CORE = "https://tson.io/2027/41/m/core.tn";
     static final String NET = "https://tson.io/2027/41/m/net.tn";
     static final String LAYER_ID = "https://schemas.example.com/2027/41/field/layer-1.tn";
     static final String ID = "https://schemas.example.com/2027/41/field/s-1.tn";
@@ -70,8 +68,8 @@ class NamespaceFieldProbeTest {
      * marks an exchange's key; {@code claims} is the annotation form of {@code binds}, kept for the comparison. {@code
      * path_template} leaves out {@code .}, which no namespace's key type admits ([TSON-SCHEMA] §5.12).
      */
-    static final String LAYER = "!!id:\"" + LAYER_ID + "\"\n!!import:\"" + META + "\"\n!!import:\"" + NUMERIC + "\"\n"
-            + "!!import:\"" + NET + "\"\n" + """
+    static final String LAYER = "!!id:\"" + LAYER_ID + "\"\n!!import:\"" + NUMERIC + "\"\n!!import:\"" + NET + "\"\n"
+            + """
             !schema {
               exchange      => { request?: meta.type_ref  response?: meta.type_ref }
               exchange_name => meta.identifier
@@ -94,9 +92,9 @@ class NamespaceFieldProbeTest {
     static final String ORDERS = "  orders => !protocol { version: \"1\"  exchanges: { place_order => { request: order }"
             + " } }";
 
-    /** A schema importing the layer and core, declaring {@code order}, then {@code entries}. */
+    /** A schema importing the layer, declaring {@code order}, then {@code entries}. */
     static String schema(String... entries) {
-        return "!!id:\"" + ID + "\"\n!!import:\"" + LAYER_ID + "\"\n!!import:\"" + CORE + "\"\n!schema {\n"
+        return "!!id:\"" + ID + "\"\n!!import:\"" + LAYER_ID + "\"\n!schema {\n"
                 + "  order => { sku: text }\n" + String.join("\n", entries) + "\n}";
     }
 

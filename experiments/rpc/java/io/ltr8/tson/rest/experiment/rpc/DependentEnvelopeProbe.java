@@ -3,6 +3,7 @@ package io.ltr8.tson.rest.experiment.rpc;
 import io.ltr8.tson.Tson;
 import io.ltr8.tson.base.Diagnostic;
 import io.ltr8.tson.rest.OrdersExamples;
+import io.ltr8.tson.service.TsonServiceSchema;
 import io.ltr8.tson.tree.TsonValue;
 import org.junit.jupiter.api.Test;
 
@@ -29,17 +30,20 @@ class DependentEnvelopeProbe {
 
     static final String ENVELOPE_ID = "https://schemas.example.com/2027/41/experiment/rpc/envelope-1.tn";
 
+    /**
+     * The envelope schema declaring {@code declarations}, importing the orders examples, and {@code service.tn} where
+     * the declarations write one of its names: the envelope imports no {@code rest.tn} to bring it.
+     */
     static String envelope(String declarations) {
+        String service = declarations.contains("service.") ? "!!import:\"" + TsonServiceSchema.ID + "\"\n" : "";
         return """
                 !!id:"%s"
-                !!import:"https://tson.io/2027/41/m/meta.tn"
-                !!import:"https://tson.io/2027/41/m/core.tn"
-                !!import:"%s"
+                %s!!import:"%s"
                 !!import:"%s"
                 !schema {
                 %s
-                }""".formatted(ENVELOPE_ID, OrdersExamples.id("orders-1.tn"), OrdersExamples.id("orders-types-1.tn"),
-                declarations);
+                }""".formatted(ENVELOPE_ID, service, OrdersExamples.id("orders-1.tn"),
+                OrdersExamples.id("orders-types-1.tn"), declarations);
     }
 
     static Tson tson(String envelope) {
