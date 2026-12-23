@@ -70,7 +70,10 @@ reader states one schema. Each refusal is a 400:
   [...]"*, the set listed where it has several members. The same type answers a body import that is not a schema
   identity at all; a header member that is none is `unusable-schema-reference`, from `TsonSchemaHeader`. A reference
   past the length one may be is neither: `TsonHttpException.from` answers it as a limit, a 413 (a header member is a
-  431, from `headerLimitExceeded`) (`TsonSchemaVersionsTest.aReferencePastTheLimitIsAnsweredAsTheLimit`).
+  431, from `headerLimitExceeded`), except in `codecFor`, which answers `unsupported-schema-version` and echoes a
+  bounded prefix of it (`TsonSchemaVersionsTest.codecForAnOverlongIdIsAnUnservedSchema`; the 413 and 431 cases are
+  `TsonSchemaVersionsTest.aReferencePastTheLimitIsAnsweredAsTheLimit`, and `codecForANonIdentityEchoesABoundedPrefix` pins
+  the echo).
 - **No schema named at all** — `no-schema-declared`, *"this endpoint serves several schema versions, so a message must
   name the one that governs it -- in a TSON-Schema header or an !!import directive; it serves [...]"*.
 - **Two versions this endpoint serves** — `conflicting-schema`, *"this message names [...], several versions this

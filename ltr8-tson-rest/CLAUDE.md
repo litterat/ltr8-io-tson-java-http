@@ -28,10 +28,17 @@ type you are touching:
 
 Rules that bite here:
 
+- The `modulePath` source set holds `ModulePathCheck`, run by `:ltr8-tson-rest:modulePathCheck`, which `check` depends on.
+  The test source sets run on the class path, where every package's resources are open to every reader; the check loads
+  the service, problem, rest, policy and deployment libraries with this module's jar and its dependencies on the module
+  path, so it fails if an `opens … to io.ltr8.tson.schema` line is missing. A new schema package needs its `opens`.
+- `rest.tn` imports `numeric.tn`, so this module declares `ltr8-tson-numeric`: every library whose document one of our
+  `.tn` files imports is declared by the module that owns the file.
 - `TsonMediaType` and `TsonAcceptHeader` are value types with no status policy; malformed input is an
   `IllegalArgumentException` and the codec decides what it is worth.
-- `TsonHttpException.from(RuntimeException)` is the entire status policy. Put nothing status-shaped anywhere else, and
-  key nothing on `Diagnostic.Code.verdict()` alone: it answers whether the document was judged, not who must act.
+- `TsonHttpException` decides every status, through `from(RuntimeException)`, `headerLimitExceeded` (431) and its named
+  factories; no other class in `src/main` constructs one with a status. Put nothing status-shaped anywhere else, and key
+  nothing on `Diagnostic.Code.verdict()` alone: it answers whether the document was judged, not who must act.
 - Problem `type` URIs live under `https://ltr8.io/2027/41/rest/problems/`; `ltr8.io` is the implementation, `tson.io`
   the specification. `ReadmeTest` holds the README's problem-type table to the types minted in `src/main`.
 - `problem.tn` is this project's own schema and diverges from tson-cli's `diagnostics.tn` on purpose. Its

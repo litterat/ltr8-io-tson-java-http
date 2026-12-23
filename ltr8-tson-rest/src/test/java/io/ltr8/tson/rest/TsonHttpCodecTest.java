@@ -786,4 +786,40 @@ class TsonHttpCodecTest {
                 d.actual(), d.dataPosition(), d.schemaPosition());
     }
 
+
+    /**
+     * The refusals an adapter or a catalog raises quote what the request supplied at most 200 code points long, as
+     * the schema headers' do; a short value is quoted whole, so an ordinary 405 reads as it always has.
+     */
+    @Test
+    void aPathOrAMethodIsEchoedBoundedly() {
+        String run = "x".repeat(1_000);
+        TsonHttpException miss = TsonSchemaCatalog.of(TsonProblemSchema.source()).noSuchSchema("/" + run);
+        assertEquals(TsonHttpException.NOT_FOUND, miss.status());
+        assertEquals(TsonHttpException.TYPES + "no-such-schema", miss.problem().type().orElseThrow());
+        TsonHttpException refused = TsonHttpException.methodNotAllowed("X" + run, List.of("GET", "HEAD"));
+        assertEquals(TsonHttpException.METHOD_NOT_ALLOWED, refused.status());
+        assertEquals(TsonHttpException.TYPES + "method-not-allowed", refused.problem().type().orElseThrow());
+        for (TsonHttpException echoed : List.of(miss, refused)) {
+            assertTrue(echoed.getMessage().contains("x".repeat(100) + "\u2026"), echoed.getMessage());
+            assertFalse(echoed.getMessage().contains("x".repeat(200)), "a value is echoed past the bound");
+        }
+        assertEquals("POST is not allowed here; try GET, HEAD",
+                TsonHttpException.methodNotAllowed("POST", List.of("GET", "HEAD")).getMessage());
+    }
+
+    /**
+     * A failure nothing classifies is a 500 with no more specific type than its status and no detail, so its body
+     * is status, type and title alone, and the cause is kept for the boundary's log.
+     */
+    @Test
+    void anUnclassifiedFailureIsABareInternalError() {
+        IllegalArgumentException cause = new IllegalArgumentException("names a server class");
+        TsonHttpException internal = TsonHttpException.internalError(cause);
+        assertEquals(TsonHttpException.INTERNAL_SERVER_ERROR, internal.status());
+        assertEquals(TsonHttpException.ABOUT_BLANK, internal.type());
+        assertEquals("Internal error", internal.getMessage());
+        assertSame(cause, internal.getCause());
+        assertEquals(Optional.empty(), internal.problem().detail());
+    }
 }

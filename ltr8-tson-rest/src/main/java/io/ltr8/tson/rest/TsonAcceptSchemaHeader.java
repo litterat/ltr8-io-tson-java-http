@@ -188,7 +188,7 @@ public final class TsonAcceptSchemaHeader {
             }
             String key = rest.substring(keyStart, i);
             if (!KEY.matcher(key).matches()) {
-                throw malformed.apply("'" + key + "' is not an RFC 9651 parameter key");
+                throw malformed.apply("'" + TsonHttpException.echoed(key) + "' is not an RFC 9651 parameter key");
             }
             String value = "?1";
             if (i < rest.length() && rest.charAt(i) == '=') {
@@ -204,7 +204,7 @@ public final class TsonAcceptSchemaHeader {
                 }
                 value = rest.substring(valueStart, i);
                 if (!NUMBER.matcher(value).matches() && !OTHER_BARE_ITEM.matcher(value).matches()) {
-                    throw malformed.apply("'" + value + "' is not an RFC 9651 bare item");
+                    throw malformed.apply("'" + TsonHttpException.echoed(value) + "' is not an RFC 9651 bare item");
                 }
             }
             parameters.put(key, value);
@@ -219,19 +219,17 @@ public final class TsonAcceptSchemaHeader {
             return 1.0;
         }
         if (!NUMBER.matcher(q).matches()) {
-            throw malformed.apply("'" + q + "' is not a quality value: an sf-integer or sf-decimal is expected");
+            throw malformed.apply("'" + TsonHttpException.echoed(q) + "' is not a quality value: an sf-integer or "
+                    + "sf-decimal is expected");
         }
         double quality = Double.parseDouble(q) + 0.0;   // + 0.0 turns -0 into 0
         if (quality < 0 || quality > 1) {
-            throw malformed.apply("a quality value is between 0 and 1, not " + q);
+            throw malformed.apply("a quality value is between 0 and 1, not " + TsonHttpException.echoed(q));
         }
         return quality;
     }
 
     private static TsonHttpException malformed(String fieldValue, String why) {
-        return new TsonHttpException(TsonHttpException.BAD_REQUEST,
-                TsonHttpException.TYPES + "malformed-schema-header", "Malformed " + NAME + " header",
-                "the " + NAME + " header '" + fieldValue + "' is not a valid RFC 9651 sf-list: " + why,
-                List.of(), null);
+        return TsonHttpException.malformedSchemaHeader(NAME, fieldValue, "a valid RFC 9651 sf-list", why);
     }
 }

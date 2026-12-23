@@ -148,8 +148,9 @@ record is a value, never a type. `service.exchange` is an ordinary record and he
 positional form, one bare required field; what that costs is `design/http-projection.md`, "The positional form".
 `proposal/namespace-fields.md` holds the measurement (`NamespaceFieldProbeTest`).
 
-**An import crosses no level**, so `rest.tn` takes `media_type` from `http.tn`, each layer its kernel names from `meta.tn`,
-and an importer uses every name an imported layer declares (`UpstreamGapsTest.anImportCrossesNoLevel`,
+**An import crosses no level**, so `rest.tn` takes `integer` from `numeric.tn`, `media_type` from
+`http.tn`, each layer its kernel names from `meta.tn`, and an importer uses every name an imported layer
+declares (`UpstreamGapsTest.anImportCrossesNoLevel`,
 `everyNameAnImportedLayerDeclaresResolvesInTheImporter`). An ordinary schema wanting `rest.status_code` imports `rest.tn`
 or declares its own: `problem.tn` declares `problem.status`, the same refinement.
 

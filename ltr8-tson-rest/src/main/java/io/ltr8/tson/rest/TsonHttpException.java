@@ -13,6 +13,7 @@ import io.ltr8.tson.rest.schema.problem.TsonProblem;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * A request that cannot be fulfilled, carrying the status it earns and the diagnostics that produced it. An
@@ -20,7 +21,28 @@ import java.util.Optional;
  *
  * <p><b>This class is the whole status policy, in one place.</b> {@link #from} mirrors the classification
  * tson-java already makes -- and must not invent a second one -- and the factories beside it answer what a caller
- * finds before the library is reached, a header among them:
+ * finds before the library is reached:
+ *
+ * <ul>
+ *   <li>a request schema header that does not parse, past a read limit, or naming no schema identity ({@link
+ *       #malformedSchemaHeader}, {@link #headerLimitExceeded}, {@link #unusableSchemaReference});</li>
+ *   <li>two statements of what governs a body that disagree ({@link #conflictingSchema});</li>
+ *   <li>a message {@link TsonSchemaVersions} cannot route ({@link #noSchemaDeclared}, {@link
+ *       #unsupportedSchemaVersion}, {@link #notASchemaIdentity}, {@link #conflictingSchema});</li>
+ *   <li>a body this handler cannot read, or a client that accepts nothing it writes ({@link
+ *       #unsupportedMediaType}, {@link #notAcceptable});</li>
+ *   <li>a path a schema catalog publishes nothing at ({@link #noSuchSchema}), and a method a route does not
+ *       answer ({@link #methodNotAllowed});</li>
+ *   <li>a failure nothing classifies, which an adapter's boundary answers as {@link #internalError}.</li>
+ * </ul>
+ *
+ * <p>A caller names what it found by the factory it calls, and the factory decides the status; an adapter calls
+ * {@link #methodNotAllowed} and {@link #internalError} and decides none itself. Every value a request supplied is
+ * echoed in a detail at most {@link #ECHOED} code points long, whatever its length on the wire. The public
+ * constructors carry a status the caller states, which is what an application's own business error -- a 409 for
+ * an order that already exists -- needs, since no library outcome produces one.
+ *
+ * <p>How {@link #from} answers each library exception:
  *
  * <table border="1">
  * <caption>Library exception to HTTP status</caption>
@@ -32,9 +54,9 @@ import java.util.Optional;
  * <tr><td>{@link SchemaValidationException}</td><td>the schema it names is wrong or unavailable</td><td>400</td></tr>
  * <tr><td>{@link UnsupportedOperationException}</td><td>the library hasn't implemented that yet</td><td>501</td></tr>
  * <tr><td>{@link IllegalStateException}</td><td>an internal invariant broke</td><td>500</td></tr>
- * <tr><td>{@link LimitExceededException}</td><td>a reference a body names, or one a caller hands over, past the
- * length this deployment reads one ([TSON-DATA] §9.1) -- answered as a collected {@code LIMIT_EXCEEDED} is; a
- * request header's own reference is {@link #headerLimitExceeded}'s 431</td><td>413</td></tr>
+ * <tr><td>{@link LimitExceededException}</td><td>a reference a body's {@code !!import} names past the length this
+ * deployment reads one ([TSON-DATA] §9.1) -- answered as a collected {@code LIMIT_EXCEEDED} is; a request header's
+ * own reference is {@link #headerLimitExceeded}'s 431</td><td>413</td></tr>
  * <tr><td>a base-syntax failure</td><td>the body doesn't lex, doesn't parse, or isn't data</td><td>400</td></tr>
  * <tr><td>{@link SchemaFetchException}</td><td>see below -- 400, 502 or 504 by code</td><td>4xx/5xx</td></tr>
  * </table>
@@ -77,8 +99,9 @@ import java.util.Optional;
  * read, is the body's, so {@link #from} shapes it with {@link Diagnostic#ofLimitExceeded} into the same {@link
  * #limitExceeded} the collected channel reaches: a 413. A member of a request header such as {@code TSON-Schema}
  * goes to {@link #headerLimitExceeded} instead, a 431 of the same type and code, since the field and not the
- * content went past the bound. The caller says where the reference came from and this class decides what that is
- * worth; no caller picks a status.
+ * content went past the bound. A schema id an application hands {@link TsonSchemaVersions#codecFor} past the same
+ * length is an id that endpoint does not serve, and goes to {@link #unsupportedSchemaVersion}. The caller says
+ * where the reference came from, by the entry point it calls, and this class decides what that is worth.
  *
  * <p>Anything not in the table is not classified here at all -- {@link #from} rethrows it, so an unexpected fault
  * reaches the adapter's own handler with its stack trace intact rather than being laundered into a false verdict
@@ -90,6 +113,12 @@ public final class TsonHttpException extends RuntimeException {
 
     /** The document, or the request framing around it, is wrong. */
     public static final int BAD_REQUEST = 400;
+
+    /** Nothing is published at the request's path. */
+    public static final int NOT_FOUND = 404;
+
+    /** The resource at the request's path does not answer its method. */
+    public static final int METHOD_NOT_ALLOWED = 405;
 
     /** The request body is not TSON, or claims an encoding TSON documents are never in. */
     public static final int UNSUPPORTED_MEDIA_TYPE = 415;
@@ -531,6 +560,171 @@ public final class TsonHttpException extends RuntimeException {
     }
 
     /**
+     * A message naming no schema, in a {@code TSON-Schema} header or an {@code !!import}, sent to an endpoint that
+     * serves several versions of one and has no default: nothing says which version governs it, and the sender is
+     * who can say. A 400 {@code no-schema-declared}.
+     *
+     * @param served the identities the endpoint serves, named in the detail
+     */
+    static TsonHttpException noSchemaDeclared(Set<String> served) {
+        return new TsonHttpException(BAD_REQUEST, TYPES + "no-schema-declared", "No schema declared",
+                "this endpoint serves several schema versions, so a message must name the one that governs it -- in a "
+                        + TsonSchemaHeader.NAME + " header or an !!import directive; it serves " + served, List.of(),
+                null);
+    }
+
+    /**
+     * References none of which is a version this endpoint serves. A 400 {@code unsupported-schema-version}: the
+     * sender named a contract this endpoint does not hold, and naming one it does is the fix.
+     *
+     * <p>A reference longer than this processor reads one is answered here too when an application, not a request,
+     * hands it over, since every version served was parsed within that limit when it was registered. The detail
+     * echoes at most {@link #ECHOED} code points of each reference, since a reference may be as long as it likes.
+     *
+     * @param named  the references the message named, or the one the application asked for
+     * @param served the identities the endpoint serves, named in the detail
+     */
+    static TsonHttpException unsupportedSchemaVersion(List<String> named, Set<String> served) {
+        return new TsonHttpException(BAD_REQUEST, TYPES + "unsupported-schema-version", "Unsupported schema version",
+                "this endpoint does not serve " + quotedEchoes(named) + "; it serves " + served, List.of(), null);
+    }
+
+    /**
+     * A reference to a versioned endpoint that is no schema identity, and so names no version. A 400 of {@link
+     * #unsupportedSchemaVersion}'s type, echoing at most {@link #ECHOED} code points of {@code reference}.
+     *
+     * <p>The parser's own reason follows only for a reference within that bound, since its message quotes the
+     * reference whole; past it the detail is the bounded echo alone, and the reason stays on {@code cause}.
+     *
+     * @param cause the refusal {@code SchemaReference.parse} threw for it
+     */
+    static TsonHttpException notASchemaIdentity(String reference, SchemaValidationException cause) {
+        return new TsonHttpException(BAD_REQUEST, TYPES + "unsupported-schema-version", "Unsupported schema version",
+                notAnIdentityDetail(reference, cause), List.of(), cause);
+    }
+
+    /**
+     * A message naming several versions an endpoint serves. A 400 {@code conflicting-schema}: two versions of one
+     * schema cannot be read as one namespace, so at most one of them governs the message, and the sender is who
+     * knows which.
+     *
+     * @param versions the registered identities of the versions the message named
+     */
+    static TsonHttpException conflictingSchema(List<String> versions) {
+        return conflictingSchema("this message names " + TsonSchemaHeader.quoted(versions) + ", several versions this "
+                + "endpoint serves; at most one of them governs it");
+    }
+
+    /**
+     * Two statements of what governs a body that name different sets of schemas, compared as canonical identities.
+     * A 400 {@code conflicting-schema}: at most one of them describes what the body is, so it is reported rather
+     * than one chosen, which is [TSON-DATA] §2.2.1's rule for conflicting content hashes applied to the same shape
+     * of problem. The detail echoes at most {@link #ECHOED} code points of each reference.
+     *
+     * @param claim   how the first set was stated, as {@code "the TSON-Schema header names"}
+     * @param claimed the first set, as stated
+     * @param other   how the second set was stated, as {@code "the body imports"}
+     * @param others  the second set, as stated
+     */
+    static TsonHttpException conflictingSchema(String claim, List<String> claimed, String other, List<String> others) {
+        return conflictingSchema(claim + " " + quotedEchoes(claimed) + " and " + other + " " + quotedEchoes(others)
+                + "; at most one of them governs it");
+    }
+
+    private static TsonHttpException conflictingSchema(String detail) {
+        return new TsonHttpException(BAD_REQUEST, TYPES + "conflicting-schema", "Conflicting schema", detail,
+                List.of(), null);
+    }
+
+    /**
+     * A request schema header whose value is not the grammar its field takes. A 400 {@code malformed-schema-header},
+     * echoing at most {@link #ECHOED} code points of {@code fieldValue}.
+     *
+     * @param field      the header field, as {@link TsonSchemaHeader#NAME} or {@link TsonAcceptSchemaHeader#NAME}
+     * @param fieldValue the field value as received
+     * @param expected   what the value is not, as {@code "a valid RFC 9651 sf-list"}
+     * @param why        what is wrong with it; any part of the value it quotes is {@link #echoed} by the caller
+     */
+    static TsonHttpException malformedSchemaHeader(String field, String fieldValue, String expected, String why) {
+        return new TsonHttpException(BAD_REQUEST, TYPES + "malformed-schema-header", "Malformed " + field + " header",
+                "the " + field + " header '" + echoed(fieldValue) + "' is not " + expected + ": " + why, List.of(),
+                null);
+    }
+
+    /**
+     * A reference a request header names that is no schema identity, and so governs nothing. A 400 {@code
+     * unusable-schema-reference}, the type a reference this deployment will not supply has, since in both the
+     * sender's fix is to name another. The detail echoes at most {@link #ECHOED} code points of {@code reference},
+     * and the parser's own reason follows only within that bound, since its message quotes the reference whole.
+     *
+     * @param cause the refusal {@code SchemaReference.parse} threw for it
+     */
+    static TsonHttpException unusableSchemaReference(String reference, SchemaValidationException cause) {
+        return new TsonHttpException(BAD_REQUEST, TYPES + "unusable-schema-reference", "Unusable schema reference",
+                notAnIdentityDetail(reference, cause), List.of(), cause);
+    }
+
+    /**
+     * A path under which a schema catalog publishes nothing. A 404 {@code no-such-schema}, echoing at most {@link
+     * #ECHOED} code points of {@code path}.
+     */
+    static TsonHttpException noSuchSchema(String path) {
+        return new TsonHttpException(NOT_FOUND, TYPES + "no-such-schema", "No such schema",
+                "this server publishes no schema at '" + echoed(path) + "'", List.of(), null);
+    }
+
+    /**
+     * A request whose method the route does not answer. A 405 {@code method-not-allowed}, echoing at most {@link
+     * #ECHOED} code points of {@code method}. RFC 9110 §15.5.6 requires an {@code Allow} header beside it, which is
+     * the adapter's to set, since only it holds the response: {@code String.join(", ", allowed)}.
+     *
+     * @param method  the request's method
+     * @param allowed the methods the route answers, in the order the {@code Allow} header lists them
+     */
+    public static TsonHttpException methodNotAllowed(String method, List<String> allowed) {
+        return new TsonHttpException(METHOD_NOT_ALLOWED, TYPES + "method-not-allowed", "Method not allowed",
+                echoed(method) + " is not allowed here; try " + String.join(", ", allowed), List.of(), null);
+    }
+
+    /**
+     * A failure {@link #from} declines to classify, or a checked exception a handler let escape: a fault in this
+     * server, answered 500 with no more specific type than the status. It carries no detail, so its body is status,
+     * type and title alone, and {@code cause} is kept for the boundary's log.
+     */
+    public static TsonHttpException internalError(Throwable cause) {
+        return new TsonHttpException(INTERNAL_SERVER_ERROR, "Internal error", null, List.of(), cause);
+    }
+
+    /** {@link TsonSchemaHeader#quoted} over each reference {@link #echoed}. */
+    private static String quotedEchoes(List<String> references) {
+        return TsonSchemaHeader.quoted(references.stream().map(TsonHttpException::echoed).toList());
+    }
+
+    /**
+     * {@code reference} as no schema identity: the bounded echo, and the parser's reason where the reference is
+     * within the bound, since that message quotes it whole.
+     */
+    private static String notAnIdentityDetail(String reference, SchemaValidationException cause) {
+        String echo = echoed(reference);
+        return "'" + echo + "' is not a schema identity" + (echo.equals(reference) ? ": " + cause.getMessage() : "");
+    }
+
+    /** The most code points of a request-supplied value a detail echoes. */
+    private static final int ECHOED = 200;
+
+    /**
+     * {@code value} whole, or its first {@link #ECHOED} code points and an ellipsis: how a detail quotes anything a
+     * request supplied, a reference, a field value, a path or a method, since each may be as long as the sender
+     * likes.
+     */
+    static String echoed(String value) {
+        if (value.codePointCount(0, value.length()) <= ECHOED) {
+            return value;
+        }
+        return value.substring(0, value.offsetByCodePoints(0, ECHOED)) + "\u2026";
+    }
+
+    /**
      * Classifies an exception from the library into a status. See the class note for the table and for why the
      * gap row is the one that matters.
      *
@@ -552,9 +746,9 @@ public final class TsonHttpException extends RuntimeException {
             // the code as the only thing telling the two apart. Routing on it is what keeps the two channels
             // answering alike -- see invalidDocument.
             case ReadException read -> invalidDocument(List.of(read.diagnostic()), read.getMessage(), read);
-            // A §9.1 refusal thrown outside a read, a reference a body's !!import names or one a caller hands over:
-            // shaped as the reader shapes a collected one, so this status is decided where the collected one is. A
-            // request header's own reference is headerLimitExceeded's, which its parser calls instead.
+            // A §9.1 refusal thrown outside a read, a reference a body's !!import names: shaped as the reader shapes
+            // a collected one, so this status is decided where the collected one is. A request header's own
+            // reference is headerLimitExceeded's, which its parser calls instead.
             case LimitExceededException limit -> {
                 Diagnostic overLimit = Diagnostic.ofLimitExceeded(limit);
                 yield limitExceeded(List.of(overLimit), List.of(overLimit), "", limit);

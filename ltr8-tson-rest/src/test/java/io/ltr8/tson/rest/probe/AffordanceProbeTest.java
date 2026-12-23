@@ -67,6 +67,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class AffordanceProbeTest {
 
     static final String META = "https://tson.io/2027/41/m/meta.tn";
+    static final String NUMERIC = "https://tson.io/2027/41/m/numeric.tn";
     static final String CORE = "https://tson.io/2027/41/m/core.tn";
     static final String HTTP_TN = "https://tson.io/2027/41/m/http.tn";
     static final String LAYER_ID = "https://schemas.example.com/2027/41/affordance/layer-1.tn";
@@ -102,7 +103,8 @@ class AffordanceProbeTest {
      * {@code interface}; and {@code extra} declarations at the end.
      */
     static String layer(String protocol, String extra) {
-        return "!!id:\"" + LAYER_ID + "\"\n!!import:\"" + META + "\"\n!!import:\"" + HTTP_TN + "\"\n" + """
+        return "!!id:\"" + LAYER_ID + "\"\n!!import:\"" + META + "\"\n!!import:\"" + NUMERIC + "\"\n!!import:\""
+                + HTTP_TN + "\"\n" + """
             !schema {
               exchange        => { request?: meta.type_ref  response?: meta.type_ref }
               affordance_name => meta.identifier

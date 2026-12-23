@@ -26,6 +26,7 @@ import org.junit.jupiter.api.Test;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.net.InetSocketAddress;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -34,6 +35,7 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Consumer;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -70,7 +72,7 @@ class TsonJdkAdapterTest {
     private TsonHttpCodec jsonCodec;
 
     @BeforeEach
-    void startServer() throws IOException {
+    void setUp() {
         DataNameBinder binder = name -> "order".equals(name) ? Order.class
                 : SchemaModelNameBinder.INSTANCE.resolve(name);
         DataBindContext bind =
@@ -82,26 +84,40 @@ class TsonJdkAdapterTest {
         tson.resolve(MONEY);
         codec = new TsonHttpCodec(tson);
         jsonCodec = codec.acceptingJson();
-
-        server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
-        base = "http://127.0.0.1:" + server.getAddress().getPort();
         client = HttpClient.newHttpClient();
-        server.start();
     }
 
     @AfterEach
-    void stopServer() {
-        server.stop(0);
+    void tearDown() {
+        if (server != null) {
+            server.stop(0);
+        }
         client.close();
     }
 
-    private void route(String path, TsonHandler handler) {
-        server.createContext(path, TsonHandler.asHttpHandler(codec, handler));
+    /**
+     * Starts a server holding {@code routes}, registered before it starts, so each test starts its own server as the
+     * other two suites do.
+     */
+    private void start(Consumer<HttpServer> routes) {
+        try {
+            server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+        routes.accept(server);
+        server.start();
+        base = "http://127.0.0.1:" + server.getAddress().getPort();
     }
 
-    /** A route whose codec admits and produces JSON as well as TSON. */
+    /** A route -- the only route of its server. */
+    private void route(String path, TsonHandler handler) {
+        start(http -> http.createContext(path, TsonHandler.asHttpHandler(codec, handler)));
+    }
+
+    /** A route whose codec admits and produces JSON as well as TSON -- the only route of its server. */
     private void jsonRoute(String path, TsonHandler handler) {
-        server.createContext(path, TsonHandler.asHttpHandler(jsonCodec, handler));
+        start(http -> http.createContext(path, TsonHandler.asHttpHandler(jsonCodec, handler)));
     }
 
     private HttpResponse<String> post(String path, String body, String... headers) throws Exception {
@@ -225,9 +241,9 @@ class TsonJdkAdapterTest {
 
     /**
      * <b>A 501 carries the violations the read did find.</b> The status says this server could not check the
-     * body; it does not say nothing was learned about it. Dropping the real problems left a sender with
-     * nothing to act on, so the next request was byte-for-byte the same one -- a loop that cannot terminate,
-     * which is the failure a 501 exists to prevent rather than cause.
+     * body; it does not say nothing was learned about it. Dropping the real problems would leave a sender
+     * with nothing to act on, so the next request would be byte-for-byte the same one -- a loop that cannot
+     * terminate, which is the failure a 501 exists to prevent rather than cause.
      *
      * <p><b>And the {@code SCHEMA_UNREACHABLE} beside them is still withheld</b>, host and all. That is the
      * pair that shows the rule is about content: three diagnostics, one status, and what reaches the client is

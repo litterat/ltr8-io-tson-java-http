@@ -9,10 +9,15 @@ import java.util.Set;
  * lookup, the identity-path rule and the cache policy live in the catalog, shared with every other adapter.
  *
  * <p>Register it on a wildcard route, since the paths it serves are the identity paths of the schemas it holds
- * rather than anything Javalin's router knows about:
+ * rather than anything Javalin's router knows about, and on HEAD as well as GET. Javalin routes by method: a HEAD
+ * with no route of its own is answered by Javalin as an empty {@code text/plain} 200, without the length and cache
+ * policy a fetching client reads, and a method with no route never reaches {@link TsonContext#requireMethod}, so
+ * it is Javalin's own 404, or its 405 with no {@code Allow} under {@code prefer405over404}.
  *
  * <pre>{@code
- * app.get("/<path>", TsonHandler.asHandler(codec, TsonSchemaHandler.of(orderSchema, problemSchema)));
+ * Handler schemas = TsonHandler.asHandler(codec, TsonSchemaHandler.of(orderSchema, problemSchema));
+ * app.get("/<path>", schemas);
+ * app.head("/<path>", schemas);
  * }</pre>
  */
 public final class TsonSchemaHandler implements TsonHandler {

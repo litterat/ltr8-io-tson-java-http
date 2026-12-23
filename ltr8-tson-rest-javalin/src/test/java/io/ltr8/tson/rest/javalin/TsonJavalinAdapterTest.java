@@ -33,6 +33,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Consumer;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -73,7 +74,7 @@ class TsonJavalinAdapterTest {
     private TsonHttpCodec jsonCodec;
 
     @BeforeEach
-    void startServer() {
+    void setUp() {
         DataNameBinder binder = name -> "order".equals(name) ? Order.class
                 : SchemaModelNameBinder.INSTANCE.resolve(name);
         DataBindContext bind =
@@ -85,21 +86,32 @@ class TsonJavalinAdapterTest {
         tson.resolve(MONEY);
         codec = new TsonHttpCodec(tson);
         jsonCodec = codec.acceptingJson();
+        client = HttpClient.newHttpClient();
+    }
 
+    @AfterEach
+    void tearDown() {
+        if (app != null) {
+            app.stop();
+        }
+        client.close();
+    }
+
+    /**
+     * Starts a server holding {@code routes}, registered before it starts, so each test starts its own server as the
+     * other two suites do. Javalin does not promise that a route added to a running server is live by the time the
+     * call returns, so a test registering after start could reach a 404.
+     */
+    private void start(Consumer<Javalin> routes) {
         // Jetty's default request header size, 8 KiB, is under the length a schema reference may be, so Jetty itself
         // would answer a TSON-Schema naming a reference near that bound before the adapter saw the request.
         app = Javalin.create(config -> {
             config.showJavalinBanner = false;
             config.jetty.modifyHttpConfiguration(http -> http.setRequestHeaderSize(16 * 1024));
-        }).start(0);
+        });
+        routes.accept(app);
+        app.start(0);
         base = "http://127.0.0.1:" + app.port();
-        client = HttpClient.newHttpClient();
-    }
-
-    @AfterEach
-    void stopServer() {
-        app.stop();
-        client.close();
     }
 
     private HttpResponse<String> post(String path, String body, String... headers) throws Exception {
@@ -123,10 +135,10 @@ class TsonJavalinAdapterTest {
 
     @Test
     void readsAValidatedBodyAndAnswersWithTson() throws Exception {
-        app.post("/orders", TsonHandler.asHandler(codec, tson -> {
+        start(javalin -> javalin.post("/orders", TsonHandler.asHandler(codec, tson -> {
             Order order = tson.readObject(Order.class);
             tson.respond(201, new Order(order.sku(), order.quantity() * 2));
-        }));
+        })));
 
         HttpResponse<String> response = post("/orders", """
                 !!import:"%s"
@@ -140,7 +152,8 @@ class TsonJavalinAdapterTest {
 
     @Test
     void anInvalidBodyBecomesA400CarryingEveryDiagnostic() throws Exception {
-        app.post("/orders", TsonHandler.asHandler(codec, tson -> tson.respond(201, tson.readObject(Order.class))));
+        start(javalin -> javalin.post("/orders",
+                TsonHandler.asHandler(codec, tson -> tson.respond(201, tson.readObject(Order.class)))));
 
         HttpResponse<String> response = post("/orders", """
                 !!import:"%s"
@@ -160,8 +173,10 @@ class TsonJavalinAdapterTest {
             tson.requireMethod("POST");
             tson.respondEmpty(204);
         };
-        app.post("/orders", TsonHandler.asHandler(codec, onlyPost));
-        app.get("/orders", TsonHandler.asHandler(codec, onlyPost));
+        start(javalin -> {
+            javalin.post("/orders", TsonHandler.asHandler(codec, onlyPost));
+            javalin.get("/orders", TsonHandler.asHandler(codec, onlyPost));
+        });
 
         HttpResponse<String> response = client.send(
                 HttpRequest.newBuilder(URI.create(base + "/orders")).GET().build(),
@@ -173,7 +188,8 @@ class TsonJavalinAdapterTest {
 
     @Test
     void aNonTsonBodyIs415() throws Exception {
-        app.post("/orders", TsonHandler.asHandler(codec, tson -> tson.respond(201, tson.readObject(Order.class))));
+        start(javalin -> javalin.post("/orders",
+                TsonHandler.asHandler(codec, tson -> tson.respond(201, tson.readObject(Order.class)))));
         assertEquals(415, post("/orders", "{}", "Content-Type", "application/json").statusCode());
     }
 
@@ -181,10 +197,10 @@ class TsonJavalinAdapterTest {
     @Test
     void anUnacceptableAcceptIs406AndTheHandlerNeverRuns() throws Exception {
         AtomicBoolean ran = new AtomicBoolean();
-        app.post("/orders", TsonHandler.asHandler(codec, tson -> {
+        start(javalin -> javalin.post("/orders", TsonHandler.asHandler(codec, tson -> {
             ran.set(true);
             tson.respondEmpty(204);
-        }));
+        })));
 
         HttpResponse<String> response = post("/orders", "{ a: 1 }",
                 "Content-Type", "application/tson", "Accept", "application/json");
@@ -196,18 +212,18 @@ class TsonJavalinAdapterTest {
     /** A gap is 501, never 400 -- a client told to fix a document that is not wrong cannot ever succeed. */
     @Test
     void aLibraryGapIs501NotABadRequest() throws Exception {
-        app.post("/gap", TsonHandler.asHandler(codec, tson -> {
+        start(javalin -> javalin.post("/gap", TsonHandler.asHandler(codec, tson -> {
             throw new UnsupportedOperationException("not implemented yet");
-        }));
+        })));
         assertEquals(501, post("/gap", "{ a: 1 }").statusCode());
     }
 
     /** An internal message can name a class, a path or an internal host, and a client is not the audience. */
     @Test
     void aServerErrorSaysNothingAboutWhy() throws Exception {
-        app.post("/boom", TsonHandler.asHandler(codec, tson -> {
+        start(javalin -> javalin.post("/boom", TsonHandler.asHandler(codec, tson -> {
             throw new IllegalArgumentException("connection to db-primary.internal:5432 refused");
-        }));
+        })));
 
         HttpResponse<String> response = post("/boom", "{ a: 1 }");
 
@@ -218,9 +234,9 @@ class TsonJavalinAdapterTest {
 
     /**
      * <b>A 501 carries the violations the read did find.</b> The status says this server could not check the
-     * body; it does not say nothing was learned about it. Dropping the real problems left a sender with
-     * nothing to act on, so the next request was byte-for-byte the same one -- a loop that cannot terminate,
-     * which is the failure a 501 exists to prevent rather than cause.
+     * body; it does not say nothing was learned about it. Dropping the real problems would leave a sender
+     * with nothing to act on, so the next request would be byte-for-byte the same one -- a loop that cannot
+     * terminate, which is the failure a 501 exists to prevent rather than cause.
      *
      * <p><b>And the {@code SCHEMA_UNREACHABLE} beside them is still withheld</b>, host and all. That is the
      * pair that shows the rule is about content: three diagnostics, one status, and what reaches the client is
@@ -229,7 +245,7 @@ class TsonJavalinAdapterTest {
      */
     @Test
     void aGapStillReportsTheProblemsItDidFind() throws Exception {
-        app.post("/mixed", TsonHandler.asHandler(codec, tson -> {
+        start(javalin -> javalin.post("/mixed", TsonHandler.asHandler(codec, tson -> {
             throw TsonHttpException.invalidDocument(java.util.List.of(
                     TsonDiagnostics.ofSchemaGap(SCHEMA_ID, "order", "parametric records are not implemented yet",
                             Optional.empty()),
@@ -237,7 +253,7 @@ class TsonJavalinAdapterTest {
                     TsonDiagnostics.ofSchemaUnavailable(SCHEMA_ID, "order", new SchemaFetchException(
                             "https://mirror.internal/x.tn", SchemaFetchException.Reason.TRANSPORT,
                             "connect to mirror.internal failed", null), Optional.empty())));
-        }));
+        })));
 
         HttpResponse<String> response = post("/mixed", "{ a: 1 }");
 
@@ -257,12 +273,12 @@ class TsonJavalinAdapterTest {
      */
     @Test
     void aSchemaOriginFailureNamesNoHost() throws Exception {
-        app.post("/origin", TsonHandler.asHandler(codec, tson -> {
+        start(javalin -> javalin.post("/origin", TsonHandler.asHandler(codec, tson -> {
             throw TsonHttpException.invalidDocument(java.util.List.of(
                     TsonDiagnostics.ofSchemaUnavailable(SCHEMA_ID, "order", new SchemaFetchException(
                             "https://mirror.internal/x.tn", SchemaFetchException.Reason.TRANSPORT,
                             "connect to mirror.internal failed", null), Optional.empty())));
-        }));
+        })));
 
         HttpResponse<String> response = post("/origin", "{ a: 1 }");
 
@@ -275,9 +291,9 @@ class TsonJavalinAdapterTest {
 
     @Test
     void aClientErrorKeepsItsDetail() throws Exception {
-        app.post("/orders", TsonHandler.asHandler(codec, tson -> {
+        start(javalin -> javalin.post("/orders", TsonHandler.asHandler(codec, tson -> {
             throw new TsonHttpException(409, "Conflict", "order ABC-1 already exists", List.of(), null);
-        }));
+        })));
 
         HttpResponse<String> response = post("/orders", "{ a: 1 }");
         assertEquals(409, response.statusCode());
@@ -292,12 +308,12 @@ class TsonJavalinAdapterTest {
      */
     @Test
     void aSchemaHeaderListMustNameTheBodysWholeBinding() throws Exception {
-        app.post("/orders", TsonHandler.asHandler(codec, tson -> {
+        start(javalin -> javalin.post("/orders", TsonHandler.asHandler(codec, tson -> {
             TsonSchemaHeader.Governing governing = TsonSchemaHeader.resolve(
                     tson.codec().begin(tson.context().bodyInputStream()), tson.header(TsonSchemaHeader.NAME));
             tson.respond(201, tson.codec().readObjectAs(governing.body(), tson.header("Content-Type"),
                     governing.schemas(), "order", Order.class));
-        }));
+        })));
         String body = """
                 !!import:"%s"
                 !!import:"%s"
@@ -321,12 +337,12 @@ class TsonJavalinAdapterTest {
      */
     @Test
     void aSchemaHeaderOnTwoFieldLinesIsOneList() throws Exception {
-        app.post("/orders", TsonHandler.asHandler(codec, tson -> {
+        start(javalin -> javalin.post("/orders", TsonHandler.asHandler(codec, tson -> {
             TsonSchemaHeader.Governing governing = TsonSchemaHeader.resolve(
                     tson.codec().begin(tson.context().bodyInputStream()), tson.header(TsonSchemaHeader.NAME));
             tson.respond(201, tson.codec().readObjectAs(governing.body(), tson.header("Content-Type"),
                     governing.schemas(), "order", Order.class));
-        }));
+        })));
         String both = """
                 !!import:"%s"
                 !!import:"%s"
@@ -357,12 +373,12 @@ class TsonJavalinAdapterTest {
      */
     @Test
     void aSchemaHeaderMemberPastTheReferenceLimitIsA431() throws Exception {
-        app.post("/orders", TsonHandler.asHandler(codec, tson -> {
+        start(javalin -> javalin.post("/orders", TsonHandler.asHandler(codec, tson -> {
             TsonSchemaHeader.Governing governing = TsonSchemaHeader.resolve(
                     tson.codec().begin(tson.context().bodyInputStream()), tson.header(TsonSchemaHeader.NAME));
             tson.respond(201, tson.codec().readObjectAs(governing.body(), tson.header("Content-Type"),
                     governing.schemas(), "order", Order.class));
-        }));
+        })));
         String overlong = "https://schemas.example.com/2027/41/app/" + "a".repeat(9_000) + ".tn";
 
         HttpResponse<String> response = post("/orders", "!order { sku: \"ABC-1\"  quantity: 3 }",
@@ -379,7 +395,7 @@ class TsonJavalinAdapterTest {
 
     @Test
     void aHandlerThatAnswersNothingIsAServerError() throws Exception {
-        app.post("/silent", TsonHandler.asHandler(codec, tson -> { }));
+        start(javalin -> javalin.post("/silent", TsonHandler.asHandler(codec, tson -> { })));
         assertEquals(500, post("/silent", "{ a: 1 }").statusCode());
     }
 
@@ -389,9 +405,11 @@ class TsonJavalinAdapterTest {
      */
     @Test
     void installMakesAPlainJavalinRouteFailTheSameWay() throws Exception {
-        TsonHandler.install(app, codec);
-        app.post("/plain", context -> {
-            throw new TsonHttpException(409, "Conflict", "order ABC-1 already exists", List.of(), null);
+        start(javalin -> {
+            TsonHandler.install(javalin, codec);
+            javalin.post("/plain", context -> {
+                throw new TsonHttpException(409, "Conflict", "order ABC-1 already exists", List.of(), null);
+            });
         });
 
         HttpResponse<String> response = post("/plain", "{ a: 1 }");
@@ -412,7 +430,8 @@ class TsonJavalinAdapterTest {
     @Test
     void aLargeStreamedResponseIsChunked() throws Exception {
         String longSku = "A".repeat(64 * 1024);
-        app.post("/orders", TsonHandler.asHandler(codec, tson -> tson.respond(200, new Order(longSku, 3))));
+        start(javalin -> javalin.post("/orders",
+                TsonHandler.asHandler(codec, tson -> tson.respond(200, new Order(longSku, 3)))));
 
         HttpResponse<String> response = post("/orders", "{ a: 1 }");
 
@@ -425,16 +444,16 @@ class TsonJavalinAdapterTest {
     /** A body already in hand gets a real Content-Length -- which is why both paths exist. */
     @Test
     void aBufferedResponseCarriesItsLength() throws Exception {
-        app.post("/orders", TsonHandler.asHandler(codec,
-                tson -> tson.respondBytes(200, tson.codec().write(new Order("ABC-1", 3)))));
+        start(javalin -> javalin.post("/orders", TsonHandler.asHandler(codec,
+                tson -> tson.respondBytes(200, tson.codec().write(new Order("ABC-1", 3))))));
         HttpResponse<String> response = post("/orders", "{ a: 1 }");
         assertEquals(String.valueOf(response.body().length()),
                 response.headers().firstValue("Content-Length").orElseThrow());
     }
 
-    /** A route whose codec admits and produces JSON as well as TSON. */
+    /** A route whose codec admits and produces JSON as well as TSON -- the only route of its server. */
     private void jsonRoute(String path, TsonHandler handler) {
-        app.post(path, TsonHandler.asHandler(jsonCodec, handler));
+        start(javalin -> javalin.post(path, TsonHandler.asHandler(jsonCodec, handler)));
     }
 
     // ── JSON responses: the same route, answering in what the client negotiated ────────────────────────

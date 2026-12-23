@@ -157,6 +157,22 @@ class OrderServerTest {
         assertEquals(404, miss.statusCode());
         assertEquals(Optional.empty(), miss.headers().firstValue("Cache-Control"));
     }
+
+    /**
+     * RFC 9110 §15.4: a HEAD on the schema route carries the headers its GET would -- the type, the length a
+     * fetching client size-caps its read by, and the cache policy the description declares -- and no body.
+     */
+    @Test
+    void aHeadOnTheSchemaRouteDescribesTheDocumentWithoutSendingIt() throws Exception {
+        HttpResponse<String> head = client.send(HttpRequest.newBuilder(URI.create(base + "/2027/41/app/order-1.tn"))
+                .method("HEAD", HttpRequest.BodyPublishers.noBody()).build(), HttpResponse.BodyHandlers.ofString());
+        assertEquals(200, head.statusCode());
+        assertTrue(head.headers().firstValue("Content-Type").orElseThrow().startsWith("application/tson"));
+        assertEquals(Optional.of(TsonSchemaCatalog.IMMUTABLE), head.headers().firstValue("Cache-Control"));
+        assertEquals(Optional.of(String.valueOf(OrderServer.SCHEMA.getBytes(StandardCharsets.UTF_8).length)),
+                head.headers().firstValue("Content-Length"));
+        assertEquals("", head.body());
+    }
     /**
      * <b>The schemas name their identities literally, so something has to hold them to the constants.</b>
      * A {@code .tn} file cannot interpolate {@code TsonProblemSchema.ID}, and a published document naming its

@@ -22,6 +22,7 @@ import java.time.Duration;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class TsonJavalinSchemaHandlerTest {
@@ -44,11 +45,15 @@ class TsonJavalinSchemaHandlerTest {
     @BeforeEach
     void startServer() {
         TsonHttpCodec codec = new TsonHttpCodec(Tson.of(ProcessorConfig.defaults()));
-        app = Javalin.create(config -> config.showJavalinBanner = false).start(0);
+        app = Javalin.create(config -> config.showJavalinBanner = false);
         // `<path>` rather than `{path}`: an identity path has slashes in it, and only the angle form matches
-        // across them.
-        app.get("/<path>", TsonHandler.asHandler(codec,
-                TsonSchemaHandler.of(SCHEMA, TsonProblemSchema.source())));
+        // across them. Registered before start: Javalin does not promise a route added to a running server is live
+        // by the time the call returns. On HEAD as well as GET: Javalin routes by method, and answers a HEAD with
+        // no route of its own as an empty text/plain 200 without calling the handler.
+        var schemas = TsonHandler.asHandler(codec, TsonSchemaHandler.of(SCHEMA, TsonProblemSchema.source()));
+        app.get("/<path>", schemas);
+        app.head("/<path>", schemas);
+        app.start(0);
         base = "http://127.0.0.1:" + app.port();
         client = HttpClient.newHttpClient();
     }
@@ -88,9 +93,39 @@ class TsonJavalinSchemaHandlerTest {
                 + "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef").body());
     }
 
+    /** RFC 9110 §15.4: a HEAD carries the headers its GET would, and no body. */
+    @Test
+    void headDescribesTheDocumentWithoutSendingIt() throws Exception {
+        HttpResponse<String> head = client.send(
+                HttpRequest.newBuilder(URI.create(base + SCHEMA_PATH))
+                        .method("HEAD", HttpRequest.BodyPublishers.noBody()).build(),
+                HttpResponse.BodyHandlers.ofString());
+
+        assertEquals(200, head.statusCode());
+        assertTrue(head.headers().firstValue("Content-Type").orElseThrow().startsWith("application/tson"));
+        assertEquals("", head.body());
+        // The length the GET would have sent, which is the whole use of a HEAD here -- a fetching client
+        // size-caps its read.
+        assertEquals(String.valueOf(SCHEMA.getBytes(StandardCharsets.UTF_8).length),
+                head.headers().firstValue("Content-Length").orElseThrow());
+    }
+
     @Test
     void anUnknownPathIs404() throws Exception {
         assertEquals(404, get("/2027/41/app/nope-1.tn").statusCode());
+    }
+
+    @Test
+    void refusesASchemaWithNoIdentityToServeItAt() {
+        IllegalArgumentException refused = assertThrows(IllegalArgumentException.class,
+                () -> TsonSchemaHandler.of("""
+                        !schema { thing => { a: text } }"""));
+        assertTrue(refused.getMessage().contains("!!id"), refused.getMessage());
+    }
+
+    @Test
+    void refusesTwoSchemasClaimingOnePath() {
+        assertThrows(IllegalArgumentException.class, () -> TsonSchemaHandler.of(SCHEMA, SCHEMA));
     }
 
     /**

@@ -63,6 +63,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class SchemaSplitProbeTest {
 
     static final String META = "https://tson.io/2027/41/m/meta.tn";
+    static final String NUMERIC = "https://tson.io/2027/41/m/numeric.tn";
     static final String CORE = "https://tson.io/2027/41/m/core.tn";
     static final String HTTP_TN = "https://tson.io/2027/41/m/http.tn";
     static final String BASE = "https://schemas.example.com/2027/41/schemasplit/";
@@ -146,7 +147,7 @@ class SchemaSplitProbeTest {
         return header(HTTP_ID, imports) + "!schema {\n" + HTTP_ENTRIES.replace(ROOT, root) + "\n}";
     }
 
-    static final String HTTP_LAYER = httpLayer(ROOT, META, HTTP_TN, PROTOCOL_ID);
+    static final String HTTP_LAYER = httpLayer(ROOT, META, NUMERIC, HTTP_TN, PROTOCOL_ID);
 
     /** A second projection layer beside the http one, standing in for gRPC. */
     static final String RPC_LAYER = header(RPC_ID, META, PROTOCOL_ID) + """
@@ -269,7 +270,7 @@ class SchemaSplitProbeTest {
      */
     static Map<String, String> documents(String root) {
         Map<String, String> documents = documents();
-        documents.replaceAll((id, text) -> id.equals(HTTP_ID) ? httpLayer(root, META, HTTP_TN, PROTOCOL_ID)
+        documents.replaceAll((id, text) -> id.equals(HTTP_ID) ? httpLayer(root, META, NUMERIC, HTTP_TN, PROTOCOL_ID)
                 : text.replace(ROOT + ".", root + "."));
         return documents;
     }
@@ -452,9 +453,9 @@ class SchemaSplitProbeTest {
      * crosses no level, and a schema's namespace is its own entries and its whole import closure's ([TSON-SCHEMA]
      * §3.3), so {@code !service.protocol}, the facts annotations and {@code service.exchange} resolve with no import of
      * the protocol schema, and the projection is delivered as in the full form. The closure is what is imported and
-     * nothing else: the rest schema importing the protocol schema alone does not see {@code http.tn}'s {@code
-     * media_type}, which the protocol schema does not import, and is refused at each endpoint kind; it does see {@code
-     * meta.tn}'s names, which the protocol schema imports.
+     * nothing else: the rest schema importing the protocol schema and {@code numeric.tn} alone does not see {@code
+     * http.tn}'s {@code media_type}, which neither imports, and is refused at each endpoint kind; it does see {@code
+     * meta.tn}'s names, which both import.
      */
     @Test
     void aDescriptionImportingOnlyTheHttpSchemaSeesTheProtocolSchemaThroughItsClosure() {
@@ -464,7 +465,7 @@ class SchemaSplitProbeTest {
         assertTrue(orders.exchanges().getAnnotations("get_order").has("service.safe"));
         assertProjectionDelivered(tson, HTTP_ONLY_ID);
 
-        String noHttp = httpLayer(ROOT, PROTOCOL_ID);
+        String noHttp = httpLayer(ROOT, NUMERIC, PROTOCOL_ID);
         List<Diagnostic> problems = tsonWith(HTTP_ID, noHttp).validateSchema(noHttp);
         assertEquals(List.of("/tbd_http.endpoint", "/tbd_http.operation", "/tbd_http.binding", "/tbd_http.document",
                 "/tbd_http.wrapped"), problems.stream().map(p -> p.schemaPointer().orElseThrow()).toList());
@@ -472,7 +473,7 @@ class SchemaSplitProbeTest {
                 && p.message().equals("'[media_type]' element_type has an unresolved reference 'media_type'")),
                 () -> "" + problems);
 
-        String noMeta = httpLayer(ROOT, HTTP_TN, PROTOCOL_ID);
+        String noMeta = httpLayer(ROOT, NUMERIC, HTTP_TN, PROTOCOL_ID);
         assertEquals(List.of(), tsonWith(HTTP_ID, noMeta).validateSchema(noMeta));
     }
 

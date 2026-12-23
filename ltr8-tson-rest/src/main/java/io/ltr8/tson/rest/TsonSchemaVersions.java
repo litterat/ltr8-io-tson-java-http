@@ -241,13 +241,31 @@ public final class TsonSchemaVersions {
      * The codec for {@code schemaId}, matched by canonical identity (§2.2.1 -- scheme and any {@code ?sha256=}
      * pin do not count).
      *
-     * @throws TsonHttpException 400 if this endpoint serves no such schema; what {@link TsonHttpException#from}
-     *                           answers a limit for a reference longer than this processor reads one
+     * <p><b>{@code schemaId} is the application's own choice</b>, such as the version a handler has decided to
+     * answer in, and never a request header's value: a {@code TSON-Schema} member goes through {@link #route}, whose
+     * {@link TsonSchemaHeader} parse answers a reference past the read limit with {@link
+     * TsonHttpException#headerLimitExceeded}'s 431.
+     *
+     * <p>A reference longer than this processor reads one is a schema this endpoint does not serve: every version
+     * served was parsed within that limit when it was registered, so none is longer. It is answered as any other
+     * unserved schema, with no body involved to be called unread.
+     *
+     * @throws TsonHttpException {@link TsonHttpException#unsupportedSchemaVersion}'s 400 if this endpoint serves no
+     *                           such schema, a reference longer than this processor reads one included, and {@link
+     *                           TsonHttpException#notASchemaIdentity}'s 400 if {@code schemaId} is no schema identity
      */
     public TsonHttpCodec codecFor(String schemaId) {
-        TsonHttpCodec codec = byIdentity.get(identityOf(schemaId));
+        String identity;
+        try {
+            identity = SchemaReference.parse(schemaId).identity();
+        } catch (LimitExceededException overlong) {
+            throw TsonHttpException.unsupportedSchemaVersion(List.of(schemaId), schemaIds());
+        } catch (SchemaValidationException notAnIdentity) {
+            throw TsonHttpException.notASchemaIdentity(schemaId, notAnIdentity);
+        }
+        TsonHttpCodec codec = byIdentity.get(identity);
         if (codec == null) {
-            throw unknownSchema(schemaId);
+            throw TsonHttpException.unsupportedSchemaVersion(List.of(schemaId), schemaIds());
         }
         return codec;
     }
@@ -308,16 +326,13 @@ public final class TsonSchemaVersions {
 
     /**
      * The registered id of the one member of {@code named} this endpoint serves, else the default for a message
-     * naming nothing, else the 400 that says which was wrong. The registered id, not what the message spelled --
-     * see {@link Routed}'s own note.
+     * naming nothing, else the {@link TsonHttpException} factory's 400 that says which was wrong. The registered id,
+     * not what the message spelled -- see {@link Routed}'s own note.
      */
     private String servedVersion(List<String> named) {
         if (named.isEmpty()) {
-            return defaultSchemaId.map(id -> declaredIds.get(identityOf(id))).orElseThrow(() -> new TsonHttpException(
-                    TsonHttpException.BAD_REQUEST, TsonHttpException.TYPES + "no-schema-declared",
-                    "No schema declared", "this endpoint serves several schema versions, so a message must name the "
-                            + "one that governs it -- in a " + TsonSchemaHeader.NAME + " header or an !!import "
-                            + "directive; it serves " + schemaIds(), List.of(), null));
+            return defaultSchemaId.map(id -> declaredIds.get(identityOf(id)))
+                    .orElseThrow(() -> TsonHttpException.noSchemaDeclared(schemaIds()));
         }
         List<String> served = named.stream().map(TsonSchemaVersions::identityOrNull)
                 .filter(identity -> identity != null && byIdentity.containsKey(identity)).map(declaredIds::get)
@@ -326,16 +341,10 @@ public final class TsonSchemaVersions {
             if (named.size() == 1) {
                 identityOf(named.getFirst()); // a reference that is no identity says so
             }
-            throw new TsonHttpException(TsonHttpException.BAD_REQUEST,
-                    TsonHttpException.TYPES + "unsupported-schema-version", "Unsupported schema version",
-                    "this endpoint does not serve " + TsonSchemaHeader.quoted(named) + "; it serves " + schemaIds(),
-                    List.of(), null);
+            throw TsonHttpException.unsupportedSchemaVersion(named, schemaIds());
         }
         if (served.size() > 1) {
-            throw new TsonHttpException(TsonHttpException.BAD_REQUEST,
-                    TsonHttpException.TYPES + "conflicting-schema", "Conflicting schema",
-                    "this message names " + TsonSchemaHeader.quoted(served) + ", several versions this endpoint "
-                            + "serves; at most one of them governs it", List.of(), null);
+            throw TsonHttpException.conflictingSchema(served);
         }
         return served.getFirst();
     }
@@ -362,16 +371,10 @@ public final class TsonSchemaVersions {
         }
     }
 
-    private TsonHttpException unknownSchema(String schemaId) {
-        return new TsonHttpException(TsonHttpException.BAD_REQUEST,
-                TsonHttpException.TYPES + "unsupported-schema-version", "Unsupported schema version",
-                "this endpoint does not serve '" + schemaId + "'; it serves " + schemaIds(), List.of(), null);
-    }
-
     /**
-     * Canonical identity, or a 400 -- a reference that is not a legal identity names no version. A reference
-     * longer than this processor reads one is a refusal rather than a verdict, answered by {@link
-     * TsonHttpException#from}.
+     * Canonical identity, or {@link TsonHttpException#notASchemaIdentity}'s 400 -- a reference that is not a legal
+     * identity names no version. A reference longer than this processor reads one is a refusal rather than a
+     * verdict, answered by {@link TsonHttpException#from}.
      */
     private static String identityOf(String schemaId) {
         try {
@@ -379,10 +382,7 @@ public final class TsonSchemaVersions {
         } catch (LimitExceededException limit) {
             throw TsonHttpException.from(limit);
         } catch (SchemaValidationException notAnIdentity) {
-            throw new TsonHttpException(TsonHttpException.BAD_REQUEST,
-                    TsonHttpException.TYPES + "unsupported-schema-version", "Unsupported schema version",
-                    "'" + schemaId + "' is not a schema identity: " + notAnIdentity.getMessage(), List.of(),
-                    notAnIdentity);
+            throw TsonHttpException.notASchemaIdentity(schemaId, notAnIdentity);
         }
     }
 
