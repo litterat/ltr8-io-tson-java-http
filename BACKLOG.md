@@ -158,11 +158,29 @@ The entries are in build order.
 ## The description
 
 - [ ] **Enforce `@service.read_only` and `@service.write_only`** — The markers record which way a field crosses an
-  exchange (`design/service-description.md`, "A field's direction") and nothing checks them. Recommended shape: a
-  `read_only` field in an exchange's input is refused with a 400 of its own problem type, decided in `TsonHttpException`;
-  a `write_only` field in an output is a server fault, never silently stripped. The reader asks the field's own
-  annotations, the only position upstream accepts. A field carries at most one of the two, and the reader refuses a field
-  marked both, as it does an exchange marked both `safe` and `destructive`.
+  exchange (`design/service-description.md`, "A field's direction") and nothing checks them. Deferred behind the
+  pending review of all schemas and how they are split: the requiredness rule below depends on whether payload types
+  end up shared between inputs and outputs. The reader asks the field's own annotations, the only position upstream
+  accepts.
+  - Requiredness. Upstream validates a type as written and TSON has no "required only on output" (unlike OpenAPI's
+    `readOnly` with `required`), so a required `read_only` field in an input type fails validation before any direction
+    check. Recommended: a `read_only` field is optional (`@service.read_only id?: text`) in any type an exchange takes
+    as input, and a `write_only` field optional in any type an exchange returns; the reader refuses otherwise at
+    startup. Rejected: validating inputs against a derived input view of the type, which is heavy and changes what the
+    published schema means. Cost: an output cannot promise the field; an author wanting that writes separate input and
+    output types.
+  - Startup (description reader). Refuse a field marked both, as it does an exchange marked both `safe` and
+    `destructive`; refuse the required-on-the-wrong-side case; precompute per exchange the paths to marked fields
+    through nested records, lists, maps, choices and externs, so an unmarked type costs nothing per request.
+  - Input. A `read_only` field present in a request body is a 400 of its own problem type (e.g.
+    `…/rest/problems/read-only-field`), built by a factory in `TsonHttpException`, its detail naming the field path;
+    JSON bodies alike. Measure first whether the `readObject` paths can tell present from absent after binding; the
+    tree paths can. If the bound path needs an upstream hook, that is an `UPSTREAM.md` entry.
+  - Output. A `write_only` field present in a response is a server fault, the one 500 shape with its instance, never
+    silently stripped. Needs the route's output type at write; business-error payloads are outputs too.
+  - Touches `problem.tn`, `design/service-description.md` ("A field's direction"), `design/status-classification.md`,
+    the README problem table, the codec tests and the three adapter suites.
+  - Order: startup checks, the input 400 on tree paths, measure the bound path, the output 500 last.
 - [ ] **A description's own refinement of `rest.operation`** — Decide whether `rest.tn` and `TsonServiceDescription`
   admit an endpoint shape declared in the description itself (`paged_get => rest.operation & { … }`, fixing what every
   paged list shares, its endpoints then written `!paged_get { … }`). Without it a CRUD family is written out operation
