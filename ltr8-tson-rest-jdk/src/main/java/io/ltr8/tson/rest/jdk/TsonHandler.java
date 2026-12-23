@@ -50,14 +50,14 @@ import java.lang.System.Logger.Level;
  *
  * <p>It is not a rule about 5xx, which is the tempting shortcut and gets a 501 wrong: that status says the
  * request was fine and this server could not check it, so the violations the read <em>did</em> find are the
- * client's to act on and are carried. A 500 and a 502/504 do answer with status, type and title alone, a 500
- * adding the {@link TsonHttpException#instance()} that names its occurrence.
+ * client's to act on and are carried, with no instance. A 500 and a 502/504 do answer with status, type, title and
+ * the {@link TsonHttpException#instance()} that names the occurrence in place of the account withheld.
  *
  * <p>The full exception of every 5xx goes to a {@link System.Logger} named after this class, under {@link
- * TsonHttpException#logMessage}'s line, which carries a 500's instance too: the id a client reports is what an
- * operator searches the log for. Using {@code System.Logger} keeps that true without this module taking a logging
- * dependency, which it is not allowed to have. A failure after the response was sent is logged with no instance,
- * since no body carried one.
+ * TsonHttpException#logMessage}'s line, which carries the same instance wherever the body did: the id a client
+ * reports is what an operator searches the log for. Using {@code System.Logger} keeps that true without this module
+ * taking a logging dependency, which it is not allowed to have. A failure after the response was sent is logged
+ * with no instance, since no body carried one.
  *
  * <p>A 4xx is the opposite: its detail and diagnostics are the entire point, since the client is the one who
  * can act on them.

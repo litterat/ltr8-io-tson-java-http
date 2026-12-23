@@ -31,6 +31,7 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Queue;
 import java.util.concurrent.ConcurrentLinkedQueue;
@@ -285,6 +286,68 @@ class TsonJavalinAdapterTest {
         } finally {
             log.removeHandler(capture);
         }
+    }
+
+    /**
+     * <b>A schema origin's failure names its occurrence too, and the boundary's log line names the same one.</b> A
+     * 502 or 504 withholds the account of the origin, host and all, so its body carries the {@code urn:uuid:} {@code
+     * instance} in place of it, as a 500's does, and the record the boundary writes carries that id beside the
+     * {@link SchemaFetchException} itself. The handler throws what the resolver raises for an origin that could not
+     * be reached and for one that did not answer, and the boundary maps each through {@link TsonHttpException#from}.
+     */
+    @Test
+    void aSchemaOriginFailuresInstanceIsTheOneItsLogLineCarries() throws Exception {
+        start(javalin -> {
+            javalin.post("/unreachable", TsonHandler.asHandler(codec, tson -> {
+                throw originFailure(SchemaFetchException.Reason.TRANSPORT);
+            }));
+            javalin.post("/timeout", TsonHandler.asHandler(codec, tson -> {
+                throw originFailure(SchemaFetchException.Reason.TIMEOUT);
+            }));
+        });
+        Queue<LogRecord> records = new ConcurrentLinkedQueue<>();
+        Handler capture = new Handler() {
+            @Override
+            public void publish(LogRecord record) {
+                records.add(record);
+            }
+
+            @Override
+            public void flush() {
+            }
+
+            @Override
+            public void close() {
+            }
+        };
+        Logger log = Logger.getLogger(TsonHandler.class.getName());
+        log.addHandler(capture);
+        try {
+            for (Map.Entry<String, Integer> origin : Map.of("/unreachable", 502, "/timeout", 504).entrySet()) {
+                HttpResponse<String> response = post(origin.getKey(), "{ a: 1 }");
+
+                assertEquals(origin.getValue(), response.statusCode(), origin.getKey());
+                assertFalse(response.body().contains("mirror.internal"), response.body());
+                String instance = problemFrom(response).instance().orElseThrow();
+                assertTrue(instance.startsWith("urn:uuid:"), instance);
+                List<LogRecord> logged = records.stream().filter(r -> r.getMessage().contains(instance)).toList();
+                assertEquals(1, logged.size(), "one record names the occurrence: " + records.stream()
+                        .map(LogRecord::getMessage).toList());
+                LogRecord record = logged.getFirst();
+                assertTrue(record.getMessage().startsWith(origin.getValue() + " handling " + origin.getKey()),
+                        record.getMessage());
+                assertTrue(record.getThrown() instanceof SchemaFetchException fetch
+                        && fetch.getMessage().contains("mirror.internal"), String.valueOf(record.getThrown()));
+            }
+        } finally {
+            log.removeHandler(capture);
+        }
+    }
+
+    /** What the resolver raises for an origin, behind a {@code mapHost}, that failed for {@code reason}. */
+    private static SchemaFetchException originFailure(SchemaFetchException.Reason reason) {
+        return new SchemaFetchException("https://mirror.internal/x.tn", reason, "mirror.internal did not serve it",
+                null);
     }
 
     /**

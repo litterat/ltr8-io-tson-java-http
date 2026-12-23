@@ -40,18 +40,20 @@ no TSON knowledge of its own; what it *does* own is the error boundary, and that
    but **that is a rule about content, and it lives in `ltr8-tson-rest`**, because an adapter that decided it would
    be one security filter existing as three near-copies, free for one of them to drift lenient. There is no
    unredacted overload for the same reason. The boundary logs the failure with its cause through a `System.Logger`,
-   which keeps that module dependency-free, under `TsonHttpException.logMessage(handling)`: `500 handling <path>,
-   instance urn:uuid:…` for a 500, and the status and path alone otherwise. A client quotes the id from the body and
-   an operator finds the cause by it in the log; there is no debug switch, since detail never reaches the wire.
+   which keeps that module dependency-free, under `TsonHttpException.logMessage(handling)`: `<status> handling <path>,
+   instance urn:uuid:…` for every status that carries an instance (a 5xx other than 501), and the status and path
+   alone otherwise. A client quotes the id from the body and an operator finds the cause by it in the log;
+   there is no debug switch, since detail never reaches the wire.
    The committed-response line ("failed after the response was already sent") has no id.
-   `aServerErrorsInstanceIsTheOneItsLogLineCarries`, in all three adapter suites, matches the body's id against the
-   captured log record over real HTTP.
+   `aServerErrorsInstanceIsTheOneItsLogLineCarries` and, for a 502 and a 504,
+   `aSchemaOriginFailuresInstanceIsTheOneItsLogLineCarries`, in all three adapter suites, match the body's id against
+   the captured log record over real HTTP.
 
    **Not a rule about 5xx**: the filter asks whom a message is about, and a 501 shows the difference. That status
    says the request was fine and this server could not check it, so the violations the read *did* find are the
    client's to act on and are carried, with the detail saying the list is incomplete. Without them a sender has
-   nothing to act on, and its next request is byte-for-byte the same one. A 500 (our wiring) answers with status,
-   type, title and `instance` alone, and a 502/504 (our dependency) with status, type and title alone. The filter
+   nothing to act on, and its next request is byte-for-byte the same one. A 500 (our wiring) and a 502/504 (our
+   dependency) answer with status, type, title and `instance` alone. The filter
    runs at two levels — the failure's
    own account, then each diagnostic — because a gap outranks a fetch failure, so a 501's list can carry a
    `SCHEMA_UNREACHABLE` naming a host beside violations that are the sender's. **Do not key it on
